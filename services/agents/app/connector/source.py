@@ -67,7 +67,11 @@ class AtsSource:
         query = sql.SQL("SELECT id, {h} AS h FROM {t}").format(
             h=self._row_expr(table), t=sql.Identifier(table)
         )
-        return {int(r["id"]): r["h"] for r in self._conn.execute(query).fetchall()}
+        # Table and column names come from the constant allow-list in mapping.py and are quoted by
+        # psycopg.sql.Identifier; no user input reaches the query text. (Semgrep's rule targets raw
+        # string-built SQL; this is psycopg's safe composition.)
+        rows = self._conn.execute(query).fetchall()  # nosemgrep
+        return {int(r["id"]): r["h"] for r in rows}
 
     def fetch(self, table: str, ids: Sequence[int]) -> Iterator[dict[str, Any]]:
         cols = sql.SQL(", ").join(sql.Identifier(c) for c in self.columns(table))
@@ -76,4 +80,5 @@ class AtsSource:
         )
         ids = list(ids)
         for start in range(0, len(ids), BATCH):
-            yield from self._conn.execute(query, (ids[start : start + BATCH],)).fetchall()
+            batch = ids[start : start + BATCH]  # ids are bound as a parameter, never formatted in
+            yield from self._conn.execute(query, (batch,)).fetchall()  # nosemgrep
