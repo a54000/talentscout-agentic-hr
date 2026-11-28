@@ -75,6 +75,9 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U hrguru -d hrguru_ats"
           --health-interval 5s --health-retries 10
+      mongo:
+        image: mongo:8.0
+        ports: ["27017:27017"]
     defaults:
       run:
         working-directory: apps/ats
@@ -114,6 +117,18 @@ jobs:
           ATS_UPLOAD_WORKER: external
           ATS_SMOKE_RESUME: "1"
         run: tests/smoke_test.sh "$(command -v python)"
+      - name: TalentScout connector contract test (read-only role, FR-ATS-4)
+        env:
+          PGPASSWORD: ci-only-password
+          TALENTSCOUT_READER_PASSWORD: ci-only-reader-password
+          AGENTS_TEST_ATS_OWNER_URL: postgresql://hrguru:ci-only-password@127.0.0.1:5432/hrguru_ats
+          AGENTS_TEST_ATS_READER_URL: postgresql://talentscout_reader:ci-only-reader-password@127.0.0.1:5432/hrguru_ats
+          AGENTS_TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?directConnection=true
+        run: |
+          psql -h 127.0.0.1 -U hrguru -d hrguru_ats -v ON_ERROR_STOP=1 -f deploy/sql/talentscout_reader.sql
+          python -m venv "$RUNNER_TEMP/agents-venv"
+          "$RUNNER_TEMP/agents-venv/bin/pip" install -q -r ../../services/agents/requirements-dev.txt
+          cd ../../services/agents && "$RUNNER_TEMP/agents-venv/bin/pytest" -q tests/test_connector_contract.py -rs
 
   docs:
     name: backlog docs are in sync

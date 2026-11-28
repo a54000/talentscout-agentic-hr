@@ -74,7 +74,9 @@ Indexes: `{ownerId:1,status:1}`, `{clientId:1,status:1,updatedAt:-1}`.
 | `cv_filename` / `cv_url` | resume source → parse → `resume_chunks` | Read-only from the uploads volume |
 | `candidate_name`, `email_addr`, `phone` | `pii.*` | Never sent to LLMs or traces |
 | `status`, submissions, `candidate_feedback` | feedback signals for memory | Read-only |
-| `updated_at` | sync watermark | Incremental sync |
+| `updated_at` | `atsUpdatedAt` (kept for display) | Not used for change detection: the ATS does not always update it |
+
+**Sync (TS-EA-08, `services/agents/app/connector/`).** Every 5 minutes: read `id` + `md5(ROW(synced columns))` for every ATS row; fetch full rows only for new or changed ids (batches of 500); upsert with `$set` so TalentScout-owned fields survive; delete ids gone from the ATS together with their `resume_chunks`. Requirements sync before candidates. A run that would delete >50% of the copy (and ≥20 records) is refused (`--allow-mass-delete` to confirm). Columns missing in an older ATS schema are skipped and reported as `missingColumns`. Each run is recorded in `connector_runs` (counts only). Measured: 10,000 candidates first sync 7.7 s, 100 changed 0.2 s, no change 0.07 s.
 
 ATS `requirements` (`title`, `description`, `client_name`, JD file) map to TalentScout requirement snapshots. Recruiters still create requirements in the ATS. TalentScout adds constraints and analysis on top.
 

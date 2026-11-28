@@ -107,8 +107,8 @@ Marketing or job-offer outreach (verification messages are in scope: FR-VER), th
 | ID | Requirement | Feature |
 |---|---|---|
 | FR-ATS-1 | The ATS is the system of record for candidates submitted against requirements, their CVs and the recruiter-entered details. TalentScout never writes to ATS tables in the MVP; it only calls the ATS's messaging channels for approved verification messages (FR-VER-4). | F-00 |
-| FR-ATS-2 | The connector reads through a `SELECT`-only PostgreSQL role and syncs changes incrementally (by `updated_at`) into TalentScout's store within 10 minutes. | F-00 |
-| FR-ATS-3 | CV files are read from the ATS uploads storage, read-only. A candidate deleted in the ATS is deleted from TalentScout's index at the next sync, including chunks and embeddings. | F-00, NFR-2 |
+| FR-ATS-2 | The connector reads through a `SELECT`-only PostgreSQL role and syncs changes incrementally into TalentScout's store within 10 minutes. Changes are detected by a per-row fingerprint, not `updated_at`, because the ATS does not update `updated_at` on every write (found in TS-EA-08). | F-00 |
+| FR-ATS-3 | CV files are read from the ATS uploads storage, read-only. A candidate deleted in the ATS is deleted from TalentScout's index at the next sync, including chunks and embeddings. A sync that would delete more than half of the copy is refused until an operator confirms it. | F-00, NFR-2 |
 | FR-ATS-4 | Connector contract tests run in CI against a bootstrapped ATS schema. | F-00 |
 
 ### FR-OBS: Audit and observability

@@ -339,5 +339,37 @@ docker compose logs --tail 50 ats-scheduler
 - **The WhatsApp login** is kept in the `whatsapp-session` volume. If WhatsApp logs the device out, repeat I1 steps 3–4.
 - **Risk R-17:** the relay uses an unofficial WhatsApp Web library, so keep volumes low and send only to the team group.
 
+## J. TalentScout ATS connector (TS-EA-08)
+TalentScout reads candidates and requirements from the ATS database through a **read-only** role and copies them into its own MongoDB every 5 minutes. It never writes to the ATS.
+
+**J1. One-time setup**
+1. Add a long random value to the root `.env` (never commit it, never paste it in chat):
+   ```bash
+   echo "TALENTSCOUT_READER_PASSWORD=$(openssl rand -hex 24)" >> .env
+   ```
+2. Create the role (safe to run again; it resets the password and the grants):
+   ```bash
+   set -a; . ./.env; set +a
+   ```
+   ```bash
+   docker compose exec -T -e TALENTSCOUT_READER_PASSWORD ats-db psql -v ON_ERROR_STOP=1 -U hrguru -d hrguru_ats < apps/ats/deploy/sql/talentscout_reader.sql
+   ```
+3. Start MongoDB and the connector:
+   ```bash
+   docker compose --profile connector up -d --build mongo ats-connector
+   ```
+
+**J2. Check it**
+```bash
+docker compose logs --tail 5 ats-connector
+```
+Each run logs one line of counts only (`atsRows`, `created`, `updated`, `deleted`, `missingColumns`, `seconds`), never names or contact details. The first run copies everything; later runs only what changed.
+
+**J3. If a run is refused with `MassDeleteRefused`**
+The connector refuses a run that would delete more than half of TalentScout's copy (at least 20 records): that usually means it is pointed at a wrong or freshly restored database. Check the ATS first. If the deletes are real, accept them once:
+```bash
+docker compose run --rm ats-connector python -m app.connector.sync --once --allow-mass-delete
+```
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.

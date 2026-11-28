@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 15 | 6 | 0 | 65 | 1 | 87 |
+| 15 | 7 | 0 | 64 | 1 | 87 |
 
 ## Your actions (outside the backlog)
 
@@ -50,7 +50,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 ## Sprint 2 - Product foundation and ATS connector (2027-01-04 → 2027-01-15)
 
-- [ ] **TS-EA-08 Read-only ATS connector**: TalentScout to see the candidates I upload to the ATS, so that agents search real, current profiles. _(5 pts, owner: Claude, Jira TS-16)_
+- [ ] **TS-EA-08 Read-only ATS connector** **[In progress]**: TalentScout to see the candidates I upload to the ATS, so that agents search real, current profiles. _(5 pts, owner: Claude, Jira TS-16)_
 - [ ] **TS-EA-16 Run the live ATS from the scanned GHCR images**: The Mac to run the exact images that CD built and scanned, so that what is live is what passed the security gate. _(3 pts, owner: Claude, Jira TS-96)_
 - [ ] **TS-E1-01 Requirement CRUD API and UI**: To create and view requirements with constraints, so that the agents know the hiring goal. _(5 pts, owner: Claude, Jira TS-27)_
 - [ ] **TS-E1-02 Authentication and RBAC**: Role-based access, so that each user sees only what they should. _(5 pts, owner: Claude, Jira TS-28)_
