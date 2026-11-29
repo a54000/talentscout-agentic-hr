@@ -435,7 +435,7 @@
       "epic": "EA",
       "sprint": 2,
       "points": 3,
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "fr": [
         "NFR-8",

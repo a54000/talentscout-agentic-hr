@@ -277,7 +277,7 @@ Acceptance criteria:
 - Given the ATS requirements, then google-genai and other unused AI packages are removed, and GEMINI_* settings are dropped from .env.example
 - Given the smoke test and unit tests, then they pass, and candidate, requirement, upload and email flows still work on the live ATS
 
-### TS-EA-16: Run the live ATS from the scanned GHCR images  (3 pts, Sprint 2, To do, Jira TS-96)
+### TS-EA-16: Run the live ATS from the scanned GHCR images  (3 pts, Sprint 2, In progress, Jira TS-96)
 
 *As a tech lead I want the Mac to run the exact images that CD built and scanned so that what is live is what passed the security gate.*
 

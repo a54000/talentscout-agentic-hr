@@ -32,6 +32,9 @@ services:
     restart: unless-stopped
 
   ats:
+    # TS-EA-16: the scanned GHCR image, pinned by digest (ops/deploy/use_ghcr_image.sh sets ATS_IMAGE).
+    # Unset, Compose builds from source as before (the fallback in runbook section L).
+    image: ${ATS_IMAGE:-talentscout-ats:local}
     build: ./apps/ats
     env_file:
       - path: apps/ats/.env
@@ -39,6 +42,7 @@ services:
     environment:
       DATABASE_URL: postgresql://hrguru:${ATS_DB_PASSWORD}@ats-db:5432/hrguru_ats
       ATS_UPLOAD_WORKER: external   # bulk uploads are processed by ats-worker (TS-EA-12)
+      ATS_IMAGE_REF: ${ATS_IMAGE:-local-build}   # shown in /healthz
     volumes: [ats-uploads:/app/uploads]
     ports: ["5001:5001"]
     depends_on:
@@ -47,6 +51,7 @@ services:
 
   # Processes bulk uploads in the background so CV parsing never slows the web server.
   ats-worker:
+    image: ${ATS_IMAGE:-talentscout-ats:local}   # same image as ats (TS-EA-16)
     build: ./apps/ats
     command: ["python", "upload_worker.py"]
     env_file:
@@ -75,6 +80,7 @@ services:
 
   # Runs the six reports at their old EC2 times (IST), separate from the web app.
   ats-scheduler:
+    image: ${ATS_IMAGE:-talentscout-ats:local}   # same image as ats (TS-EA-16)
     build: ./apps/ats
     command: ["python", "report_scheduler.py"]
     env_file:

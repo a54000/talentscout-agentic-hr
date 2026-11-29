@@ -7131,6 +7131,12 @@ def health():
         "database": "not_checked",
         "elapsed_ms": 0,
         "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        # TS-EA-16: what is running. The commit is baked into the image by CD; the image reference
+        # (pinned by digest) is set by ops/deploy/use_ghcr_image.sh. Neither is secret.
+        "version": {
+            "commit": (os.getenv("APP_COMMIT") or "source")[:12],
+            "image": os.getenv("ATS_IMAGE_REF") or "local-build",
+        },
     }
     try:
         conn = get_db(timeout=2)

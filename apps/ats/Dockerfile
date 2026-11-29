@@ -1,5 +1,7 @@
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+# The commit this image was built from (CD passes it; a local build says "source"). Shown in /healthz.
+ARG APP_COMMIT=source
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 APP_COMMIT=$APP_COMMIT
 WORKDIR /app
 RUN useradd --create-home --uid 10002 ats
 COPY requirements.txt .

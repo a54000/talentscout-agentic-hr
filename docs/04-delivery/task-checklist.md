@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 18 | 8 | 0 | 60 | 1 | 87 |
+| 18 | 9 | 0 | 59 | 1 | 87 |
 
 ## Your actions (outside the backlog)
 
@@ -51,7 +51,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 2 - Product foundation and ATS connector (2027-01-04 → 2027-01-15)
 
 - [ ] **TS-EA-08 Read-only ATS connector** **[In progress]**: TalentScout to see the candidates I upload to the ATS, so that agents search real, current profiles. _(5 pts, owner: Claude, Jira TS-16)_
-- [ ] **TS-EA-16 Run the live ATS from the scanned GHCR images**: The Mac to run the exact images that CD built and scanned, so that what is live is what passed the security gate. _(3 pts, owner: Claude, Jira TS-96)_
+- [ ] **TS-EA-16 Run the live ATS from the scanned GHCR images** **[In progress]**: The Mac to run the exact images that CD built and scanned, so that what is live is what passed the security gate. _(3 pts, owner: Claude, Jira TS-96)_
 - [ ] **TS-E1-01 Requirement list and detail from the ATS, with constraints and analysis**: To see the ATS requirements in TalentScout and add their constraints, so that the agents know the hiring goal without re-entering requirements. _(5 pts, owner: Claude, Jira TS-27)_
 - [x] **TS-E1-02 Authentication and RBAC**: Role-based access, so that each user sees only what they should. _(5 pts, owner: Claude, Jira TS-28)_
 - [x] **TS-E1-03 LLM router v0 with PII flag**: Every model call to go through a router that knows data sensitivity, so that PII never reaches a cloud tier. _(3 pts, owner: Claude, Jira TS-29)_

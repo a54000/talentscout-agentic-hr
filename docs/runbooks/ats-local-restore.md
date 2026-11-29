@@ -391,5 +391,41 @@ TalentScout has its own logins (separate from the ATS). Roles: `recruiter`, `del
    Running it again for the same email resets that admin's password and signs them out everywhere.
 4. Further users are created by the admin (`POST /api/v1/admin/users`; the admin screen comes with TS-E1-01). For a recruiter, set `atsTeamMemberId` to their ATS team member id so they see their assigned requirements; for a delivery lead, set `clientIds` to the ATS client names they cover.
 
+## L. Run the ATS from the scanned GHCR images (TS-EA-16)
+Every merge to `main` builds the ATS image, scans it (Trivy, critical = stop) and pushes it to GHCR as `ghcr.io/a54000/talentscout-ats:<commit>`. Running that exact image means what is live is what passed the security gate, and the Mac no longer builds from source.
+
+**L1. One-time: let Docker on the Mac read GHCR** (the repository and its images are private)
+1. GitHub → Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token (classic), with only the **`read:packages`** scope and a 90-day expiry (GHCR does not accept fine-grained tokens). Keep it in your password manager. Never paste it in chat, Jira or a file in the repo.
+2. Log in once. Docker keeps it in the macOS keychain:
+   ```bash
+   docker login ghcr.io -u a54000
+   ```
+   Paste the token at the password prompt.
+
+**L2. Deploy a commit**
+```bash
+git pull
+```
+```bash
+ops/deploy/use_ghcr_image.sh <commit>
+```
+The script pulls the image, checks it was built from that commit, writes `ATS_IMAGE=ghcr.io/…@sha256:…` into `.env`, restarts `ats` and `ats-worker` (and `ats-scheduler` if running) **without building**, and checks that `/healthz` and the running container report the same digest and commit. Use `main` for the newest image. It does not take a backup or roll back on failure: take a backup first (section F) until TS-EA-17 adds that.
+
+**L3. Check what is running** (any time)
+```bash
+ops/deploy/use_ghcr_image.sh --check
+```
+Or open `https://ats.hrgp.in/healthz`: `version.commit` and `version.image` show the commit and the digest.
+
+**L4. Go back to an earlier version:** run L2 with the earlier commit.
+
+**L5. Fallback when GHCR is unreachable** (GitHub down, token expired, no internet for the pull)
+1. Remove the `ATS_IMAGE=` line from `.env` (Compose then builds from source as before).
+2. Build and start:
+   ```bash
+   docker compose up -d --build ats ats-worker
+   ```
+3. `/healthz` now shows `"commit":"source","image":"local-build"`, so it is clear the running code was not scanned by CD. Return to L2 when GHCR is back.
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.
