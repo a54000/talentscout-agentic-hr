@@ -470,6 +470,8 @@ All TalentScout ports, and the ATS's port 5001, now listen only on this Mac (`12
    docker compose logs --tail 2 ats-connector
    ```
 
+If MongoDB exits with `error writing key file: permission denied`, the compose file is older than this fix: `git pull` and run step 2 again.
+
 The old MongoDB volume (`talentscout_mongo-data`) is no longer used. Its data was a copy synced from the ATS, plus any TalentScout logins you created (create those again: section K). Once the connector shows `"ok": true`, you can delete the old volume:
 ```bash
 docker volume rm talentscout_mongo-data
