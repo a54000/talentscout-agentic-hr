@@ -40,7 +40,8 @@ export function authRouter(auth: AuthService, opts: { secureCookies: boolean; or
       res.setHeader("Set-Cookie", cookie(session.refreshToken, REFRESH_TTL_SECONDS));
       res.json({ accessToken: session.accessToken, expiresIn: session.expiresIn, user: toPublic(session.user) });
     } catch (err) {
-      res.setHeader("Set-Cookie", cookie("", 0));
+      // Keep the cookie on a concurrent refresh (409): it may already be the new one.
+      if ((err as { status?: number }).status !== 409) res.setHeader("Set-Cookie", cookie("", 0));
       throw err;
     }
   });

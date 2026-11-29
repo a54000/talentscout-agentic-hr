@@ -114,6 +114,20 @@ def test_sync_picks_up_new_changed_and_deleted_rows(owner, store):
         assert b not in docs
         assert stats["candidates"]["deleted"] == 1
 
+        # TalentScout-owned fields (TS-E1-01 constraints) survive when the ATS row changes.
+        owned = {"constraints": {"budgetMaxLpa": 45, "mandatory": True}, "status": "analysed"}
+        if hasattr(store, "docs"):
+            store.docs["requirements"][req_id].update(owned)
+        else:
+            store.db["requirements"].update_one({"atsId": req_id}, {"$set": owned})
+        conn.execute(
+            "UPDATE requirements SET title = 'AWS Cloud Architect (Gurgaon)' WHERE id = %s", (req_id,)
+        )
+        assert sync_once(source, store)["requirements"]["updated"] == 1
+        synced = _docs(store, "requirements")[req_id]
+        assert synced["title"] == "AWS Cloud Architect (Gurgaon)"
+        assert synced["constraints"] == owned["constraints"] and synced["status"] == "analysed"
+
         # Nothing changed: nothing rewritten.
         stats = sync_once(source, store)
         assert stats["candidates"]["created"] == stats["candidates"]["updated"] == 0

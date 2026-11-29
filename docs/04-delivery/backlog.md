@@ -315,7 +315,7 @@ Acceptance criteria:
 
 Auth, requirements, existing JD parser reuse, LLM router v0 and a bounded single agent with structured output.
 
-### TS-E1-01: Requirement list and detail from the ATS, with constraints and analysis  (5 pts, Sprint 2, To do, Jira TS-27)
+### TS-E1-01: Requirement list and detail from the ATS, with constraints and analysis  (5 pts, Sprint 2, Done, Jira TS-27)
 
 *As a recruiter I want to see the ATS requirements in TalentScout and add their constraints so that the agents know the hiring goal without re-entering requirements.*
 

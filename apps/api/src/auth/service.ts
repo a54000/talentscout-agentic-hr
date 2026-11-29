@@ -6,12 +6,15 @@ import type { Role, User } from "./types.js";
 
 export const ACCESS_TTL_SECONDS = 15 * 60; // FR-AUTH-1
 export const REFRESH_TTL_SECONDS = 7 * 24 * 3600;
+// A token presented again within this many seconds of its first use is a concurrent refresh from
+// the same browser (two tabs, or React running an effect twice), not a stolen token.
+export const REUSE_GRACE_SECONDS = 10;
 const ISSUER = "talentscout-api";
 const AUDIENCE = "talentscout";
 
 export class AuthError extends Error {
   constructor(
-    readonly status: 401 | 403,
+    readonly status: 401 | 403 | 409,
     message: string,
   ) {
     super(message);
@@ -66,6 +69,10 @@ export class AuthService {
     const consumed = await this.repo.consumeRefresh(hash, now);
     if (!consumed) {
       const known = await this.repo.findRefresh(hash);
+      if (known?.usedAt && !known.revokedAt && now.getTime() - known.usedAt.getTime() < REUSE_GRACE_SECONDS * 1000) {
+        // 409: the browser already has the new cookie from the first request; it should just retry.
+        throw new AuthError(409, "Session was just refreshed by another request; retry");
+      }
       if (known?.usedAt) {
         await this.repo.revokeAllRefresh(known.userId, now);
         await this.repo.bumpTokenVersion(known.userId);
