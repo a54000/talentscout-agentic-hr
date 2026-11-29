@@ -9,9 +9,10 @@ ENV PUPPETEER_SKIP_DOWNLOAD=true \
     WWEBJS_SESSION_DIR=/data/wwebjs_session \
     NODE_ENV=production
 WORKDIR /app
-COPY package.json ./
+# Readable by the node user whatever the modes were on the build machine.
+COPY --chmod=a=rX,u+w package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
-COPY server.js ./
+COPY --chmod=a=rX,u+w server.js ./
 RUN mkdir -p /data && chown -R node:node /data /app
 USER node
 EXPOSE 8090
