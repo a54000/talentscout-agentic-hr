@@ -20,6 +20,9 @@ SENIORITY_WORDS = [
 WORK_MODE = {"onsite": "onsite", "on-site": "onsite", "on site": "onsite", "office": "onsite",
              "in office": "onsite", "hybrid": "hybrid", "remote": "remote", "wfh": "remote",
              "work from home": "remote"}  # fmt: skip
+# "X and Y" phrases that name one skill, so they are never split.
+ONE_SKILL = ("routing and switching", "research and development", "operations and maintenance",
+             "sales and marketing", "mergers and acquisitions", "testing and debugging")  # fmt: skip
 _AND = re.compile(r" and ", re.I)  # literal separator, used on whitespace-normalised text (linear time)
 
 
@@ -32,11 +35,24 @@ def split_name(name: str) -> list[str]:
     text = " ".join(str(name).split())[:200]
     if "(" in text:  # a parenthetical is one skill with a detail, not a list
         return [text]
+    protected = {}
+    for i, phrase in enumerate(ONE_SKILL):
+        found = re.search(re.escape(phrase), text, re.I)
+        if found:
+            key = f"\x00{i}\x00"
+            protected[key] = found.group(0)
+            text = text[: found.start()] + key + text[found.end() :]
     parts = [p.strip(" .") for chunk in text.replace(";", ",").split(",") for p in _AND.split(chunk)]
     parts = [p for p in parts if p]
+
+    def restore(value: str) -> str:
+        for key, phrase in protected.items():
+            value = value.replace(key, phrase)
+        return value
+
     if len(parts) > 1 and all(len(p.split()) <= 4 for p in parts):
-        return parts
-    return [text]
+        return [restore(p) for p in parts]
+    return [restore(text)]
 
 
 def _skills(value: Any) -> Any:

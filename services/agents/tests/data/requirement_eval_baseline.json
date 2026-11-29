@@ -1,0 +1,50 @@
+{
+ "model": "llama3.1:8b",
+ "valid": 10,
+ "total": 10,
+ "recall": 1.0,
+ "precision": 0.9857,
+ "uc001_recall": 1.0,
+ "per_jd": {
+  "JD-1": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-2": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-3": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-4": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-5": {
+   "recall": 1.0,
+   "precision": 0.8571
+  },
+  "JD-6": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-7": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-8": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-9": {
+   "recall": 1.0,
+   "precision": 1.0
+  },
+  "JD-10": {
+   "recall": 1.0,
+   "precision": 1.0
+  }
+ }
+}

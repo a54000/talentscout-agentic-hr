@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 25 | 4 | 0 | 57 | 1 | 87 |
+| 26 | 4 | 0 | 56 | 1 | 87 |
 
 ## Your actions (outside the backlog)
 
@@ -60,10 +60,10 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 ## Sprint 3 - Single-agent completion and data (2027-01-18 → 2027-01-29)
 
-- [ ] **TS-EA-17 One-command ATS deploy with backup, health check and rollback** **[In progress]**: One command that backs up, deploys and checks the ATS, and rolls back on failure,, so that updates are safe and repeatable. _(5 pts, owner: Claude, Jira TS-97)_
+- [x] **TS-EA-17 One-command ATS deploy with backup, health check and rollback**: One command that backs up, deploys and checks the ATS, and rolls back on failure,, so that updates are safe and repeatable. _(5 pts, owner: Claude, Jira TS-97)_
 - [ ] **TS-E1-05 Clarification questions UI**: To answer or dismiss clarification questions, so that the brief improves before sourcing. _(3 pts, owner: Claude, Jira TS-31)_
 - [ ] **TS-E1-06 Audit events v0**: Every agent call recorded, so that decisions are traceable. _(2 pts, owner: Claude, Jira TS-32)_
-- [ ] **TS-E1-07 Golden JD dataset and test**: 10 golden JDs with expected must-haves, so that prompt changes are measurable. _(3 pts, owner: Claude, Jira TS-33)_
+- [ ] **TS-E1-07 Golden JD dataset and test** **[In progress]**: 10 golden JDs with expected must-haves, so that prompt changes are measurable. _(3 pts, owner: Claude, Jira TS-33)_
 - [ ] **TS-E2-01 Synthetic candidate generator incl. UC-001 scenario set**: 2,000 realistic fictional candidates, so that we can build and demo without real PII. _(5 pts, owner: Claude, Jira TS-35)_
 - [ ] **TS-E2-07 Resume parsing of ATS CVs**: CVs from the ATS parsed into structured fields, so that matching uses reliable experience, notice and skills data. _(3 pts, owner: Claude, Jira TS-36)_
 - [ ] **TS-E2-02 Chunking, masking and embedding pipeline**: Resumes chunked, masked and embedded locally, so that semantic search is possible safely. _(5 pts, owner: Claude, Jira TS-37)_

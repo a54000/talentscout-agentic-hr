@@ -420,6 +420,9 @@ def extract_skills(text):
             continue
         if raw == "spark" and not it_context:
             continue
+        # "cloud data warehouse" is a data skill, not Warehouse Operations (logistics).
+        if raw == "warehouse" and not re.search(r"(?<!data )(?<![a-z0-9])warehouse(?![a-z0-9])", text_l):
+            continue
         if canonical in {"Artificial Intelligence", "Machine Learning"} and manufacturing_context and not it_context:
             continue
         if raw == "monitoring" and not re.search(r"\b(observability|telemetry|prometheus|grafana|opentelemetry|cloud|server|system|infrastructure|application|service)\b", text_l):
