@@ -38,9 +38,9 @@ Misses: multi-word skills not in the alias list (Cloud Migration, Disaster Recov
 3. **Rewrite** in TalentScout. Weeks of work to reach the same baseline. Rejected for the MVP; the LLM step covers the gaps instead.
 
 ## Decision
-- **Library reuse.** The agents image is built from the repo root and copies the six parser modules from `apps/ats` into `app/vendor/ats_parsers/`. They are not edited there; fixes go into `apps/ats` so the live ATS gets them too.
+- **Library reuse.** `scripts/vendor_ats_parsers.py` copies the six parser modules from `apps/ats` into `services/agents/app/vendor/ats_parsers/` (only their imports of each other become package-relative). The copy is committed, and CI fails if it differs from `apps/ats` (`--check`). They are not edited there; fixes go into `apps/ats` so the live ATS gets them too, then the script is re-run. (Amended 2026-11-29: a committed copy with a CI check instead of copying at image build time, so the agents image keeps its own build context.)
 - **Wrapper** `services/agents/app/tools/parsers.py` exposes the two tools below. It forces `PARSE_LLM_PROVIDER=deterministic` and `MATCH_DEBUG=0` before import, so the vendored code never makes a network call or logs. It maps the ATS dict to a small, typed TalentScout schema and drops the scoring fields.
-- **Version:** `parserVersion = "ats-" + sha256(of the six files)[:12]`, stored with every parse result, so a parser change is visible in the data and in evals.
+- **Version:** `parserVersion = "ats-" + sha256(of the six vendored files)[:12]`, stored with every parse result, so a parser change is visible in the data and in evals.
 - **Fields the parser is weak on come from elsewhere:**
   - JD role title: the ATS requirement `title` (recruiter-entered) wins; the Requirement agent (TS-E1-04) fills must-haves the parser missed, and its output is checked against the parser's (union, then validated).
   - CV current role and company: the ATS `candidates` columns (from `parse_cv` and the recruiter) win over `resume.parse`.

@@ -1,14 +1,41 @@
-"""Agent service entry point.
+"""Agent service entry point (internal: only the API calls it, with the service token).
 
-Sprint 0: health only. Sprint 1 adds the LLM router and the Requirement agent;
-Sprint 3 adds the LangGraph supervisor (see docs/03-architecture/LLD.md).
+Sprint 2: health and the Requirement agent. Sprint 4 adds the LangGraph supervisor
+(see docs/03-architecture/LLD.md).
 """
 
-from fastapi import FastAPI
+import hmac
+from functools import lru_cache
+from typing import Annotated, Any
 
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.agents.requirement.agent import analyse
+from app.agents.requirement.schema import RecruiterConstraints
 from app.config import get_settings
+from app.llm.router import AllRoutesFailed, Router, router_from_settings
+from app.tools.parsers import JD_MAX_CHARS, ParseError
 
-app = FastAPI(title="TalentScout Agent Service", version="0.1.0", docs_url="/docs")
+app = FastAPI(title="TalentScout Agent Service", version="0.2.0", docs_url="/docs")
+
+
+@lru_cache
+def get_router() -> Router:
+    return router_from_settings()
+
+
+def require_service_token(x_service_token: Annotated[str | None, Header()] = None) -> None:
+    expected = get_settings().service_token
+    if not x_service_token or not hmac.compare_digest(x_service_token.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="missing or wrong service token")
+
+
+class AnalyseBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    jdText: str = Field(min_length=1, max_length=JD_MAX_CHARS)
+    atsTitle: str | None = Field(default=None, max_length=200)
+    constraints: RecruiterConstraints | None = None
 
 
 @app.get("/health")
@@ -19,4 +46,25 @@ def health() -> dict[str, str]:
         "service": "agents",
         "env": settings.env,
         "local_model": settings.local_model,
+    }
+
+
+@app.post("/v1/requirements/analyse", dependencies=[Depends(require_service_token)])
+def analyse_requirement(body: AnalyseBody) -> dict[str, Any]:
+    try:
+        out = analyse(body.jdText, get_router(), body.atsTitle, body.constraints)
+    except ParseError as exc:
+        raise HTTPException(status_code=422, detail=exc.code) from None
+    except AllRoutesFailed:
+        raise HTTPException(status_code=503, detail="no model available; try again later") from None
+    return {
+        "status": out.status,
+        "analysis": out.analysis.model_dump() if out.analysis else None,
+        "parser": out.parser,
+        "attempts": out.attempts,
+        "errors": out.errors,
+        "removed": out.removed,
+        "addedFromParser": out.added_from_parser,
+        "routes": out.routes,
+        "promptVersion": out.prompt_version,
     }
