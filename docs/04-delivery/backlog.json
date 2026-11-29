@@ -690,7 +690,7 @@
         "Given a recruiter token, when I call an admin route, then I get 403",
         "Given a reused refresh token, when I refresh, then all sessions for that user are revoked"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-28"
     },
