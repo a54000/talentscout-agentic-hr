@@ -52,7 +52,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-EA-13 | ATS performance baseline and load test | 3 | Done |
 | TS-EA-14 | Restore scheduled WhatsApp/email reports on the Mac | 3 | In progress |
 | TS-EA-15 | Delete the retired AI screening code from the ATS | 3 | Done |
-| TS-E0-06 | Spike: local model selection on M2 16 GB | 3 | In progress |
+| TS-E0-06 | Spike: local model selection on M2 16 GB | 3 | Done |
 | TS-E0-08 | Baseline measurement plan | 3 | In progress |
 
 ## Sprint 2 - Product foundation and ATS connector

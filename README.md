@@ -39,7 +39,7 @@ Prerequisites: Node 22, Python 3.12, Docker Desktop (cap it at 6 GB RAM), [Ollam
 Pull the local models (they run natively so they can use the Metal GPU):
 
 ```bash
-ollama pull qwen3:8b
+ollama pull llama3.1:8b
 ```
 
 ```bash

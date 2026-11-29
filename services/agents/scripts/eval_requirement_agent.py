@@ -1,7 +1,7 @@
 """Measure the Requirement agent on the 10 golden JDs with a real model (run on the Mac).
 
   cd services/agents
-  export AGENTS_LOCAL_MODEL=qwen3:8b AGENTS_LLM_PLAN_REQUIREMENT_ANALYSE=local
+  export AGENTS_LOCAL_MODEL=llama3.1:8b AGENTS_LLM_PLAN_REQUIREMENT_ANALYSE=local
   python scripts/eval_requirement_agent.py
 
 Synthetic JDs only, so a cloud plan is also allowed (set GROQ_API_KEY and leave the plan default).

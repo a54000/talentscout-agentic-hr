@@ -2,7 +2,7 @@
 # HR Guru ATS (live system for recruiters): `docker compose up -d ats-db ats`
 # See docs/runbooks/ats-local-restore.md before first start.
 #   brew install ollama && ollama serve
-#   ollama pull qwen3:8b && ollama pull nomic-embed-text
+#   ollama pull llama3.1:8b && ollama pull nomic-embed-text
 name: talentscout
 services:
   mongo:
