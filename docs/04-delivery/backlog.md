@@ -234,7 +234,7 @@ Acceptance criteria:
 - Given SQLite mode, then the image falls back to 1 worker (file lock)
 - Verified on the Mac 2026-11-28: 3 gunicorn workers booted; 24/24 indexes present in PostgreSQL. Concurrent worker startup serialized with an advisory lock (all workers report 24/24)
 
-### TS-EA-12: Asynchronous bulk upload with progress  (8 pts, Sprint 1, In progress, Jira TS-71)
+### TS-EA-12: Asynchronous bulk upload with progress  (8 pts, Sprint 1, Done, Jira TS-71)
 
 *As a recruiter I want my bulk upload accepted immediately and processed in the background so that I can keep working and see progress.*
 
@@ -266,7 +266,7 @@ Acceptance criteria:
 - Given the old systemd timers (apps/ats/deploy/systemd), when ported to launchd or a compose scheduler, then each report runs at its old time against the local ATS
 - Given a report fails, then it is logged and does not affect the ATS
 
-### TS-EA-15: Delete the retired AI screening code from the ATS  (3 pts, Sprint 1, In progress, Jira TS-95)
+### TS-EA-15: Delete the retired AI screening code from the ATS  (3 pts, Sprint 1, Done, Jira TS-95)
 
 *As a tech lead I want the retired AI screening and JD/CV matching code deleted from the ATS so that dead code, the Gemini dependency and its keys are gone.*
 
