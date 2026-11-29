@@ -709,7 +709,7 @@
         "Given pii=true, when a cloud route is configured, then the router raises PolicyViolation",
         "Given a 429 from the free tier, when pii=false, then the router falls back to Ollama"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-29"
     },
