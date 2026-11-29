@@ -171,3 +171,64 @@ def test_api_endpoint_needs_the_service_token(monkeypatch):
         )
     finally:
         get_settings.cache_clear()
+
+
+# --- Findings from the first real-model eval on the Mac (llama3.1:8b, 2026-11-29) ---
+
+
+def test_joined_skill_names_are_split_and_parser_junk_is_not_added_back():
+    jd = next(j for j in GOLDEN if j["id"] == "JD-10")  # IDS/IPS and SIEM
+    answer = good_answer(jd)
+    answer["must_have"] = [
+        {"name": "Firewalls (Palo Alto)", "evidence": "x"},
+        {"name": "Cisco routing", "evidence": "x"},
+        {"name": "VPN", "evidence": "x"},
+        {"name": "IDS, IPS and SIEM", "evidence": "x"},
+    ]
+    out = analyse(jd["text"], router_with(ScriptedOllama([answer])))
+    names = [s.name for s in out.analysis.must_have]
+    assert "IDS, IPS and SIEM" not in names and {"IDS", "IPS", "SIEM"} <= set(names)
+    assert "Firewalls (Palo Alto)" in names  # a parenthetical stays one skill
+    assert not any(" and " in n.lower() for n in names)
+
+
+def test_parser_add_back_skips_glued_and_covered_skills():
+    jd = next(
+        j for j in GOLDEN if j["id"] == "JD-2"
+    )  # parser yields "Postgresql And Kafka", "Spring", "Java 17"
+    out = analyse(jd["text"], router_with(ScriptedOllama([good_answer(jd)])))
+    names = {s.name.lower() for s in out.analysis.must_have}
+    assert "postgresql and kafka" not in names
+    assert "spring" not in names  # covered by Spring Boot
+    assert "java 17" not in names  # covered by Java
+
+
+def test_common_value_slips_are_fixed_without_a_repair():
+    answer = good_answer(UC001)
+    answer.update(
+        seniority="Senior Architect level",
+        questions=["Is hybrid work allowed?", "Which certifications?"],
+        confidence="85%",
+        ambiguities="Budget for contractors is unclear",
+    )
+    answer["constraints"].update(
+        min_experience_years="12 years", work_mode="On-site", notice_max_days="30 days"
+    )
+    answer["nice_to_have"] = ["Azure", "Python scripting"]
+    fake = ScriptedOllama([answer])
+    out = analyse(UC001["text"], router_with(fake))
+    assert out.status == "analysed" and out.attempts == 1 and len(fake.prompts) == 1
+    a = out.analysis
+    assert a.seniority == "architect" and a.confidence == 0.85
+    assert [q.id for q in a.questions] == ["q1", "q2"]
+    assert (a.constraints.min_experience_years, a.constraints.work_mode, a.constraints.notice_max_days) == (
+        12,
+        "onsite",
+        30,
+    )
+    assert a.ambiguities[0].startswith("Budget")
+
+
+def test_unknown_keys_are_still_rejected_after_coercion():
+    fake = ScriptedOllama([{**good_answer(UC001), "all_met": True}] * 3)
+    assert analyse(UC001["text"], router_with(fake)).status == "needs_human"

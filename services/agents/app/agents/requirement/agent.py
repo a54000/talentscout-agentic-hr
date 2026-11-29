@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import ValidationError
 
+from app.agents.requirement.coerce import coerce, split_name
 from app.agents.requirement.schema import RecruiterConstraints, RequirementAnalysis, Skill
 from app.llm.router import LLMRequest, Router
 from app.tools.parsers import jd_parse, mentions
@@ -72,6 +74,19 @@ def _dedupe(skills: list[Skill]) -> list[Skill]:
     return list(seen.values())
 
 
+def _covered(name: str, others: set[str]) -> bool:
+    """'Spring' is covered by 'Spring Boot', 'Java' by 'Java 17', and the other way round."""
+    n = name.lower()
+    return any(n == o or (len(n) > 2 and len(o) > 2 and (n in o or o in n)) for o in others)
+
+
+def _plain_mention(jd_text: str, name: str) -> bool:
+    """The exact words appear in the JD (no alias matching): used for skills added by the parser."""
+    words = re.sub(r"[^a-z0-9+#/]+", " ", name.lower()).strip()
+    return bool(words) and re.search(r"(?<![a-z0-9])" + re.escape(words) + r"s?(?![a-z0-9])",
+                                     re.sub(r"[^a-z0-9+#/]+", " ", jd_text.lower())) is not None  # fmt: skip
+
+
 def _ground(
     analysis: RequirementAnalysis, jd_text: str, parser: dict[str, Any]
 ) -> tuple[list[str], list[str]]:
@@ -79,13 +94,20 @@ def _ground(
     removed = [s.name for s in analysis.must_have if not mentions(jd_text, s.name)]
     kept = [s for s in analysis.must_have if s.name not in removed]
     have = {s.name.lower() for s in kept}
-    added = [n for n in parser.get("mustHave", []) if n.lower() not in have and mentions(jd_text, n)]
+    # Parser skills the model left out are added back only when they are clean: the exact words are
+    # in the JD, they are one skill (not "PostgreSQL and Kafka"), and no kept skill covers them.
+    added = []
+    for n in parser.get("mustHave", []):
+        if len(split_name(n)) > 1 or _covered(n, have) or not _plain_mention(jd_text, n):
+            continue
+        added.append(n)
+        have.add(n.lower())
     must = _dedupe(kept + [Skill(name=n, evidence="found by the ATS parser") for n in added])[:15]
     if not must:  # nothing survives: keep the model's list but say so loudly
         must = analysis.must_have
         analysis.ambiguities.append("No must-have skill could be matched to the JD text; check manually.")
     analysis.must_have = must
-    analysis.nice_to_have = _dedupe([s for s in analysis.nice_to_have if s.name.lower() not in have])
+    analysis.nice_to_have = _dedupe([s for s in analysis.nice_to_have if not _covered(s.name, have)])
     if removed:
         analysis.ambiguities.append(f"Removed must-haves not found in the JD: {', '.join(removed)}")
     return removed, added
@@ -112,7 +134,8 @@ def analyse(
         result = router.complete(LLMRequest(task=TASK, pii=False, messages=messages, json_output=True))
         routes.append(result.route)
         try:
-            analysis = RequirementAnalysis.model_validate(json.loads(result.text))
+            raw = coerce(json.loads(result.text), parser.get("seniority", ""))
+            analysis = RequirementAnalysis.model_validate(raw)
         except (ValueError, ValidationError) as exc:
             problems = _errors(exc)
             errors.append(f"attempt {attempt}: " + "; ".join(problems))
