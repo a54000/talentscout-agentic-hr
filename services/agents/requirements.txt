@@ -9,3 +9,5 @@ pymongo==4.20.2
 httpx==0.29.0
 # Needed by the vendored ATS parser module (import only; its network path is disabled)
 requests==2.33.0
+# CV text from PDFs (TS-E2-07), BSD licence (the ATS uses AGPL PyMuPDF)
+pypdf==7.1.0

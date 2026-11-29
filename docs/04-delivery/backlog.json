@@ -840,7 +840,7 @@
         "Given a CV synced from the ATS, when ingested, then the ATS parser (via resume.parse) produces structured fields and sections before chunking",
         "Given a resume the parser cannot handle, then it is flagged for review and not silently dropped"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-36"
     },

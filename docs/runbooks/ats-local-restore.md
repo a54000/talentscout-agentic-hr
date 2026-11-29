@@ -365,6 +365,8 @@ docker compose logs --tail 5 ats-connector
 ```
 Each run logs one line of counts only (`atsRows`, `created`, `updated`, `deleted`, `missingColumns`, `seconds`), never names or contact details. The first run copies everything; later runs only what changed. On the live ATS (2026-11-29) the first run copied 1,686 requirements and 9,989 candidates in 9.9 s.
 
+After each sync the connector also parses new CVs (TS-E2-07) and logs one `cv-parse` line with counts: `parsed`, `needs_review` (with reasons such as `no_text` for scanned PDFs, or `unsupported_format:.doc`), `not_available` (no CV file, as for most CVs uploaded before the EC2 loss), and `remaining` (parsed in later cycles, 200 per cycle). No CV text is logged or sent to any model.
+
 `docker compose ps ats-connector` shows **healthy** when a sync succeeded in the last 15 minutes, and **unhealthy** after three missed or failed runs (database down, password changed, mass delete refused): check the log.
 
 **J3. If a run is refused with `MassDeleteRefused`**

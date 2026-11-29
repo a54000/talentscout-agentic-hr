@@ -17,6 +17,7 @@ ignore = ["S101"]  # assert is fine in tests
 # Synthetic data (TS-E2-01): data tables are long lines; random is for reproducible fake data, not security.
 "app/synthetic/*" = ["E501", "S311"]
 "tests/test_synthetic.py" = ["E501"]
+"tests/test_cv_ingest.py" = ["E501"]  # a hand-written PDF
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
