@@ -13,7 +13,10 @@ services:
       MONGODB_INITDB_ROOT_USERNAME: talentscout_root
       MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
     ports: ["127.0.0.1:27017:27017"]   # this Mac only (it used to listen on every network)
-    volumes: [mongo-data-auth:/data/db]  # new volume: login is set up only when the data folder is empty
+    # Both folders need fresh volumes for login: /data/configdb holds the key file written when login
+    # is on. Left unnamed, Compose reuses the old container's anonymous volume and MongoDB exits with
+    # "error writing key file: permission denied".
+    volumes: ["mongo-data-auth:/data/db", "mongo-config-auth:/data/configdb"]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
@@ -193,6 +196,7 @@ services:
 
 volumes:
   mongo-data-auth:
+  mongo-config-auth:
   ats-pgdata:
   ats-uploads:
   whatsapp-session:
