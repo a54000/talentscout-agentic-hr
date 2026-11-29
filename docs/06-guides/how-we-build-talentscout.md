@@ -85,6 +85,7 @@ Key decisions are recorded as ADRs (architecture decision records):
 | [0006](../03-architecture/adr/0006-monorepo-with-hr-guru-ats.md) | The ATS lives in the same repository, imported without its git history |
 | [0007](../03-architecture/adr/0007-ats-as-system-of-record.md) | The ATS is the system of record; TalentScout reads it, never writes |
 | [0008](../03-architecture/adr/0008-candidate-verification-outreach.md) | Verification messages go only through the ATS's own channels, each batch approved by a lead |
+| [0009](../03-architecture/adr/0009-ats-parser-reuse.md) | Reuse the ATS JD and CV parsers as a vendored library behind `jd.parse` / `resume.parse`, with a quality floor in CI |
 
 ### 3.3 Security and privacy by design
 - **[Threat model](../03-architecture/threat-model.md):** STRIDE plus the OWASP Top 10 for LLM applications, covering for example prompt injection inside CVs and candidate replies, spoofed replies, and identity leaks in pitch packs.

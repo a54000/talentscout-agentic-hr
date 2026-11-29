@@ -315,16 +315,17 @@ Acceptance criteria:
 
 Auth, requirements, existing JD parser reuse, LLM router v0 and a bounded single agent with structured output.
 
-### TS-E1-01: Requirement CRUD API and UI  (5 pts, Sprint 2, To do, Jira TS-27)
+### TS-E1-01: Requirement list and detail from the ATS, with constraints and analysis  (5 pts, Sprint 2, To do, Jira TS-27)
 
-*As a recruiter I want to create and view requirements with constraints so that the agents know the hiring goal.*
+*As a recruiter I want to see the ATS requirements in TalentScout and add their constraints so that the agents know the hiring goal without re-entering requirements.*
 
 Traces to: FR-REQ-1, FR-REQ-4
 
 Acceptance criteria:
-- Given the UC-001 values (12-18 yrs, Gurgaon, 45 LPA, notice <= 30 days, 7 mandatory skills), when I create the requirement, then all constraints are stored as mandatory
-- Given valid input, when I create a requirement, then it is saved with status draft and returned
-- Given a budget below 0 or a missing title, when I submit, then I get a 400 problem+json response naming the field
+- Given requirements synced from the ATS, when I open the requirement list, then I see title, client, status and candidate count, filtered to my clients
+- Given the UC-001 values (12-18 yrs, Gurgaon, 45 LPA, notice <= 30 days, 7 mandatory skills), when I save them as constraints on an ATS requirement, then all are stored as mandatory and the ATS record is unchanged
+- Given a budget below 0 or a notice period above 180 days, when I save, then I get a 400 problem+json response naming the field
+- Given a requirement, when I open its detail, then I see the JD, the jd.parse output and the Requirement agent analysis with its status (FR-REQ-4)
 
 ### TS-E1-02: Authentication and RBAC  (5 pts, Sprint 2, To do, Jira TS-28)
 
@@ -388,7 +389,7 @@ Acceptance criteria:
 - Given the golden set, when the eval runs, then must-have recall and precision are reported
 - Given recall drops more than 10 points versus baseline, then the eval exits non-zero
 
-### TS-E1-08: Review ATS JD and CV parsers and decide reuse  (2 pts, Sprint 2, To do, Jira TS-34)
+### TS-E1-08: Review ATS JD and CV parsers and decide reuse  (2 pts, Sprint 2, Done, Jira TS-34)
 
 *As an architect I want the ATS parsing code reviewed so that TalentScout reuses it through a stable wrapper instead of rebuilding it.*
 

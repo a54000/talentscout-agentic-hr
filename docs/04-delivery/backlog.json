@@ -661,12 +661,13 @@
         "FR-REQ-1",
         "FR-REQ-4"
       ],
-      "title": "Requirement CRUD API and UI",
-      "story": "As a recruiter I want to create and view requirements with constraints so that the agents know the hiring goal.",
+      "title": "Requirement list and detail from the ATS, with constraints and analysis",
+      "story": "As a recruiter I want to see the ATS requirements in TalentScout and add their constraints so that the agents know the hiring goal without re-entering requirements.",
       "ac": [
-        "Given the UC-001 values (12-18 yrs, Gurgaon, 45 LPA, notice <= 30 days, 7 mandatory skills), when I create the requirement, then all constraints are stored as mandatory",
-        "Given valid input, when I create a requirement, then it is saved with status draft and returned",
-        "Given a budget below 0 or a missing title, when I submit, then I get a 400 problem+json response naming the field"
+        "Given requirements synced from the ATS, when I open the requirement list, then I see title, client, status and candidate count, filtered to my clients",
+        "Given the UC-001 values (12-18 yrs, Gurgaon, 45 LPA, notice <= 30 days, 7 mandatory skills), when I save them as constraints on an ATS requirement, then all are stored as mandatory and the ATS record is unchanged",
+        "Given a budget below 0 or a notice period above 180 days, when I save, then I get a 400 problem+json response naming the field",
+        "Given a requirement, when I open its detail, then I see the JD, the jd.parse output and the Requirement agent analysis with its status (FR-REQ-4)"
       ],
       "status": "todo",
       "owner": "Claude",
@@ -800,7 +801,7 @@
         "Given the parser code, when reviewed, then an ADR records reuse approach (library, service or rewrite), interfaces, quality on 10 sample documents and security findings",
         "Given the decision, then jd.parse and resume.parse tool contracts are defined in the LLD"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-34"
     },

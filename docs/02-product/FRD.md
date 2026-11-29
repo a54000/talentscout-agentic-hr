@@ -14,8 +14,8 @@ Version 0.3 (scope change 2026-11-28: audit, verification, pitches). Requirement
 ### FR-REQ: Requirements
 | ID | Requirement | Feature |
 |---|---|---|
-| FR-REQ-1 | Create a requirement with: client, title, JD text, mandatory constraints (budget max, notice max, location, work mode, min experience) and optional preferences. | F-02 |
-| FR-REQ-0 | JD text is parsed by the **existing HR Guru JD parser**, wrapped as the `jd.parse` tool (reuse decision in TS-E1-08). If it is unavailable, an LLM extraction fallback is used. | F-02 |
+| FR-REQ-1 | Requirements are created in the **ATS** (system of record, ADR-0007) and read through the connector. In TalentScout the recruiter sees the requirement list and detail and adds what the ATS does not hold: mandatory constraints (budget max, notice max, location, work mode, min experience) and optional preferences. | F-02 |
+| FR-REQ-0 | JD text is parsed by the **existing HR Guru JD parser**, vendored and wrapped as the `jd.parse` tool (ADR-0009). The Requirement agent fills what the parser misses. | F-02 |
 | FR-REQ-2 | The Requirement agent returns a **validated structured output**: must-have skills, nice-to-have skills, seniority, constraints, ambiguities[], clarification questions[]. Output failing schema validation is retried at most 2 times, then marked `needs_human`. | F-02 |
 | FR-REQ-3 | The recruiter can answer, edit or dismiss clarification questions. Answers update the requirement version. | F-02 |
 | FR-REQ-4 | Requirement status: `draft → analysed → sourcing → shortlist_ready | escalated → approved → closed`. | F-02 |
@@ -23,7 +23,7 @@ Version 0.3 (scope change 2026-11-28: audit, verification, pitches). Requirement
 ### FR-CAND: Candidate store and search
 | ID | Requirement | Feature |
 |---|---|---|
-| FR-CAND-0 | Resumes come from the **ATS** and are parsed by the **existing ATS resume parser**, wrapped as `resume.parse`, into structured profile fields and sections before chunking. | F-03 |
+| FR-CAND-0 | Resumes come from the **ATS** and are parsed by the **existing ATS resume parser**, vendored and wrapped as `resume.parse` (ADR-0009), into structured profile fields and sections before chunking. | F-03 |
 | FR-CAND-1 | Candidates hold: profile fields, parsed resume, resume chunks with embeddings, source, consent status, created/updated dates. | F-03 |
 | FR-CAND-2 | Hybrid search combines vector similarity and keyword (BM25) scores with reciprocal rank fusion, and supports filters (notice, CTC, location). | F-03 |
 | FR-CAND-3 | Protected attributes are never stored in searchable fields or sent to LLMs. | F-03, F-11 |

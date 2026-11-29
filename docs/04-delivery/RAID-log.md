@@ -34,7 +34,7 @@ Scale: Probability and Impact are rated 1 (low) to 5 (high). Score = P × I.
 | A-01 | 25 recruiters in the MVP rollout (confirmed) | — |
 | A-02 | Planning figure: ~200 open requirements per month across multiple enterprise clients | ATS export |
 | A-03 | The ATS is the only candidate source (confirmed); about 3,600 candidates at last count; Naukri has no API | Count after data recovery (TS-EA-04) |
-| A-04 | Existing JD and resume parsers are reusable as tools without modifying the existing platform | Code review (TS-E1-08) |
+| A-04 | Existing JD and resume parsers are reusable as tools without modifying the existing platform | **Confirmed** 2026-11-28 (TS-E1-08, ADR-0009): reusable as a vendored library; weak on JD role title and CV company, covered by ATS fields and the Requirement agent |
 | A-05 | Business problems BP-1…BP-8 are the main pains (confirmed in brief); relative priority TBC | Recruiter interviews |
 | A-06 | KPIs tracked: time to first submission, submission-to-interview, SLA breaches | Delivery Lead |
 | A-07 | ~25 focused hours per week available for development | Sprint 0 actuals |
