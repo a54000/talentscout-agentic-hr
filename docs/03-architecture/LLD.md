@@ -200,6 +200,14 @@ Nodes: `supervisor → {requirement, sourcing, screening, quality} → superviso
 
 **Constraint protection:** `requirement.constraints` is frozen. It is copied into an immutable `FrozenConstraints` model at run start. Every node receives it read-only, and a post-node check asserts it is unchanged (FR-AGT-4a).
 
+### LLM router v0 (TS-E1-03, ADR-0004, `services/agents/app/llm/router.py`)
+- Every call is an `LLMRequest(task, pii, messages, json_output)`. Agents never call a model directly.
+- **Routes:** `local` (Ollama, model from `AGENTS_LOCAL_MODEL`; the choice comes from spike TS-E0-06), `groq` and `gemini` (OpenAI-compatible APIs; keys from `GROQ_API_KEY` / `GEMINI_API_KEY`, only the variable name is in code). A route marked `local` must point at this machine (`localhost`, `127.0.0.1`, `host.docker.internal`, `ollama`), or the router refuses to start.
+- **Plans per task:** `requirement.analyse` → groq, gemini (a JD has no candidate data); `audit.evidence`, `reply.classify` → local only; others → groq, gemini. Override with `AGENTS_LLM_PLAN_<TASK>`.
+- **`pii=true`:** if the plan contains any cloud route, `PolicyViolation` is raised before anything is sent, and a second check runs right before each send. PII never falls back to the cloud, even when the local model is down (`AllRoutesFailed`).
+- **`pii=false`:** routes in order, then local as the last fallback. 408/429/5xx, timeouts and refused connections move on; other 4xx errors are raised (a bad request is not retried elsewhere). A missing key skips the route.
+- **Logs:** task, pii, route, model, tokens, latency and skipped routes. Never prompt or response text.
+
 ## 5. Requirement agent (Sprint 1, detailed)
 
 **Input:** JD text (wrapped as untrusted content) and recruiter-entered constraints.

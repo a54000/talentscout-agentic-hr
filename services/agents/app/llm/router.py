@@ -1,0 +1,244 @@
+"""LLM router v0 (TS-E1-03, ADR-0004): every model call goes through here.
+
+Each request says what it is for (`task`) and whether it carries personal data (`pii`).
+- pii=True: only local routes (Ollama on this machine). If the plan for the task names a cloud
+  route, the router raises PolicyViolation instead of quietly re-routing: a misconfigured plan
+  must fail loudly. This is a release-blocking test (BR-4, NFR-3).
+- pii=False: the plan's routes in order (free cloud tiers first), then the local model as the
+  last fallback. 429, 5xx, timeouts and connection errors move to the next route (NFR-4).
+Logs carry the task, route, token counts and latency only: never prompt or response text.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from dataclasses import dataclass, field
+from typing import Literal
+from urllib.parse import urlparse
+
+import httpx
+
+log = logging.getLogger("llm-router")
+
+Kind = Literal["local", "cloud"]
+# A "local" route must point at this machine (or the Docker host), so a typo in a URL cannot
+# turn the local route into a cloud one.
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal", "ollama"}
+RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
+
+
+class PolicyViolation(RuntimeError):
+    """A request would send personal data to a cloud model, or a local route is not local."""
+
+
+class AllRoutesFailed(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Route:
+    name: str
+    kind: Kind
+    api: Literal["ollama", "openai"]  # Ollama /api/chat, or an OpenAI-compatible /chat/completions
+    base_url: str
+    model: str
+    api_key_env: str | None = None  # name of the environment variable, never the key itself
+    timeout_s: float = 120.0
+
+    def __post_init__(self) -> None:
+        host = (urlparse(self.base_url).hostname or "").lower()
+        if self.kind == "local" and host not in LOCAL_HOSTS:
+            raise PolicyViolation(f"route {self.name!r} is marked local but points at {host!r}")
+        if self.kind == "cloud" and host in LOCAL_HOSTS:
+            raise ValueError(f"route {self.name!r} is marked cloud but points at this machine")
+
+
+@dataclass
+class LLMRequest:
+    task: str  # e.g. "requirement.analyse", "audit.evidence"
+    pii: bool  # True if any part of the prompt holds candidate data
+    messages: list[dict[str, str]]  # [{"role": "system"|"user"|"assistant", "content": "..."}]
+    json_output: bool = False
+    temperature: float = 0.0
+    max_tokens: int = 1024
+
+
+@dataclass
+class LLMResult:
+    text: str
+    route: str
+    model: str
+    tokens_in: int
+    tokens_out: int
+    latency_s: float
+    attempts: list[str] = field(default_factory=list)  # routes tried, with why they were skipped
+
+
+def default_routes(ollama_url: str, local_model: str) -> dict[str, Route]:
+    return {
+        "local": Route("local", "local", "ollama", ollama_url, local_model, timeout_s=300.0),
+        "groq": Route(
+            "groq",
+            "cloud",
+            "openai",
+            "https://api.groq.com/openai/v1",
+            "llama-3.3-70b-versatile",
+            "GROQ_API_KEY",
+        ),
+        "gemini": Route(
+            "gemini",
+            "cloud",
+            "openai",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "gemini-2.5-flash",
+            "GEMINI_API_KEY",
+        ),
+    }
+
+
+# Which routes each task tries, in order. Tasks not listed use "default". The local route is always
+# appended as the last fallback for pii=False. Override with AGENTS_LLM_PLAN_<TASK> (dots become
+# underscores), for example AGENTS_LLM_PLAN_REQUIREMENT_ANALYSE="local".
+DEFAULT_PLANS: dict[str, list[str]] = {
+    "default": ["groq", "gemini"],
+    "requirement.analyse": ["groq", "gemini"],  # a JD holds no candidate data
+    "audit.evidence": ["local"],  # always candidate data
+    "reply.classify": ["local"],
+}
+
+
+class Router:
+    def __init__(
+        self,
+        routes: dict[str, Route],
+        plans: dict[str, list[str]] | None = None,
+        client: httpx.Client | None = None,
+        env: dict[str, str] | None = None,
+    ) -> None:
+        self.routes = routes
+        self.plans = dict(DEFAULT_PLANS if plans is None else plans)
+        self.env = os.environ if env is None else env
+        self.client = client or httpx.Client()
+        for task, plan in self.plans.items():
+            unknown = [r for r in plan if r not in routes]
+            if unknown:
+                raise ValueError(f"plan {task!r} names unknown routes {unknown}")
+        if not any(r.kind == "local" for r in routes.values()):
+            raise ValueError("at least one local route is required")
+
+    def plan_for(self, task: str) -> list[Route]:
+        override = self.env.get("AGENTS_LLM_PLAN_" + task.upper().replace(".", "_"))
+        names = [n.strip() for n in override.split(",") if n.strip()] if override else None
+        names = names or self.plans.get(task) or self.plans.get("default", [])
+        unknown = [n for n in names if n not in self.routes]
+        if unknown:
+            raise ValueError(f"plan for {task!r} names unknown routes {unknown}")
+        return [self.routes[n] for n in names]
+
+    def resolve(self, request: LLMRequest) -> list[Route]:
+        """The routes this request may use, in order. Raises PolicyViolation for PII + cloud."""
+        plan = self.plan_for(request.task)
+        if request.pii:
+            cloud = [r.name for r in plan if r.kind == "cloud"]
+            if cloud:
+                raise PolicyViolation(
+                    f"task {request.task!r} carries personal data but its plan includes cloud routes {cloud}"
+                )
+            return plan or [r for r in self.routes.values() if r.kind == "local"]
+        local = [r for r in self.routes.values() if r.kind == "local" and r not in plan]
+        return plan + local
+
+    def complete(self, request: LLMRequest) -> LLMResult:
+        attempts: list[str] = []
+        for route in self.resolve(request):
+            # Second check right before sending: nothing with PII leaves on a cloud route.
+            if request.pii and route.kind != "local":
+                raise PolicyViolation(f"refusing to send personal data to {route.name!r}")
+            key = None
+            if route.api_key_env:
+                key = self.env.get(route.api_key_env)
+                if not key:
+                    attempts.append(f"{route.name}: no API key")
+                    continue
+            started = time.monotonic()
+            try:
+                text, tokens_in, tokens_out = self._call(route, request, key)
+            except httpx.HTTPStatusError as exc:
+                status = exc.response.status_code
+                if status in RETRYABLE_STATUS:
+                    attempts.append(f"{route.name}: HTTP {status}")
+                    continue
+                raise
+            except httpx.TransportError as exc:  # timeouts, refused connections
+                attempts.append(f"{route.name}: {type(exc).__name__}")
+                continue
+            result = LLMResult(
+                text,
+                route.name,
+                route.model,
+                tokens_in,
+                tokens_out,
+                round(time.monotonic() - started, 3),
+                attempts,
+            )
+            log.info(
+                "llm task=%s pii=%s route=%s model=%s in=%d out=%d s=%.2f skipped=%s",
+                request.task,
+                request.pii,
+                route.name,
+                route.model,
+                tokens_in,
+                tokens_out,
+                result.latency_s,
+                attempts,
+            )
+            return result
+        raise AllRoutesFailed(f"no route answered task {request.task!r}: {attempts}")
+
+    def _call(self, route: Route, req: LLMRequest, key: str | None) -> tuple[str, int, int]:
+        if route.api == "ollama":
+            body: dict = {
+                "model": route.model,
+                "messages": req.messages,
+                "stream": False,
+                "options": {"temperature": req.temperature, "num_predict": req.max_tokens},
+            }
+            if req.json_output:
+                body["format"] = "json"
+            res = self.client.post(
+                f"{route.base_url.rstrip('/')}/api/chat", json=body, timeout=route.timeout_s
+            )
+            res.raise_for_status()
+            data = res.json()
+            return data["message"]["content"], data.get("prompt_eval_count", 0), data.get("eval_count", 0)
+        body = {
+            "model": route.model,
+            "messages": req.messages,
+            "temperature": req.temperature,
+            "max_tokens": req.max_tokens,
+        }
+        if req.json_output:
+            body["response_format"] = {"type": "json_object"}
+        res = self.client.post(
+            f"{route.base_url.rstrip('/')}/chat/completions",
+            json=body,
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=route.timeout_s,
+        )
+        res.raise_for_status()
+        data = res.json()
+        usage = data.get("usage") or {}
+        return (
+            data["choices"][0]["message"]["content"],
+            usage.get("prompt_tokens", 0),
+            usage.get("completion_tokens", 0),
+        )
+
+
+def router_from_settings() -> Router:
+    from app.config import get_settings
+
+    s = get_settings()
+    return Router(default_routes(s.ollama_url, s.local_model))

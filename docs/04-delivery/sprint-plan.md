@@ -66,7 +66,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-EA-16 | Run the live ATS from the scanned GHCR images | 3 | To do |
 | TS-E1-01 | Requirement list and detail from the ATS, with constraints and analysis | 5 | To do |
 | TS-E1-02 | Authentication and RBAC | 5 | In progress |
-| TS-E1-03 | LLM router v0 with PII flag | 3 | To do |
+| TS-E1-03 | LLM router v0 with PII flag | 3 | In progress |
 | TS-E1-04 | Requirement agent with structured output and repair loop | 5 | To do |
 | TS-E1-08 | Review ATS JD and CV parsers and decide reuse | 2 | Done |
 
