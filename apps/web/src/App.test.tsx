@@ -126,3 +126,17 @@ describe("App", () => {
     expect(screen.getByText(/could not produce a valid analysis/)).toBeInTheDocument();
   });
 });
+
+describe("session refresh", () => {
+  it("sends one refresh even when asked twice at once, and retries once after a 409", async () => {
+    const { Api } = await import("./api");
+    let n = 0;
+    const { fetcher, calls } = fakeApi({
+      "POST /auth/refresh": () => (++n === 1 ? [409, {}] : [200, { accessToken: "t", user: USER }]),
+    });
+    const api = new Api(fetcher);
+    const [a, b] = await Promise.all([api.refresh(), api.refresh()]);
+    expect([a, b]).toEqual([true, true]);
+    expect(calls.filter((c) => c.startsWith("POST /auth/refresh"))).toHaveLength(2); // 409, then the retry
+  });
+});

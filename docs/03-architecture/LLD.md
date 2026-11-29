@@ -54,6 +54,7 @@ Layering inside `services/agents`: `api/ (FastAPI routers) → graph/ (LangGraph
 Indexes: `userId`, `familyId`, TTL on `expiresAt` (+1 day).
 
 ### requirements
+Synced from the ATS by the connector (see the mapping below); TalentScout-owned fields (`status`, `constraints`, `constraintsVersion`, `analysis`, `parser`, `analysisMeta`) are written only by the API and survive every sync (`$set` of synced fields only; tested in the connector contract test). The shape below is the original design; the as-built field list is in `apps/api/src/requirements/types.ts`.
 ```json
 { "_id": "ObjectId", "clientId": "ObjectId", "ownerId": "ObjectId", "title": "string",
   "jdText": "string", "version": 3,
@@ -143,6 +144,7 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 - Refresh token: 32 random bytes, stored only as a SHA-256 hash in `refresh_tokens` (TTL index), 7 days, cookie `ts_refresh` (`HttpOnly; SameSite=Strict; Path=/api/v1/auth`; `Secure` in production). Each refresh consumes the token atomically and issues a new one in the same family. Presenting a used token means theft: all the user's refresh tokens are revoked and `tokenVersion` is bumped. Cookie routes also refuse a foreign `Origin`.
 - Passwords: bcrypt cost 12 (enforced in production), minimum 12 characters. Unknown emails are compared against a dummy hash, so timing does not reveal which emails exist.
 - Roles per route with `requireRole(...)`. Data scope (FR-AUTH-3) with `requirementScope(user)`: recruiters see requirements assigned to their ATS team member id, delivery leads their `clientIds` (ATS client names), admins everything.
+- **Concurrent refresh:** a refresh token used again within 10 s of its first use gets **409** (retry) instead of revoking every session: two tabs, or React running an effect twice in development, refresh at the same moment. The web client also shares one in-flight refresh. Reuse after 10 s is still treated as theft.
 - The first admin is created with `apps/api/dist/cli/create-admin.js` (`ADMIN_EMAIL`, `ADMIN_PASSWORD` from the environment).
 
 | Method | Path | Roles | Purpose |
@@ -155,10 +157,10 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | GET | `/admin/users` | admin | List users (never password hashes) |
 | POST | `/admin/users` | admin | Create user `{email, password (12+), role, clientIds[], atsTeamMemberId}` |
 | PATCH | `/admin/users/:id` | admin | Change role, clients, ATS link, password or `disabled`; ends that user's sessions |
-| GET | `/requirements` | all (scoped) | List with filters `status`, `clientId` |
-| POST | `/requirements` | recruiter, admin | Create (FR-REQ-1) |
-| GET | `/requirements/:id` | scoped | Detail |
-| POST | `/requirements/:id/analyse` | recruiter | Trigger Requirement agent (sync in Sprint 1) |
+| GET | `/requirements` | all (scoped) | Requirements synced from the ATS: `{items: [{id, title, client, atsStatus, status, candidateCount, hasConstraints}], total, page, pageSize}`; filters `status`, `q` (title or client), `page` (50 per page) |
+| GET | `/requirements/:id` | scoped | Detail by ATS id: JD (read-only), constraints, `parser` (jd.parse), `analysis`, `analysisMeta`, `analysisStale` (JD or constraints changed since). Out of scope = 404 |
+| PUT | `/requirements/:id/constraints` | recruiter, delivery_lead, admin (scoped) | Save constraints (FR-REQ-1), all mandatory; bumps `constraintsVersion`. Budget ≤ 0 or notice > 180 → 400 naming the field. Never writes the ATS |
+| POST | `/requirements/:id/analyse` | recruiter, delivery_lead, admin (scoped) | Runs the Requirement agent synchronously (agent service, service token, 5-min timeout); stores `status` (`analysed` / `needs_human`), analysis and parser output. 503 if no model is available |
 | PATCH | `/requirements/:id/questions/:qid` | recruiter | Answer or dismiss a question |
 | POST | `/requirements/:id/runs` | recruiter | Start sourcing run (Sprint 3) |
 | GET | `/runs/:id/events` | scoped | SSE stream of run events |

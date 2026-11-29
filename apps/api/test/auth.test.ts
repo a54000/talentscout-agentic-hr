@@ -168,11 +168,24 @@ describe("refresh rotation", () => {
     expect(refreshCookie(second)).not.toBe(refreshCookie(first));
   });
 
+  it("a concurrent refresh (two tabs) is told to retry and signs nobody out", async () => {
+    const tab = await login("rec@example.com");
+    const first = await request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie(tab));
+    const second = await request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie(tab));
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(setCookies(second).some((c) => c.startsWith("ts_refresh="))).toBe(false); // the new cookie is kept
+    const me = await request(app).get("/api/v1/auth/me").set("Authorization", `Bearer ${first.body.accessToken}`);
+    expect(me.status).toBe(200);
+    expect((await request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie(first))).status).toBe(200);
+  });
+
   it("a reused refresh token revokes all sessions of that user", async () => {
     const laptop = await login("rec@example.com");
     const phone = await login("rec@example.com");
     const rotated = await request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie(laptop));
     expect(rotated.status).toBe(200);
+    clock = new Date(clock.getTime() + 11_000); // after the concurrent-refresh grace period
 
     // An attacker replays the stolen, already-used token.
     const replay = await request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie(laptop));

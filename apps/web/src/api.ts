@@ -93,9 +93,22 @@ export class Api {
     return body.user;
   }
 
-  /** Uses the refresh cookie. Returns false when there is no valid session. */
-  async refresh(): Promise<boolean> {
+  private refreshing: Promise<boolean> | null = null;
+
+  /** Uses the refresh cookie. Returns false when there is no valid session. Concurrent callers share
+   * one request: the server treats a second use of the same refresh token as a concurrent refresh. */
+  refresh(): Promise<boolean> {
+    this.refreshing ??= this.doRefresh().finally(() => (this.refreshing = null));
+    return this.refreshing;
+  }
+
+  private async doRefresh(retried = false): Promise<boolean> {
     const res = await this.raw("/auth/refresh", { method: "POST" });
+    if (res.status === 409 && !retried) {
+      // Another tab refreshed a moment ago; the browser now holds its new cookie.
+      await new Promise((r) => setTimeout(r, 300));
+      return this.doRefresh(true);
+    }
     if (!res.ok) {
       this.token = null;
       this.user = null;
