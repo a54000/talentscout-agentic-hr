@@ -379,7 +379,7 @@ Acceptance criteria:
 - Given an analysis run, when it completes, then model_call and observation events exist with model, tokens and latency
 - Given the app database user, when it tries to update an audit event, then it is denied
 
-### TS-E1-07: Golden JD dataset and test  (3 pts, Sprint 3, In progress, Jira TS-33)
+### TS-E1-07: Golden JD dataset and test  (3 pts, Sprint 3, Done, Jira TS-33)
 
 *As QA I want 10 golden JDs with expected must-haves so that prompt changes are measurable.*
 

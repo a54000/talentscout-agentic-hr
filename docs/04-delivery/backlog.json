@@ -782,7 +782,7 @@
         "Given the golden set, when the eval runs, then must-have recall and precision are reported",
         "Given recall drops more than 10 points versus baseline, then the eval exits non-zero"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-33"
     },
