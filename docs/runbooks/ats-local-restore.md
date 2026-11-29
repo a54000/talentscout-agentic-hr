@@ -404,14 +404,26 @@ Every merge to `main` builds the ATS image, scans it (Trivy, critical = stop) an
    ```
    Paste the token at the password prompt.
 
-**L2. Deploy a commit**
+**L2. Deploy a commit (TS-EA-17: backup, health checks, automatic rollback)**
 ```bash
 git pull
 ```
 ```bash
-ops/deploy/use_ghcr_image.sh <commit>
+ops/deploy/deploy_ats.sh <commit>
 ```
-The script pulls the image, checks it was built from that commit, writes `ATS_IMAGE=ghcr.io/…@sha256:…` into `.env`, restarts `ats` and `ats-worker` (and `ats-scheduler` if running) **without building**, and checks that `/healthz` and the running container report the same digest and commit. Use `main` for the newest image. It does not take a backup or roll back on failure: take a backup first (section F) until TS-EA-17 adds that.
+Use `main` for the newest image (wait until the `cd` run for that merge has finished in GitHub Actions). The script:
+1. pulls the commit's image and checks it was built from that commit (a missing or wrong image is refused before anything else);
+2. takes a backup (section F); **if the backup fails it stops and changes nothing**;
+3. switches `ats` and `ats-worker` (and `ats-scheduler` if running) to the new image, pinned by digest, without building;
+4. checks `/healthz`, the login page, and that `ats` and `ats-worker` stay up for 30 s without restarting;
+5. **if any check fails, switches back to the previous image automatically**, verifies it, and tells you why (also as a macOS notification);
+6. appends one line to `~/HRGuruBackups/deploys.log`: time, commit, result (`deployed`, `rolled_back`, `not_deployed`, `backup_failed`, `rollback_failed`), backup file, previous and new image, reason.
+
+Exit code 0 = deployed; 1 = not deployed or rolled back (the ATS runs the previous version); 3 = **rollback failed: act now** (`docker compose logs --tail 100 ats`, then restore from the backup named in the log, section F).
+
+Schema changes: the ATS only adds columns and indexes at start-up, so the previous image runs on the newer schema and a rollback needs no restore.
+
+`ops/deploy/use_ghcr_image.sh <commit>` (switch only, no backup or rollback) still works for emergencies.
 
 **L3. Check what is running** (any time)
 ```bash
@@ -419,7 +431,7 @@ ops/deploy/use_ghcr_image.sh --check
 ```
 Or open `https://ats.hrgp.in/healthz`: `version.commit` and `version.image` show the commit and the digest.
 
-**L4. Go back to an earlier version:** run L2 with the earlier commit.
+**L4. Go back to an earlier version:** run L2 with the earlier commit (the deploy log lists them).
 
 **L5. Fallback when GHCR is unreachable** (GitHub down, token expired, no internet for the pull)
 1. Remove the `ATS_IMAGE=` line from `.env` (Compose then builds from source as before).
