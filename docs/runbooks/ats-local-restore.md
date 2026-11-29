@@ -339,5 +339,26 @@ docker compose logs --tail 50 ats-scheduler
 - **The WhatsApp login** is kept in the `whatsapp-session` volume. If WhatsApp logs the device out, repeat I1 steps 3–4.
 - **Risk R-17:** the relay uses an unofficial WhatsApp Web library, so keep volumes low and send only to the team group.
 
+## K. TalentScout logins (TS-E1-02)
+TalentScout has its own logins (separate from the ATS). Roles: `recruiter`, `delivery_lead`, `admin`.
+
+1. Add a signing key to the root `.env` (once; changing it signs everyone out):
+   ```bash
+   echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+   ```
+2. Start MongoDB and the API:
+   ```bash
+   docker compose up -d --build mongo api
+   ```
+3. Create the first admin. The password is read from the environment, so type it at the prompt rather than on the command line:
+   ```bash
+   read -rs -p "Admin password (12+ chars): " ADMIN_PASSWORD && export ADMIN_PASSWORD
+   ```
+   ```bash
+   docker compose exec -e ADMIN_EMAIL=you@hrgp.in -e ADMIN_PASSWORD api node apps/api/dist/cli/create-admin.js
+   ```
+   Running it again for the same email resets that admin's password and signs them out everywhere.
+4. Further users are created by the admin (`POST /api/v1/admin/users`; the admin screen comes with TS-E1-01). For a recruiter, set `atsTeamMemberId` to their ATS team member id so they see their assigned requirements; for a delivery lead, set `clientIds` to the ATS client names they cover.
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.

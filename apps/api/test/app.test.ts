@@ -1,9 +1,12 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { MemoryAuthRepo } from "../src/auth/repo.js";
 import { loadConfig } from "../src/config.js";
 
-const app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent" }));
+const app = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", BCRYPT_COST: "4" }), {
+  repo: new MemoryAuthRepo(),
+});
 
 describe("api skeleton", () => {
   it("reports health", async () => {

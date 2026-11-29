@@ -1,8 +1,10 @@
 import { createApp } from "./app.js";
+import { MongoAuthRepo } from "./auth/repo.js";
 import { loadConfig } from "./config.js";
 
 const config = loadConfig();
-const app = createApp(config);
+const repo = await MongoAuthRepo.connect(config.MONGODB_URI, config.MONGODB_DB);
+const app = createApp(config, { repo });
 
 const server = app.listen(config.PORT, () => {
   // Do not log configuration values (they come from the environment): CodeQL js/clear-text-logging.
@@ -10,5 +12,5 @@ const server = app.listen(config.PORT, () => {
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => server.close(() => process.exit(0)));
+  process.on(signal, () => server.close(() => repo.close().then(() => process.exit(0))));
 }

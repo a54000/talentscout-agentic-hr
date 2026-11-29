@@ -3,20 +3,39 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
+import type { AuthRepo } from "./auth/repo.js";
+import { AuthService } from "./auth/service.js";
 import type { Config } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import { adminRouter } from "./routes/admin.js";
+import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 
-export function createApp(config: Config) {
+export interface Deps {
+  repo: AuthRepo;
+  now?: () => Date;
+}
+
+export function createApp(config: Config, deps: Deps) {
+  const origins = config.CORS_ORIGINS.split(",").map((o) => o.trim());
+  const auth = new AuthService(deps.repo, config.JWT_SECRET, config.BCRYPT_COST, deps.now);
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", 1); // behind one proxy (nginx / tunnel): rate limits use the client IP
   app.use(helmet());
-  app.use(cors({ origin: config.CORS_ORIGINS.split(",").map((o) => o.trim()), credentials: true }));
+  app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json({ limit: "200kb" }));
-  app.use(pinoHttp({ level: config.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie"] }));
+  app.use(
+    pinoHttp({
+      level: config.LOG_LEVEL,
+      redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
+    }),
+  );
   app.use("/api", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
 
   app.use("/api/v1/health", healthRouter);
+  app.use("/api/v1/auth", authRouter(auth, { secureCookies: config.NODE_ENV === "production", origins }));
+  app.use("/api/v1/admin", adminRouter(auth, deps.repo));
 
   app.use(notFound);
   app.use(errorHandler);

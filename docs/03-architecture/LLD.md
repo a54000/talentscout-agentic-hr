@@ -41,10 +41,17 @@ Layering inside `services/agents`: `api/ (FastAPI routers) → graph/ (LangGraph
 
 ### users
 ```json
-{ "_id": "ObjectId", "email": "string (unique, lowercased)", "passwordHash": "string",
-  "role": "recruiter | delivery_lead | admin", "clientIds": ["ObjectId"],
-  "createdAt": "Date", "disabled": false }
+{ "_id": "uuid", "email": "string (unique, lowercased)", "passwordHash": "bcrypt",
+  "role": "recruiter | delivery_lead | admin", "clientIds": ["ATS client name"],
+  "atsTeamMemberId": 12, "tokenVersion": 0, "createdAt": "Date", "disabled": false }
 ```
+
+### refresh_tokens
+```json
+{ "_id": "sha256 of the token", "userId": "uuid", "familyId": "uuid", "expiresAt": "Date",
+  "usedAt": null, "revokedAt": null }
+```
+Indexes: `userId`, `familyId`, TTL on `expiresAt` (+1 day).
 
 ### requirements
 ```json
@@ -127,14 +134,25 @@ LangGraph checkpoints use the official MongoDB checkpointer collections (`checkp
 
 ## 3. API contracts (product tier, `/api/v1`)
 
-All requests and responses are JSON. Errors use RFC 9457 problem details: `{type,title,status,detail,instance}`.
+All requests and responses are JSON. Errors use RFC 9457 problem details: `{type,title,status,detail,instance}`; validation errors add `errors: [{field, message}]` and never echo the submitted values.
+
+**Authentication (TS-E1-02, `apps/api/src/auth/`).**
+- Access token: JWT HS256 (`JWT_SECRET`), 15 minutes, claims `sub`, `role`, `ver`, issuer `talentscout-api`, audience `talentscout`. Sent as `Authorization: Bearer`. Every request re-reads the user, so a disabled user or a bumped `tokenVersion` (`ver`) is refused at once, not after 15 minutes.
+- Refresh token: 32 random bytes, stored only as a SHA-256 hash in `refresh_tokens` (TTL index), 7 days, cookie `ts_refresh` (`HttpOnly; SameSite=Strict; Path=/api/v1/auth`; `Secure` in production). Each refresh consumes the token atomically and issues a new one in the same family. Presenting a used token means theft: all the user's refresh tokens are revoked and `tokenVersion` is bumped. Cookie routes also refuse a foreign `Origin`.
+- Passwords: bcrypt cost 12 (enforced in production), minimum 12 characters. Unknown emails are compared against a dummy hash, so timing does not reveal which emails exist.
+- Roles per route with `requireRole(...)`. Data scope (FR-AUTH-3) with `requirementScope(user)`: recruiters see requirements assigned to their ATS team member id, delivery leads their `clientIds` (ATS client names), admins everything.
+- The first admin is created with `apps/api/dist/cli/create-admin.js` (`ADMIN_EMAIL`, `ADMIN_PASSWORD` from the environment).
 
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
 | GET | `/health` | public | Liveness |
-| POST | `/auth/login` | public | Returns access token; sets refresh cookie |
-| POST | `/auth/refresh` | cookie | Rotates refresh token |
-| POST | `/auth/logout` | any | Revokes refresh token |
+| POST | `/auth/login` | public (10 tries / 15 min / IP) | `{email,password}` → `{accessToken, expiresIn: 900, user}`; sets the refresh cookie |
+| POST | `/auth/refresh` | cookie | Rotates the refresh token; a reused token ends every session of the user |
+| POST | `/auth/logout` | cookie | Revokes the session (token family) |
+| GET | `/auth/me` | any | Current user |
+| GET | `/admin/users` | admin | List users (never password hashes) |
+| POST | `/admin/users` | admin | Create user `{email, password (12+), role, clientIds[], atsTeamMemberId}` |
+| PATCH | `/admin/users/:id` | admin | Change role, clients, ATS link, password or `disabled`; ends that user's sessions |
 | GET | `/requirements` | all (scoped) | List with filters `status`, `clientId` |
 | POST | `/requirements` | recruiter, admin | Create (FR-REQ-1) |
 | GET | `/requirements/:id` | scoped | Detail |
