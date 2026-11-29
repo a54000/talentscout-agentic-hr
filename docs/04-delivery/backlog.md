@@ -6,7 +6,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 |---|---|---|---|
 | E0 | Inception and platform | 9 | 24 |
 | EA | HR Guru ATS restore and integration | 18 | 61 |
-| E1 | Requirement agent | 8 | 28 |
+| E1 | Requirement agent | 9 | 30 |
 | E2 | Intelligent retrieval | 7 | 29 |
 | E3 | Multi-agent orchestration | 6 | 32 |
 | E4 | MCP and memory | 5 | 21 |
@@ -15,7 +15,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 | E7 | Submission quality audit | 6 | 22 |
 | E8 | Candidate verification | 8 | 34 |
 | E9 | Client pitches and drives | 4 | 13 |
-| **Total** | | **87** | **322** |
+| **Total** | | **88** | **324** |
 
 ## E0: Inception and platform
 
@@ -359,7 +359,7 @@ Acceptance criteria:
 - Given a malformed model reply, when parsing fails, then the agent repairs at most 2 times and otherwise marks needs_human
 - Given a JD containing an injection instruction, when analysed, then behaviour and schema are unchanged
 
-### TS-E1-05: Clarification questions UI  (3 pts, Sprint 3, In progress, Jira TS-31)
+### TS-E1-05: Clarification questions UI  (3 pts, Sprint 3, Done, Jira TS-31)
 
 *As a recruiter I want to answer or dismiss clarification questions so that the brief improves before sourcing.*
 
@@ -369,7 +369,7 @@ Acceptance criteria:
 - Given analysis questions, when I answer one, then the requirement version increments and the answer is stored
 - Given I dismiss a question, then it is hidden and recorded as dismissed
 
-### TS-E1-06: Audit events v0  (2 pts, Sprint 3, In progress, Jira TS-32)
+### TS-E1-06: Audit events v0  (2 pts, Sprint 3, Done, Jira TS-32)
 
 *As an admin I want every agent call recorded so that decisions are traceable.*
 
@@ -379,7 +379,7 @@ Acceptance criteria:
 - Given an analysis run, when it completes, then model_call and observation events exist with model, tokens and latency
 - Given the app database user, when it tries to update an audit event, then it is denied
 
-### TS-E1-07: Golden JD dataset and test  (3 pts, Sprint 3, In progress, Jira TS-33)
+### TS-E1-07: Golden JD dataset and test  (3 pts, Sprint 3, Done, Jira TS-33)
 
 *As QA I want 10 golden JDs with expected must-haves so that prompt changes are measurable.*
 
@@ -399,11 +399,23 @@ Acceptance criteria:
 - Given the parser code, when reviewed, then an ADR records reuse approach (library, service or rewrite), interfaces, quality on 10 sample documents and security findings
 - Given the decision, then jd.parse and resume.parse tool contracts are defined in the LLD
 
+### TS-E1-09: Reminders for open clarification questions  (2 pts, Sprint 5, To do, Jira TS-99)
+
+*As a delivery lead I want to see which requirements still have unanswered client questions so that briefs do not stay vague without anyone noticing.*
+
+Traces to: FR-REQ-3
+
+Acceptance criteria:
+- Given a requirement whose current analysis has unanswered questions, when I open the requirement list, then it shows an 'N open questions' badge and I can filter to requirements with open questions
+- Given my lead dashboard, then it lists my clients' requirements with open questions older than 2 working days, oldest first
+- Given all questions are answered or dismissed, or the requirement is re-analysed with none left, then the badge and the reminder disappear
+- Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working, and checks that depend on an unclear point show 'unknown' with the open question as the reason
+
 ## E2: Intelligent retrieval
 
 Synthetic data (incl. UC-001), resume parsing, embeddings, hybrid search, funnel analysis and the Sourcing agent.
 
-### TS-E2-01: Synthetic candidate generator incl. UC-001 scenario set  (5 pts, Sprint 3, In progress, Jira TS-35)
+### TS-E2-01: Synthetic candidate generator incl. UC-001 scenario set  (5 pts, Sprint 3, Done, Jira TS-35)
 
 *As a developer I want 2,000 realistic fictional candidates so that we can build and demo without real PII.*
 
