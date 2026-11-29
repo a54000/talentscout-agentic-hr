@@ -73,7 +73,7 @@ Acceptance criteria:
 - Given Docker is running, when I run docker compose up, then web, api, agents, mongo and redis start and health checks pass
 - Given Ollama runs natively, when the agents service starts, then it reaches Ollama via host.docker.internal
 
-### TS-E0-06: Spike: local model selection on M2 16 GB  (3 pts, Sprint 1, In progress, Jira TS-23)
+### TS-E0-06: Spike: local model selection on M2 16 GB  (3 pts, Sprint 1, Done, Jira TS-23)
 
 *As an architect I want to measure candidate local models so that the PII-safe route is good enough and fast enough.*
 
