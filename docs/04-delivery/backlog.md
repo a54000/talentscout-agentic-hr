@@ -348,7 +348,7 @@ Acceptance criteria:
 - Given pii=true, when a cloud route is configured, then the router raises PolicyViolation
 - Given a 429 from the free tier, when pii=false, then the router falls back to Ollama
 
-### TS-E1-04: Requirement agent with structured output and repair loop  (5 pts, Sprint 2, In progress, Jira TS-30)
+### TS-E1-04: Requirement agent with structured output and repair loop  (5 pts, Sprint 2, Done, Jira TS-30)
 
 *As a recruiter I want the JD analysed into must-haves, constraints and ambiguities so that sourcing starts from a clear brief.*
 

@@ -728,7 +728,7 @@
         "Given a malformed model reply, when parsing fails, then the agent repairs at most 2 times and otherwise marks needs_human",
         "Given a JD containing an injection instruction, when analysed, then behaviour and schema are unchanged"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-30"
     },

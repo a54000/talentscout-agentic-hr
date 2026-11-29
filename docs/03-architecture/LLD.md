@@ -236,6 +236,8 @@ Nodes: `supervisor → {requirement, sourcing, screening, quality} → superviso
 - Schema field names are snake_case (`must_have`, `nice_to_have`, `constraints.budget_max_lpa`…); each skill carries a short `evidence` quote.
 - **Untrusted JD:** wrapped in `<jd>` tags; `<jd>` / `</jd>` inside the JD are escaped so it cannot close its wrapper; `extra="forbid"` rejects any extra field an injected instruction might add.
 - **Evidence check:** a model must-have is kept only if the JD mentions it (exact words, plural, or the same canonical ATS skill); removed ones are listed in `ambiguities`. Parser must-haves the model missed are added back.
+- **Value fixes before validation** (`coerce.py`, added after the first real-model eval): seniority synonyms ("mid-level", "Senior Architect level"), questions as plain strings, numbers as strings ("12 years", "85%"), work-mode spellings, joined skill names ("IDS, IPS and SIEM" → 3 skills). Unknown keys are still rejected by the schema.
+- **Parser add-back** only for clean skills: exact words in the JD, a single skill (not "PostgreSQL and Kafka"), and not covered by a kept skill ("Spring" by "Spring Boot").
 - **Repair:** on invalid JSON or a schema error, the errors go back to the model; after 1 + 2 attempts the result is `needs_human` (no guess).
 - Recruiter-entered constraints overwrite JD-derived ones (BR-2).
 
