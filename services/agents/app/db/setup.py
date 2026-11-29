@@ -9,6 +9,8 @@ Environment:
 The app role can read and write the `talentscout` database, but on `talentscout_audit.audit_events`
 it may only insert and read: updates, deletes and drops are refused by MongoDB itself, so the audit
 trail is append-only whatever the application code does.
+
+It also creates the Atlas Search indexes on `resume_chunks` (TS-E2-03, app/search/indexes.py).
 """
 
 from __future__ import annotations
@@ -65,6 +67,11 @@ def main() -> int:
         return 2
     client = MongoClient(uri, serverSelectionTimeoutMS=30000)
     print("mongo-setup:", ", ".join(ensure(client, password)))
+    # TS-E2-03: the search indexes on resume_chunks, so every environment has the same ones.
+    from app.search.indexes import ensure as ensure_indexes
+
+    done = ensure_indexes(client[APP_DB])
+    print("search indexes:", ", ".join(f"{n} {a}" for n, a in done.items()))
     return 0
 
 

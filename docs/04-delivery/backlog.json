@@ -860,7 +860,7 @@
         "Given a CV synced from the ATS, when ingested, then the ATS parser (via resume.parse) produces structured fields and sections before chunking",
         "Given a resume the parser cannot handle, then it is flagged for review and not silently dropped"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-36"
     },
@@ -896,7 +896,7 @@
         "Given atlas-local, when the setup script runs, then vector_index and text_index exist",
         "Given the script runs twice, then it is idempotent"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-38"
     },

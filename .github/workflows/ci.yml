@@ -49,11 +49,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
-      mongo:  # with authentication, for the append-only audit test (TS-E1-06)
-        image: mongo:8.0
+      # atlas-local, as in docker-compose.yml: with authentication for the append-only audit test
+      # (TS-E1-06) and with Atlas Search for the resume_chunks indexes (TS-E2-03).
+      mongo:
+        image: mongodb/mongodb-atlas-local:8.0
         env:
-          MONGO_INITDB_ROOT_USERNAME: ci_root
-          MONGO_INITDB_ROOT_PASSWORD: ci-only-root-password
+          MONGODB_INITDB_ROOT_USERNAME: ci_root
+          MONGODB_INITDB_ROOT_PASSWORD: ci-only-root-password
         ports: ["27017:27017"]
     defaults:
       run:
@@ -74,7 +76,8 @@ jobs:
         run: python ../../scripts/vendor_ats_parsers.py --check
       - name: Tests
         env:
-          AGENTS_TEST_MONGO_ROOT_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin
+          AGENTS_TEST_MONGO_ROOT_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin&directConnection=true
+          AGENTS_TEST_ATLAS_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin&directConnection=true
         run: pytest -q -rs
 
   ats:

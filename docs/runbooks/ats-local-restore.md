@@ -483,6 +483,18 @@ docker volume rm talentscout_mongo-data
 
 **M2. Look at the audit trail of an analysis.** The requirement detail shows a `runId`. Each analysis writes `model_call` events (route, model, tokens, latency, prompt version) and an `outcome` event. Events never contain JD, CV or reply text. If the audit trail can't be written, the analysis is refused (503) rather than run unrecorded.
 
+**M3. Search indexes on CV chunks (TS-E2-03).** `mongo-setup` also creates the two Atlas Search indexes on `resume_chunks`: `vector_index` (meaning search on the 768-number embeddings) and `text_index` (exact words such as "EKS"). After pulling a change, re-run it; running it again changes nothing:
+```bash
+docker compose up -d --build mongo-setup
+```
+```bash
+docker compose logs mongo-setup
+```
+It should end with `search indexes: vector_index created, text_index created` the first time, then `unchanged`. To check they are ready (`READY true`):
+```bash
+docker compose exec mongo mongosh -u talentscout_root -p "$(grep ^MONGO_ROOT_PASSWORD .env | cut -d= -f2)" --quiet --eval 'db.getSiblingDB("talentscout").resume_chunks.getSearchIndexes().forEach(i => print(i.name, i.status, i.queryable))'
+```
+
 ## N. Synthetic data in a development ATS database (TS-E2-01)
 2,000 fictional candidates for development and demos: the UC-001 "AWS Cloud Architect" funnel (500 → 80 → 25 → 12 → 2, plus candidates a replan finds) and 55 labelled audit submissions for UC-002. Everything is fictional (`@example.com`, phones `9000…`, invented companies).
 

@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 30 | 4 | 0 | 53 | 1 | 88 |
+| 31 | 4 | 0 | 52 | 1 | 88 |
 
 ## Your actions (outside the backlog)
 
@@ -65,9 +65,9 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E1-06 Audit events v0**: Every agent call recorded, so that decisions are traceable. _(2 pts, owner: Claude, Jira TS-32)_
 - [x] **TS-E1-07 Golden JD dataset and test**: 10 golden JDs with expected must-haves, so that prompt changes are measurable. _(3 pts, owner: Claude, Jira TS-33)_
 - [x] **TS-E2-01 Synthetic candidate generator incl. UC-001 scenario set**: 2,000 realistic fictional candidates, so that we can build and demo without real PII. _(5 pts, owner: Claude, Jira TS-35)_
-- [ ] **TS-E2-07 Resume parsing of ATS CVs** **[In progress]**: CVs from the ATS parsed into structured fields, so that matching uses reliable experience, notice and skills data. _(3 pts, owner: Claude, Jira TS-36)_
+- [x] **TS-E2-07 Resume parsing of ATS CVs**: CVs from the ATS parsed into structured fields, so that matching uses reliable experience, notice and skills data. _(3 pts, owner: Claude, Jira TS-36)_
 - [ ] **TS-E2-02 Chunking, masking and embedding pipeline**: Resumes chunked, masked and embedded locally, so that semantic search is possible safely. _(5 pts, owner: Claude, Jira TS-37)_
-- [ ] **TS-E2-03 Atlas vector and text indexes**: Vector and text indexes defined as code, so that environments are reproducible. _(2 pts, owner: Claude, Jira TS-38)_
+- [ ] **TS-E2-03 Atlas vector and text indexes** **[In progress]**: Vector and text indexes defined as code, so that environments are reproducible. _(2 pts, owner: Claude, Jira TS-38)_
 
 ## Sprint 4 - Submission quality audit (UC-002) (2027-02-01 → 2027-02-12)
 
