@@ -33,7 +33,7 @@ talentscout-agentic-hr/
 └── docs/                 BRD, PRD, FRD, HLD, LLD, ADRs, agile artefacts
 ```
 
-Layering inside `apps/api`: `routes → controllers → services → repositories (Mongoose)`. Cross-cutting: `middleware/{auth,rbac,validate,error}`.
+Layering inside `apps/api`: `routes → services → repositories (MongoDB driver)`; for example `routes/auth.ts → auth/service.ts → auth/repo.ts`. Cross-cutting: `middleware/{auth,rbac,validate,error}`.
 
 Layering inside `services/agents`: `api/ (FastAPI routers) → graph/ (LangGraph nodes and edges) → agents/ (prompt + schema + logic per agent) → tools/ (MCP client) → llm/ (router) → guardrails/`.
 

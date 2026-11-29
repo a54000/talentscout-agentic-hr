@@ -338,7 +338,7 @@ Acceptance criteria:
 - Given a recruiter token, when I call an admin route, then I get 403
 - Given a reused refresh token, when I refresh, then all sessions for that user are revoked
 
-### TS-E1-03: LLM router v0 with PII flag  (3 pts, Sprint 2, To do, Jira TS-29)
+### TS-E1-03: LLM router v0 with PII flag  (3 pts, Sprint 2, Done, Jira TS-29)
 
 *As an architect I want every model call to go through a router that knows data sensitivity so that PII never reaches a cloud tier.*
 
