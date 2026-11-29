@@ -427,7 +427,7 @@ Acceptance criteria:
 - Given generated data, when checked, then no protected attributes are present in searchable fields
 - Given the audit scenario set, then it includes submissions with entered-vs-CV mismatches (experience, CTC, notice, location), cross-recruiter duplicates and incomplete rows, each labelled with the expected audit result
 
-### TS-E2-07: Resume parsing of ATS CVs  (3 pts, Sprint 3, To do, Jira TS-36)
+### TS-E2-07: Resume parsing of ATS CVs  (3 pts, Sprint 3, In progress, Jira TS-36)
 
 *As a recruiter I want CVs from the ATS parsed into structured fields so that matching uses reliable experience, notice and skills data.*
 

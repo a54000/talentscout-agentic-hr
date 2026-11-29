@@ -107,6 +107,19 @@ ATS `requirements` (`title`, `description`, `client_name`, JD file) map to Talen
 
 The funnel (`funnel.py`) uses the connector's own parsing, and the generator checks it on every run. It writes only to an ATS database named `*_dev` holding no real candidates (tested in CI). There are no protected attributes in searchable fields (tested).
 
+### CV parsing (TS-E2-07, `services/agents/app/ingest/cv.py`)
+- **When:** runs in the connector after each successful sync, up to `AGENTS_CONNECTOR_PARSE_LIMIT` (default 200) CVs per cycle.
+- **Which CVs:** new ones, ones whose file name changed, or all of them after a parser or ingest version change. A missing file is tried again only once the connector sees it appear.
+- **Formats:** `.docx` (XML, with a size guard), `.pdf` (pypdf, BSD licence; at most 20 pages), `.txt`. Anything else is `needs_review: unsupported_format:<ext>`. A PDF with almost no text (scanned) is `needs_review: no_text`; encrypted, broken or oversized files (more than 10 MB) are `needs_review` too, never dropped.
+- **Result:** stored on the candidate as `cvParse` (TalentScout-owned, so syncs never overwrite it):
+  ```jsonc
+  { "status": "parsed | needs_review | not_available", "reason": "...", "filename": "...", "fileSha256": "...",
+    "ingestVersion": "cv-ingest@1.0/ats-…", "fields": { /* resume.parse output, LLD 7.1 */ },
+    "sections": [{ "name": "header | summary | experience | skills | projects | education | certifications", "text": "masked" }],
+    "parsedAt": "Date", "cvAvailable": true }
+  ```
+- **Privacy:** the raw CV text is never stored. Section text is masked (`[email]`, `[phone]`, `[link]`, `[name]`) before saving. Logs record counts and reasons only. No model is involved.
+
 ### resume_chunks
 ```json
 { "_id": "ObjectId", "candidateId": "ObjectId", "section": "experience | skills | projects | education",

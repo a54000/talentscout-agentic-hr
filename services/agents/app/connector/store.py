@@ -18,6 +18,8 @@ class Store(Protocol):
     def upsert(self, table: str, doc: dict[str, Any]) -> None: ...
     def delete(self, table: str, ats_ids: list[int]) -> int: ...
     def save_run(self, stats: dict[str, Any]) -> None: ...
+    def candidates_with_cv(self) -> list[dict[str, Any]]: ...
+    def save_cv_parse(self, ats_id: int, result: dict[str, Any]) -> None: ...
 
 
 def _now() -> datetime:
@@ -62,6 +64,18 @@ class MongoStore:
                 self.db[derived].delete_many({"candidateRef": {"$in": refs}})
         return self.db[COLLECTION[table]].delete_many({"externalRef": {"$in": refs}}).deleted_count
 
+    def candidates_with_cv(self) -> list[dict[str, Any]]:
+        """Candidates that have a CV reference, with the fields CV parsing needs (TS-E2-07)."""
+        fields = ["atsId", "cv", "cvParse.ingestVersion", "cvParse.filename", "cvParse.status",
+                  "cvParse.cvAvailable", "pii.name", "currentTitle", "currentCompany", "totalExperienceYears",
+                  "skills", "location"]  # fmt: skip
+        projection = {f: 1 for f in fields} | {"_id": 0}
+        return list(self.db["candidates"].find({"source": "ats", "cv": {"$ne": None}}, projection))
+
+    def save_cv_parse(self, ats_id: int, result: dict[str, Any]) -> None:
+        # cvParse is TalentScout-owned: the connector's $set of synced fields never overwrites it.
+        self.db["candidates"].update_one({"atsId": {"$eq": ats_id}}, {"$set": {"cvParse": result}})
+
     def save_run(self, stats: dict[str, Any]) -> None:
         self.db["connector_runs"].insert_one({**stats, "at": _now()})
         self.db["connector_state"].update_one(
@@ -91,3 +105,9 @@ class MemoryStore:
 
     def save_run(self, stats: dict[str, Any]) -> None:
         self.runs.append(stats)
+
+    def candidates_with_cv(self) -> list[dict[str, Any]]:
+        return [dict(d) for d in self.docs["candidates"].values() if d.get("cv")]
+
+    def save_cv_parse(self, ats_id: int, result: dict[str, Any]) -> None:
+        self.docs["candidates"][ats_id]["cvParse"] = result

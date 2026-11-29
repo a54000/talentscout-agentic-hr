@@ -87,6 +87,23 @@ def sync_once(
     return stats
 
 
+def parse_cvs(store: Store, uploads_dir: str | None, limit: int) -> dict[str, Any]:
+    """TS-E2-07: parse up to `limit` CVs that are new or changed. Counts only in the result."""
+    from app.ingest.cv import needs_parse, parse_candidate
+
+    pending = [d for d in store.candidates_with_cv() if needs_parse(d)]
+    counts: dict[str, int] = {"pending": len(pending), "parsed": 0, "needs_review": 0, "not_available": 0}
+    reasons: dict[str, int] = {}
+    for doc in pending[:limit]:
+        result = parse_candidate(doc, uploads_dir)
+        store.save_cv_parse(doc["atsId"], result)
+        counts[result["status"]] += 1
+        if result.get("reason"):
+            reasons[result["reason"]] = reasons.get(result["reason"], 0) + 1
+    counts["remaining"] = max(0, len(pending) - limit)
+    return {**counts, "reasons": reasons}
+
+
 def beat(path: str) -> None:
     """Record a successful sync for the health check (a failure to write is logged, not fatal)."""
     try:
@@ -115,6 +132,8 @@ def _settings() -> dict[str, Any]:
         "db": os.getenv("AGENTS_MONGODB_DB", "talentscout"),
         "uploads": os.getenv("AGENTS_ATS_UPLOADS_DIR") or None,
         "interval": max(60, int(os.getenv("AGENTS_CONNECTOR_INTERVAL_SECONDS", "300"))),
+        # CVs parsed per cycle (TS-E2-07); 0 turns parsing off.
+        "parse_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_PARSE_LIMIT", "200"))),
     }
 
 
@@ -142,6 +161,11 @@ def main(argv: list[str] | None = None) -> int:
         # Counts only: no names, emails or other row content in the log (BR-4).
         (log.info if stats["ok"] else log.error)("sync %s", json.dumps(stats))
         if stats["ok"]:
+            if cfg["parse_limit"]:
+                try:  # counts only in the log, never CV content
+                    log.info("cv-parse %s", json.dumps(parse_cvs(store, cfg["uploads"], cfg["parse_limit"])))
+                except Exception as exc:  # a parse problem never stops the sync
+                    log.error("cv-parse failed: %s", type(exc).__name__)
             beat(HEARTBEAT)
         if args.once:
             return 0 if stats["ok"] else 1
