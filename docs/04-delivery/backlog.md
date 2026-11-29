@@ -288,7 +288,7 @@ Acceptance criteria:
 - Given the live ATS, then the running image digest matches the GHCR image of the deployed commit and is shown in /healthz
 - Given GHCR is unreachable, then the runbook documents the fallback of building from source
 
-### TS-EA-17: One-command ATS deploy with backup, health check and rollback  (5 pts, Sprint 3, In progress, Jira TS-97)
+### TS-EA-17: One-command ATS deploy with backup, health check and rollback  (5 pts, Sprint 3, Done, Jira TS-97)
 
 *As the ATS owner I want one command that backs up, deploys and checks the ATS, and rolls back on failure, so that updates are safe and repeatable.*
 
@@ -379,7 +379,7 @@ Acceptance criteria:
 - Given an analysis run, when it completes, then model_call and observation events exist with model, tokens and latency
 - Given the app database user, when it tries to update an audit event, then it is denied
 
-### TS-E1-07: Golden JD dataset and test  (3 pts, Sprint 3, To do, Jira TS-33)
+### TS-E1-07: Golden JD dataset and test  (3 pts, Sprint 3, In progress, Jira TS-33)
 
 *As QA I want 10 golden JDs with expected must-haves so that prompt changes are measurable.*
 

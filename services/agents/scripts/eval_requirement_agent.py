@@ -1,70 +1,79 @@
-"""Measure the Requirement agent on the 10 golden JDs with a real model (run on the Mac).
+"""Requirement agent on the 10 golden JDs (TS-E1-04, TS-E1-07). Synthetic JDs only.
 
+On the Mac, with a real model (Ollama):
   cd services/agents
   export AGENTS_LOCAL_MODEL=llama3.1:8b AGENTS_LLM_PLAN_REQUIREMENT_ANALYSE=local
-  python scripts/eval_requirement_agent.py
+  python scripts/eval_requirement_agent.py                 # table + summary
+  python scripts/eval_requirement_agent.py --record        # also save the replies for CI replay
+  python scripts/eval_requirement_agent.py --check         # fail if worse than the baseline
 
-Synthetic JDs only, so a cloud plan is also allowed (set GROQ_API_KEY and leave the plan default).
-Prints per JD: status, attempts, route, recall of the labelled must-haves, extra must-haves,
-removed by the evidence check, and seconds; then the totals for the TS-E1-04 acceptance criteria.
+Without a model (CI): replay the recorded replies through the current code:
+  python scripts/eval_requirement_agent.py --replay --check
+  python scripts/eval_requirement_agent.py --replay --write-baseline   # after an accepted change
+
+Options: --jd JD-4 JD-7 to run a subset.
 """
 
 import argparse
 import json
-import re
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.agents.requirement.agent import analyse  # noqa: E402
+from app.agents.requirement import golden  # noqa: E402
+from app.config import get_settings  # noqa: E402
 from app.llm.router import router_from_settings  # noqa: E402
-
-
-def norm(value: str) -> str:
-    return re.sub(r"[^a-z0-9/+#]", "", value.lower())
-
-
-def hit(label: str, names: list[str]) -> bool:
-    """Same matching as the model spike: one name contains the other ('REST' ~ 'REST API')."""
-    a = norm(label)
-    return any(a and norm(n) and (a in norm(n) or norm(n) in a) for n in names)
-
-
-GOLDEN = json.loads(
-    (Path(__file__).resolve().parent.parent / "tests" / "data" / "golden_jds.json").read_text()
-)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--jd", nargs="+", help="only these golden JDs, e.g. --jd JD-4 JD-7")
-    args = parser.parse_args()
-    router = router_from_settings()
-    rows = []
-    print("| JD | Status | Tries | Route | Recall | Extra | Removed | s |\n|---|---|---|---|---|---|---|---|")
-    for jd in [j for j in GOLDEN if not args.jd or j["id"] in args.jd]:
-        started = time.monotonic()
-        out = analyse(jd["text"], router, ats_title=jd["title"])
-        seconds = time.monotonic() - started
-        got = [s.name for s in out.analysis.must_have] if out.analysis else []
-        recall = sum(hit(m, got) for m in jd["must"]) / len(jd["must"])
-        extra = sorted(g for g in got if not any(hit(m, [g]) for m in jd["must"]))
-        rows.append((jd, out, recall))
-        print(
-            f"| {jd['id']} | {out.status} | {out.attempts} | {','.join(out.routes)} | {recall:.0%} | "
-            f"{', '.join(extra) or '-'} | {', '.join(out.removed) or '-'} | {seconds:.1f} |"
-        )
-        for err in out.errors:  # why an attempt failed validation (synthetic JDs only)
-            print(f"|   | ↳ {err[:300]} | | | | | | |")
-    valid = sum(o.status == "analysed" for _, o, _ in rows)
-    uc001 = next((r for j, _, r in rows if j["uc001"]), 1.0)
-    print(
-        f"\nSchema-valid: {valid}/{len(rows)} · mean recall {sum(r for *_, r in rows) / len(rows):.0%} "
-        f"· UC-001 recall {uc001:.0%} (target 100%)"
+    parser.add_argument(
+        "--record", action="store_true", help=f"save the replies to {golden.RECORDING_PATH.name}"
     )
-    return 0 if valid == len(rows) and uc001 == 1 else 1
+    parser.add_argument("--replay", action="store_true", help="use the recorded replies instead of a model")
+    parser.add_argument("--check", action="store_true", help="exit 1 if worse than the baseline (TS-E1-07)")
+    parser.add_argument("--write-baseline", action="store_true", help="save this run as the new baseline")
+    args = parser.parse_args()
+
+    if args.replay:
+        router = golden.ReplayRouter(json.loads(golden.RECORDING_PATH.read_text()))
+        model = router.model
+    else:
+        model = get_settings().local_model
+        router = golden.RecordingRouter(router_from_settings()) if args.record else router_from_settings()
+
+    results = golden.run(router, args.jd)
+    print("| JD | Status | Tries | Recall | Precision | Extra | Removed | s |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in results:
+        print(
+            f"| {r.id} | {r.status} | {r.attempts} | {r.recall:.0%} | {r.precision:.0%} | "
+            f"{', '.join(r.extra) or '-'} | {', '.join(r.removed) or '-'} | {r.seconds} |"
+        )
+        for err in r.errors:  # why an attempt failed validation (synthetic JDs only)
+            print(f"|   | ↳ {err[:300]} | | | | | | |")
+    s = golden.summary(results)
+    print(
+        f"\nModel {model} · schema-valid {s['valid']}/{s['total']} · mean recall {s['recall']:.0%} · "
+        f"mean precision {s['precision']:.0%} · UC-001 recall "
+        f"{'n/a' if s['uc001_recall'] is None else format(s['uc001_recall'], '.0%')}"
+    )
+
+    if args.record:
+        golden.RECORDING_PATH.write_text(
+            json.dumps({"model": model, "replies": router.replies}, indent=1) + "\n"
+        )
+        print(f"Saved replies to {golden.RECORDING_PATH}")
+    if args.write_baseline:
+        golden.BASELINE_PATH.write_text(json.dumps({"model": model, **s}, indent=1) + "\n")
+        print(f"Saved baseline to {golden.BASELINE_PATH}")
+    if args.check:
+        fails = golden.compare(results, json.loads(golden.BASELINE_PATH.read_text()))
+        print("\n".join(f"GATE FAILED: {f}" for f in fails) or "Gate passed: at or above the baseline")
+        return 1 if fails else 0
+    return 0
 
 
 if __name__ == "__main__":
