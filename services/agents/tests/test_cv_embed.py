@@ -163,8 +163,8 @@ def test_on_atlas_local_embedded_chunks_are_found_by_vector_and_text_search(stor
         for _ in range(60):  # indexing is asynchronous
             hits = list(mongo.db.resume_chunks.aggregate([query]))
             words = list(mongo.db.resume_chunks.aggregate(text))
-            if hits and words:
-                break
+            if hits and hits[0]["chunkKey"] == target["chunkKey"] and words:
+                break  # every chunk indexed (the nearest one is the query's own chunk)
             time.sleep(1)
         assert hits[0]["chunkKey"] == target["chunkKey"]
         assert {w["candidateRef"] for w in words} == {"ats:2"}
