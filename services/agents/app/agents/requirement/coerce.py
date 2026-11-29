@@ -20,17 +20,23 @@ SENIORITY_WORDS = [
 WORK_MODE = {"onsite": "onsite", "on-site": "onsite", "on site": "onsite", "office": "onsite",
              "in office": "onsite", "hybrid": "hybrid", "remote": "remote", "wfh": "remote",
              "work from home": "remote"}  # fmt: skip
-_SPLIT = re.compile(r"\s*,\s*|\s+and\s+|\s*;\s*", re.I)
+_AND = re.compile(r" and ", re.I)  # literal separator, used on whitespace-normalised text (linear time)
 
 
 def split_name(name: str) -> list[str]:
-    """'IDS, IPS and SIEM' -> ['IDS', 'IPS', 'SIEM']. Keeps 'CI/CD', 'IDS/IPS', 'Firewalls (Palo Alto)'."""
-    if "(" in name:  # a parenthetical is one skill with a detail, not a list
-        return [name.strip()]
-    parts = [p.strip(" .") for p in _SPLIT.split(name) if p.strip(" .")]
+    """'IDS, IPS and SIEM' -> ['IDS', 'IPS', 'SIEM']. Keeps 'CI/CD', 'IDS/IPS', 'Firewalls (Palo Alto)'.
+
+    No regex with repeated whitespace (CodeQL: polynomial regex on model output): whitespace is
+    collapsed with str.split first, then split on literal separators.
+    """
+    text = " ".join(str(name).split())[:200]
+    if "(" in text:  # a parenthetical is one skill with a detail, not a list
+        return [text]
+    parts = [p.strip(" .") for chunk in text.replace(";", ",").split(",") for p in _AND.split(chunk)]
+    parts = [p for p in parts if p]
     if len(parts) > 1 and all(len(p.split()) <= 4 for p in parts):
         return parts
-    return [name.strip()]
+    return [text]
 
 
 def _skills(value: Any) -> Any:
