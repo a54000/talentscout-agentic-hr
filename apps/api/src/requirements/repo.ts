@@ -44,8 +44,9 @@ export class MongoRequirementRepo implements RequirementRepo {
   async list({ scope, status, q, page, pageSize }: ListQuery) {
     const parts: Filter<Document>[] = [scope as Filter<Document>, { source: { $eq: "ats" } }, statusFilter(status)];
     if (q) {
-      const rx = new RegExp(escapeRegex(q), "i");
-      parts.push({ $or: [{ title: { $regex: rx } }, { client: { $regex: rx } }] });
+      // Escaped to a literal and matched inside MongoDB: no regex is built in this process.
+      const contains = { $regex: escapeRegex(q), $options: "i" };
+      parts.push({ $or: [{ title: contains }, { client: contains }] });
     }
     const filter = { $and: parts };
     const [items, total] = await Promise.all([
