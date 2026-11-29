@@ -141,7 +141,7 @@ jobs:
           cd ../../services/agents && "$RUNNER_TEMP/agents-venv/bin/pytest" -q tests/test_connector_contract.py -rs
 
   docs:
-    name: backlog docs are in sync
+    name: backlog docs and shell scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -150,3 +150,7 @@ jobs:
           persist-credentials: false
       - name: Regenerate backlog.md and sprint-plan.md from backlog.json
         run: python3 scripts/backlog_to_md.py && git diff --exit-code -- docs/04-delivery
+      - name: Shell scripts (syntax and shellcheck errors)
+        run: |
+          for f in $(git ls-files 'ops/*.sh' 'apps/ats/scripts/*.sh' 'apps/ats/tests/*.sh'); do bash -n "$f"; done
+          shellcheck --severity=error $(git ls-files 'ops/*.sh')

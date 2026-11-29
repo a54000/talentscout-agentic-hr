@@ -3,6 +3,7 @@
 #
 #   ops/deploy/use_ghcr_image.sh <commit>        # a commit on main (full or short SHA), or "main"
 #   ops/deploy/use_ghcr_image.sh --check         # only verify what is running now
+#   ops/deploy/use_ghcr_image.sh --prepare <commit>  # only pull and verify the image (used by deploy_ats.sh)
 #
 # Steps: pull ghcr.io/<owner>/talentscout-ats:<commit>, confirm the image was built from that commit
 # (OCI revision label), write ATS_IMAGE=<repo>@sha256:<digest> into .env, restart ats and ats-worker
@@ -54,7 +55,9 @@ set_env() {  # set_env KEY VALUE: replace or append in .env without sed -i (diff
   rm -f "$tmp"
 }
 
-[ $# -eq 1 ] || die "usage: $0 <commit>|main|--check"
+PREPARE=""
+if [ "${1:-}" = "--prepare" ]; then PREPARE=1; shift; fi
+[ $# -eq 1 ] || die "usage: $0 [--prepare] <commit>|main  |  $0 --check"
 
 if [ "$1" = "--check" ]; then
   ref="$(running_ref)"
@@ -80,6 +83,10 @@ revision="$(docker image inspect --format '{{ index .Config.Labels "org.opencont
 [ -n "$revision" ] || die "image has no revision label: not built by CD"
 if [ "$tag" != main ] && [ "$revision" != "$tag" ]; then die "image revision $revision does not match commit $tag"; fi
 say "Image $digest_ref was built from commit $revision"
+if [ -n "$PREPARE" ]; then
+  say "Prepared (pulled and verified; nothing restarted)"
+  exit 0
+fi
 
 previous="$(grep -E '^ATS_IMAGE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)"
 set_env ATS_IMAGE "$digest_ref"

@@ -455,7 +455,7 @@
       "epic": "EA",
       "sprint": 3,
       "points": 5,
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "fr": [
         "NFR-ATS-3"

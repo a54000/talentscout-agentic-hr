@@ -77,7 +77,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
-| TS-EA-17 | One-command ATS deploy with backup, health check and rollback | 5 | To do |
+| TS-EA-17 | One-command ATS deploy with backup, health check and rollback | 5 | In progress |
 | TS-E1-05 | Clarification questions UI | 3 | To do |
 | TS-E1-06 | Audit events v0 | 2 | To do |
 | TS-E1-07 | Golden JD dataset and test | 3 | To do |
