@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 18 | 7 | 0 | 61 | 1 | 87 |
+| 18 | 8 | 0 | 60 | 1 | 87 |
 
 ## Your actions (outside the backlog)
 
@@ -55,7 +55,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [ ] **TS-E1-01 Requirement list and detail from the ATS, with constraints and analysis**: To see the ATS requirements in TalentScout and add their constraints, so that the agents know the hiring goal without re-entering requirements. _(5 pts, owner: Claude, Jira TS-27)_
 - [x] **TS-E1-02 Authentication and RBAC**: Role-based access, so that each user sees only what they should. _(5 pts, owner: Claude, Jira TS-28)_
 - [x] **TS-E1-03 LLM router v0 with PII flag**: Every model call to go through a router that knows data sensitivity, so that PII never reaches a cloud tier. _(3 pts, owner: Claude, Jira TS-29)_
-- [ ] **TS-E1-04 Requirement agent with structured output and repair loop**: The JD analysed into must-haves, constraints and ambiguities, so that sourcing starts from a clear brief. _(5 pts, owner: Claude, Jira TS-30)_
+- [ ] **TS-E1-04 Requirement agent with structured output and repair loop** **[In progress]**: The JD analysed into must-haves, constraints and ambiguities, so that sourcing starts from a clear brief. _(5 pts, owner: Claude, Jira TS-30)_
 - [x] **TS-E1-08 Review ATS JD and CV parsers and decide reuse**: The ATS parsing code reviewed, so that TalentScout reuses it through a stable wrapper instead of rebuilding it. _(2 pts, owner: Claude, Jira TS-34)_
 
 ## Sprint 3 - Single-agent completion and data (2027-01-18 → 2027-01-29)

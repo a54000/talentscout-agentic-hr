@@ -7,3 +7,5 @@ psycopg[binary]==3.3.9
 pymongo==4.20.2
 # LLM router (TS-E1-03)
 httpx==0.29.0
+# Needed by the vendored ATS parser module (import only; its network path is disabled)
+requests==2.33.0
