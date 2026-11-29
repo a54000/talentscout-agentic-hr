@@ -806,6 +806,26 @@
       "jira": "TS-34"
     },
     {
+      "id": "TS-E1-09",
+      "epic": "E1",
+      "sprint": 5,
+      "points": 2,
+      "fr": [
+        "FR-REQ-3"
+      ],
+      "title": "Reminders for open clarification questions",
+      "story": "As a delivery lead I want to see which requirements still have unanswered client questions so that briefs do not stay vague without anyone noticing.",
+      "ac": [
+        "Given a requirement whose current analysis has unanswered questions, when I open the requirement list, then it shows an 'N open questions' badge and I can filter to requirements with open questions",
+        "Given my lead dashboard, then it lists my clients' requirements with open questions older than 2 working days, oldest first",
+        "Given all questions are answered or dismissed, or the requirement is re-analysed with none left, then the badge and the reminder disappear",
+        "Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working, and checks that depend on an unclear point show 'unknown' with the open question as the reason"
+      ],
+      "status": "todo",
+      "owner": "Claude",
+      "jira": "TS-99"
+    },
+    {
       "id": "TS-E2-01",
       "epic": "E2",
       "sprint": 3,

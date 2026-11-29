@@ -6,7 +6,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 |---|---|---|---|
 | E0 | Inception and platform | 9 | 24 |
 | EA | HR Guru ATS restore and integration | 18 | 61 |
-| E1 | Requirement agent | 8 | 28 |
+| E1 | Requirement agent | 9 | 30 |
 | E2 | Intelligent retrieval | 7 | 29 |
 | E3 | Multi-agent orchestration | 6 | 32 |
 | E4 | MCP and memory | 5 | 21 |
@@ -15,7 +15,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 | E7 | Submission quality audit | 6 | 22 |
 | E8 | Candidate verification | 8 | 34 |
 | E9 | Client pitches and drives | 4 | 13 |
-| **Total** | | **87** | **322** |
+| **Total** | | **88** | **324** |
 
 ## E0: Inception and platform
 
@@ -398,6 +398,18 @@ Traces to: FR-REQ-0, FR-CAND-0
 Acceptance criteria:
 - Given the parser code, when reviewed, then an ADR records reuse approach (library, service or rewrite), interfaces, quality on 10 sample documents and security findings
 - Given the decision, then jd.parse and resume.parse tool contracts are defined in the LLD
+
+### TS-E1-09: Reminders for open clarification questions  (2 pts, Sprint 5, To do, Jira TS-99)
+
+*As a delivery lead I want to see which requirements still have unanswered client questions so that briefs do not stay vague without anyone noticing.*
+
+Traces to: FR-REQ-3
+
+Acceptance criteria:
+- Given a requirement whose current analysis has unanswered questions, when I open the requirement list, then it shows an 'N open questions' badge and I can filter to requirements with open questions
+- Given my lead dashboard, then it lists my clients' requirements with open questions older than 2 working days, oldest first
+- Given all questions are answered or dismissed, or the requirement is re-analysed with none left, then the badge and the reminder disappear
+- Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working, and checks that depend on an unclear point show 'unknown' with the open question as the reason
 
 ## E2: Intelligent retrieval
 
