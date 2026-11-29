@@ -43,6 +43,7 @@ export interface RequirementDoc {
 }
 
 export interface AnalysisMeta {
+  runId: string | null; // audit trail of this analysis (TS-E1-06): talentscout_audit.audit_events
   jdHash: string; // the JD the analysis was made from; a different hash means it is stale
   constraintsVersion: number;
   promptVersion: string;
@@ -66,4 +67,5 @@ export interface AgentAnalysis {
   addedFromParser: string[];
   routes: string[];
   promptVersion: string;
+  runId?: string | null;
 }

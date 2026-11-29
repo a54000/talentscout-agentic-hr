@@ -441,5 +441,41 @@ Or open `https://ats.hrgp.in/healthz`: `version.commit` and `version.image` show
    ```
 3. `/healthz` now shows `"commit":"source","image":"local-build"`, so it is clear the running code was not scanned by CD. Return to L2 when GHCR is back.
 
+## M. TalentScout MongoDB login and the audit trail (TS-E1-06)
+TalentScout's MongoDB now requires a login. Two users:
+- **`talentscout_root`**: only creates roles (the one-shot `mongo-setup` service).
+- **`talentscout_app`**: used by the connector, API and agents. It can read and write TalentScout data, but on the audit trail (`talentscout_audit.audit_events`) it can **only add and read**. MongoDB refuses edits and deletes.
+
+All TalentScout ports, and the ATS's port 5001, now listen only on this Mac (`127.0.0.1`). Recruiters are unaffected: they use the Cloudflare tunnel.
+
+**M1. One-time switch-over** (about 2 minutes; the ATS keeps running)
+1. Add two different random passwords to the root `.env`. Never commit them or paste them in chat:
+   ```bash
+   echo "MONGO_ROOT_PASSWORD=$(openssl rand -hex 24)" >> .env && echo "MONGO_APP_PASSWORD=$(openssl rand -hex 24)" >> .env
+   ```
+2. Start the new MongoDB (a fresh volume, `mongo-data-auth`), create the users, and restart the connector:
+   ```bash
+   docker compose --profile connector up -d --build mongo mongo-setup ats-connector
+   ```
+   ```bash
+   docker compose logs mongo-setup
+   ```
+   It should print `mongo-setup: role created, user created`.
+3. Apply the port change to the ATS (same image, no rebuild):
+   ```bash
+   docker compose up -d --no-build ats ats-worker
+   ```
+4. Check that the connector re-synced into the new database (about 10 s for the first sync):
+   ```bash
+   docker compose logs --tail 2 ats-connector
+   ```
+
+The old MongoDB volume (`talentscout_mongo-data`) is no longer used. Its data was a copy synced from the ATS, plus any TalentScout logins you created (create those again: section K). Once the connector shows `"ok": true`, you can delete the old volume:
+```bash
+docker volume rm talentscout_mongo-data
+```
+
+**M2. Look at the audit trail of an analysis.** The requirement detail shows a `runId`. Each analysis writes `model_call` events (route, model, tokens, latency, prompt version) and an `outcome` event. Events never contain JD, CV or reply text. If the audit trail can't be written, the analysis is refused (503) rather than run unrecorded.
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.

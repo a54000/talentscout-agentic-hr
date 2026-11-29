@@ -7,12 +7,28 @@ name: talentscout
 services:
   mongo:
     image: mongodb/mongodb-atlas-local:8.0   # $vectorSearch + $search locally, no cost
-    ports: ["27017:27017"]
-    volumes: [mongo-data:/data/db]
+    # TS-E1-06: login required. The root user only creates roles (mongo-setup); the services use
+    # the talentscout_app user, which cannot change or delete audit events.
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: talentscout_root
+      MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
+    ports: ["127.0.0.1:27017:27017"]   # this Mac only (it used to listen on every network)
+    volumes: [mongo-data-auth:/data/db]  # new volume: login is set up only when the data folder is empty
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       retries: 10
+
+  # One-shot: creates the talentscout_app role and user (idempotent). The other services wait for it.
+  mongo-setup:
+    build: ./services/agents
+    command: ["python", "-m", "app.db.setup"]
+    environment:
+      AGENTS_MONGO_ROOT_URI: mongodb://talentscout_root:${MONGO_ROOT_PASSWORD:-}@mongo:27017/?directConnection=true&authSource=admin
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:-}
+    depends_on:
+      mongo: { condition: service_healthy }
+    restart: "no"
 
   # --- HR Guru ATS (system of record for candidates, CVs, requirements) ---
   ats-db:
@@ -44,7 +60,7 @@ services:
       ATS_UPLOAD_WORKER: external   # bulk uploads are processed by ats-worker (TS-EA-12)
       ATS_IMAGE_REF: ${ATS_IMAGE:-local-build}   # shown in /healthz
     volumes: [ats-uploads:/app/uploads]
-    ports: ["5001:5001"]
+    ports: ["127.0.0.1:5001:5001"]   # this Mac only; recruiters come in through the tunnel (ats:5001)
     depends_on:
       ats-db: { condition: service_healthy }
     restart: unless-stopped
@@ -114,7 +130,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]   # no password: this Mac only
 
   agents:
     build: ./services/agents
@@ -123,10 +139,11 @@ services:
         required: false
     environment:
       AGENTS_OLLAMA_URL: http://host.docker.internal:11434
+      AGENTS_MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin   # audit events (TS-E1-06)
     extra_hosts: ["host.docker.internal:host-gateway"]
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]   # internal service: this Mac only
     depends_on:
-      mongo: { condition: service_healthy }
+      mongo-setup: { condition: service_completed_successfully }
       redis: { condition: service_started }
 
   # TS-EA-08: reads the ATS through the SELECT-only talentscout_reader role and syncs into MongoDB
@@ -137,7 +154,7 @@ services:
     command: ["python", "-m", "app.connector.sync"]
     environment:
       AGENTS_ATS_DATABASE_URL: postgresql://talentscout_reader:${TALENTSCOUT_READER_PASSWORD:-}@ats-db:5432/hrguru_ats
-      AGENTS_MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      AGENTS_MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin
       AGENTS_ATS_UPLOADS_DIR: /ats-uploads
       AGENTS_CONNECTOR_INTERVAL_SECONDS: "300"
     volumes: ["ats-uploads:/ats-uploads:ro"]   # CV files, read-only
@@ -150,7 +167,7 @@ services:
       retries: 2
     depends_on:
       ats-db: { condition: service_healthy }
-      mongo: { condition: service_healthy }
+      mongo-setup: { condition: service_completed_successfully }
     restart: unless-stopped
     profiles: ["connector"]
 
@@ -162,20 +179,20 @@ services:
     environment:
       AGENTS_URL: http://agents:8000
       CORS_ORIGINS: http://localhost:8080,http://localhost:5173
-      MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin
       # JWT_SECRET comes from .env (required when NODE_ENV=production)
-    ports: ["4000:4000"]
+    ports: ["127.0.0.1:4000:4000"]
     depends_on:
       agents: { condition: service_started }
-      mongo: { condition: service_healthy }
+      mongo-setup: { condition: service_completed_successfully }
 
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on: [api]
 
 volumes:
-  mongo-data:
+  mongo-data-auth:
   ats-pgdata:
   ats-uploads:
   whatsapp-session:

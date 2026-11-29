@@ -764,7 +764,7 @@
         "Given an analysis run, when it completes, then model_call and observation events exist with model, tokens and latency",
         "Given the app database user, when it tries to update an audit event, then it is denied"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-32"
     },

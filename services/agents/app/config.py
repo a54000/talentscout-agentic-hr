@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     local_model: str = "llama3.1:8b"  # TS-E0-06 / ADR-0004 addendum
     embedding_model: str = "nomic-embed-text"
+    # TalentScout MongoDB as the app user (TS-E1-06); audit events go to the audit database.
+    mongodb_uri: str = ""
+    audit_db: str = "talentscout_audit"
 
 
 @lru_cache

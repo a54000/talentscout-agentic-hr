@@ -124,6 +124,7 @@ Atlas indexes (2 of the 3 free-tier slots): `vector_index` on `embedding` (768, 
 ```
 
 ### audit_events (append-only; no update or delete rights for the app user)
+**As built (TS-E1-06):** database `talentscout_audit`, collection `audit_events`, written by the agent service (`app/audit/events.py`). MongoDB runs with authentication. The services connect as `talentscout_app`, whose role (`app/db/setup.py`, run by the one-shot `mongo-setup` service) grants `readWrite` on `talentscout` but only `find`, `insert`, `createIndex` on `talentscout_audit.audit_events`; update, replace, delete and drop return error 13 (tested in CI). Events: `model_call` {task, pii, attempt, route, model, tokensIn, tokensOut, latencyS, skippedRoutes, promptVersion}, `observation` {kind: validation_failed | outcome, …}. Metadata only, never prompt, JD, CV or reply text. Writing is fail-closed: no audit trail, no analysis (503). The requirement stores the `runId` in `analysisMeta`.
 ```json
 { "_id": "ObjectId", "runId": "string", "ts": "Date", "actor": "agent:sourcing | user:<id> | system",
   "type": "plan | tool_call | model_call | observation | replan | approval | guardrail_block | error",
