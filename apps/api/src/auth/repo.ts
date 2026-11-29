@@ -74,6 +74,27 @@ export class MemoryAuthRepo implements AuthRepo {
   }
 }
 
+/**
+ * Values used in MongoDB filters must be plain strings, compared with $eq: an object such as
+ * {"$ne": ""} coming from a request can then never become a query operator (NoSQL injection).
+ * Request bodies are validated with zod first; this is the second layer.
+ */
+function eq(value: unknown): { $eq: string } {
+  if (typeof value !== "string") throw new TypeError("expected a string");
+  return { $eq: value };
+}
+
+const USER_FIELDS = [
+  "email", "passwordHash", "role", "clientIds", "atsTeamMemberId", "disabled", "tokenVersion", "createdAt",
+] as const; // prettier-ignore
+
+/** Copies only known user fields into $set, so a request can never add operators or other fields. */
+function userSet(patch: Partial<Omit<User, "id">>): Partial<Omit<User, "id">> {
+  const out: Record<string, unknown> = {};
+  for (const key of USER_FIELDS) if (key in patch) out[key] = patch[key];
+  return out as Partial<Omit<User, "id">>;
+}
+
 type UserDoc = Omit<User, "id"> & { _id: string };
 type TokenDoc = Omit<RefreshToken, "hash"> & { _id: string };
 
@@ -109,11 +130,11 @@ export class MongoAuthRepo implements AuthRepo {
   }
 
   async findUserByEmail(email: string) {
-    const d = await this.users.findOne({ email });
+    const d = await this.users.findOne({ email: eq(email) });
     return d ? fromUserDoc(d) : null;
   }
   async findUserById(id: string) {
-    const d = await this.users.findOne({ _id: id });
+    const d = await this.users.findOne({ _id: eq(id) });
     return d ? fromUserDoc(d) : null;
   }
   async listUsers() {
@@ -128,31 +149,31 @@ export class MongoAuthRepo implements AuthRepo {
     }
   }
   async updateUser(id: string, patch: Partial<Omit<User, "id">>) {
-    const d = await this.users.findOneAndUpdate({ _id: id }, { $set: patch }, { returnDocument: "after" });
+    const d = await this.users.findOneAndUpdate({ _id: eq(id) }, { $set: userSet(patch) }, { returnDocument: "after" });
     return d ? fromUserDoc(d) : null;
   }
   async bumpTokenVersion(userId: string) {
-    await this.users.updateOne({ _id: userId }, { $inc: { tokenVersion: 1 } });
+    await this.users.updateOne({ _id: eq(userId) }, { $inc: { tokenVersion: 1 } });
   }
   async insertRefresh({ hash, ...rest }: RefreshToken) {
     await this.tokens.insertOne({ _id: hash, ...rest });
   }
   async consumeRefresh(hash: string, now: Date) {
     const d = await this.tokens.findOneAndUpdate(
-      { _id: hash, usedAt: null, revokedAt: null, expiresAt: { $gt: now } },
+      { _id: eq(hash), usedAt: null, revokedAt: null, expiresAt: { $gt: now } },
       { $set: { usedAt: now } },
       { returnDocument: "after" },
     );
     return d ? fromTokenDoc(d) : null;
   }
   async findRefresh(hash: string) {
-    const d = await this.tokens.findOne({ _id: hash });
+    const d = await this.tokens.findOne({ _id: eq(hash) });
     return d ? fromTokenDoc(d) : null;
   }
   async revokeAllRefresh(userId: string, now: Date) {
-    return (await this.tokens.updateMany({ userId, revokedAt: null }, { $set: { revokedAt: now } })).modifiedCount;
+    return (await this.tokens.updateMany({ userId: eq(userId), revokedAt: null }, { $set: { revokedAt: now } })).modifiedCount;
   }
   async revokeFamily(familyId: string, now: Date) {
-    await this.tokens.updateMany({ familyId, revokedAt: null }, { $set: { revokedAt: now } });
+    await this.tokens.updateMany({ familyId: eq(familyId), revokedAt: null }, { $set: { revokedAt: now } });
   }
 }

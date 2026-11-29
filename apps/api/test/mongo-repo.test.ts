@@ -49,3 +49,15 @@ describe.skipIf(!uri)("MongoAuthRepo", () => {
     expect(await repo.revokeAllRefresh("u1", now)).toBe(1);
   });
 });
+
+describe.skipIf(!uri)("MongoAuthRepo injection guard", () => {
+  it("refuses an operator object where a string is expected", async () => {
+    const repo = await MongoAuthRepo.connect(uri!, db);
+    try {
+      await expect(repo.findUserByEmail({ $ne: "" } as unknown as string)).rejects.toBeInstanceOf(TypeError);
+      await expect(repo.findRefresh({ $gt: "" } as unknown as string)).rejects.toBeInstanceOf(TypeError);
+    } finally {
+      await repo.close();
+    }
+  });
+});
