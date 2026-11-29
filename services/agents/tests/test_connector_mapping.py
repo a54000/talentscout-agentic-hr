@@ -165,3 +165,18 @@ def test_cv_lookup_stays_inside_the_uploads_folder(tmp_path):
     assert cv_available("../../etc/passwd", str(tmp_path)) is False
     assert cv_available("missing.pdf", str(tmp_path)) is False
     assert cv_available("cv_42.pdf", None) is None
+
+
+def test_healthcheck_follows_the_heartbeat(tmp_path):
+    import os
+    import time
+
+    from app.connector.sync import beat, healthy
+
+    path = str(tmp_path / "ok")
+    assert healthy(path) is False  # no successful sync yet
+    beat(path)
+    assert healthy(path) is True
+    old = time.time() - 1000
+    os.utime(path, (old, old))
+    assert healthy(path) is False  # last good sync more than 15 minutes ago

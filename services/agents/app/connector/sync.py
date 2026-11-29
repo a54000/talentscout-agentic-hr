@@ -26,6 +26,8 @@ log = logging.getLogger("ats-connector")
 MAPPERS = {"candidates": candidate_doc, "requirements": requirement_doc}
 MASS_DELETE_MIN = 20  # below this many deletes, never refuse
 MASS_DELETE_SHARE = 0.5
+# Touched after every successful sync; the container health check reads its age (docker-compose.yml).
+HEARTBEAT = os.getenv("AGENTS_CONNECTOR_HEARTBEAT", "/tmp/ats-connector.ok")  # noqa: S108 - container-local file
 
 
 class MassDeleteRefused(RuntimeError):
@@ -85,6 +87,23 @@ def sync_once(
     return stats
 
 
+def beat(path: str) -> None:
+    """Record a successful sync for the health check (a failure to write is logged, not fatal)."""
+    try:
+        with open(path, "w") as handle:
+            handle.write(str(int(time.time())))
+    except OSError as exc:
+        log.warning("cannot write heartbeat: %s", type(exc).__name__)
+
+
+def healthy(path: str = HEARTBEAT, max_age_s: int = 900) -> bool:
+    """True if the last successful sync was less than max_age_s ago (3 missed 5-minute runs)."""
+    try:
+        return time.time() - os.path.getmtime(path) < max_age_s
+    except OSError:
+        return False
+
+
 def _settings() -> dict[str, Any]:
     dsn = os.getenv("AGENTS_ATS_DATABASE_URL", "")
     mongo = os.getenv("AGENTS_MONGODB_URI", "")
@@ -106,7 +125,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--allow-mass-delete", action="store_true", help="with --once: accept a large delete")
+    parser.add_argument("--healthcheck", action="store_true", help="exit 0 if the last good sync is recent")
     args = parser.parse_args(argv)
+    if args.healthcheck:
+        return 0 if healthy() else 1
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     cfg = _settings()
     store = MongoStore(cfg["mongo"], cfg["db"])
@@ -119,6 +141,8 @@ def main(argv: list[str] | None = None) -> int:
             store.save_run(stats)
         # Counts only: no names, emails or other row content in the log (BR-4).
         (log.info if stats["ok"] else log.error)("sync %s", json.dumps(stats))
+        if stats["ok"]:
+            beat(HEARTBEAT)
         if args.once:
             return 0 if stats["ok"] else 1
         time.sleep(cfg["interval"])
