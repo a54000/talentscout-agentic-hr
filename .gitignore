@@ -16,3 +16,6 @@ data/real/
 ops/backup/backup.env
 # Filled-in baseline sheets stay on the Mac (they reference real submissions)
 docs/00-discovery/baseline/*.filled.csv
+
+# Downloaded packages (never commit)
+*.whl

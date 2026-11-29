@@ -123,6 +123,24 @@ services:
       mongo: { condition: service_healthy }
       redis: { condition: service_started }
 
+  # TS-EA-08: reads the ATS through the SELECT-only talentscout_reader role and syncs into MongoDB
+  # every 5 minutes. Create the role first (runbook section J), then:
+  #   docker compose --profile connector up -d ats-connector
+  ats-connector:
+    build: ./services/agents
+    command: ["python", "-m", "app.connector.sync"]
+    environment:
+      AGENTS_ATS_DATABASE_URL: postgresql://talentscout_reader:${TALENTSCOUT_READER_PASSWORD:-}@ats-db:5432/hrguru_ats
+      AGENTS_MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      AGENTS_ATS_UPLOADS_DIR: /ats-uploads
+      AGENTS_CONNECTOR_INTERVAL_SECONDS: "300"
+    volumes: ["ats-uploads:/ats-uploads:ro"]   # CV files, read-only
+    depends_on:
+      ats-db: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+    restart: unless-stopped
+    profiles: ["connector"]
+
   api:
     build: { context: ., dockerfile: apps/api/Dockerfile }
     env_file:
