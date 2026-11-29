@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.requirement.agent import analyse
-from app.agents.requirement.schema import RecruiterConstraints
+from app.agents.requirement.schema import Clarification, RecruiterConstraints
 from app.audit.events import Audit, AuditSink, AuditUnavailable, MongoAuditSink, new_run_id
 from app.config import get_settings
 from app.llm.router import AllRoutesFailed, Router, router_from_settings
@@ -45,6 +45,7 @@ class AnalyseBody(BaseModel):
     jdText: str = Field(min_length=1, max_length=JD_MAX_CHARS)
     atsTitle: str | None = Field(default=None, max_length=200)
     constraints: RecruiterConstraints | None = None
+    clarifications: list[Clarification] = Field(default_factory=list, max_length=10)
 
 
 @app.get("/health")
@@ -62,7 +63,10 @@ def health() -> dict[str, str]:
 def analyse_requirement(body: AnalyseBody) -> dict[str, Any]:
     try:
         audit = Audit(get_audit_sink(), new_run_id(), "agent:requirement")
-        out = analyse(body.jdText, get_router(), body.atsTitle, body.constraints, audit=audit)
+        out = analyse(
+            body.jdText, get_router(), body.atsTitle, body.constraints, audit=audit,
+            clarifications=body.clarifications,
+        )  # fmt: skip
     except AuditUnavailable:
         raise HTTPException(status_code=503, detail="audit log unavailable; nothing was analysed") from None
     except ParseError as exc:

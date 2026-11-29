@@ -1,7 +1,17 @@
 import type { AgentAnalysis, ConstraintsInput } from "./types.js";
 
+export interface AnsweredQuestion {
+  question: string;
+  answer: string;
+}
+
 export interface AgentClient {
-  analyse(jdText: string, atsTitle: string, constraints: ConstraintsInput | undefined): Promise<AgentAnalysis>;
+  analyse(
+    jdText: string,
+    atsTitle: string,
+    constraints: ConstraintsInput | undefined,
+    clarifications?: AnsweredQuestion[],
+  ): Promise<AgentAnalysis>;
 }
 
 export class AgentUnavailable extends Error {
@@ -16,7 +26,12 @@ export class HttpAgentClient implements AgentClient {
     private readonly timeoutMs = 300_000, // a local 8B model can take minutes on the Mac
   ) {}
 
-  async analyse(jdText: string, atsTitle: string, c: ConstraintsInput | undefined): Promise<AgentAnalysis> {
+  async analyse(
+    jdText: string,
+    atsTitle: string,
+    c: ConstraintsInput | undefined,
+    clarifications: AnsweredQuestion[] = [],
+  ): Promise<AgentAnalysis> {
     const constraints = c && {
       min_experience_years: c.minExperienceYears,
       max_experience_years: c.maxExperienceYears,
@@ -30,7 +45,7 @@ export class HttpAgentClient implements AgentClient {
       res = await fetch(new URL("/v1/requirements/analyse", this.baseUrl), {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Service-Token": this.token },
-        body: JSON.stringify({ jdText, atsTitle, constraints }),
+        body: JSON.stringify({ jdText, atsTitle, constraints, clarifications }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch {

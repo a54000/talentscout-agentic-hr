@@ -199,3 +199,86 @@ describe("analysis (FR-REQ-2, FR-REQ-4)", () => {
     expect(agentCalls).toHaveLength(0);
   });
 });
+
+describe("clarification questions (TS-E1-05, FR-REQ-3)", () => {
+  const withQuestions = () => {
+    agentReply = {
+      ...(agentReply as AgentAnalysis),
+      analysis: {
+        role_title: "AWS Cloud Architect",
+        must_have: [{ name: "AWS", evidence: "Mandatory: AWS" }],
+        questions: [
+          { id: "q1", text: "Is hybrid work allowed?" },
+          { id: "q2", text: "Which AWS certifications are preferred?" },
+        ],
+      },
+    };
+  };
+
+  it("answering a question stores the answer and increments the requirement version", async () => {
+    withQuestions();
+    const auth = await token("rec@example.com");
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    const before = (await request(app).get("/api/v1/requirements/1").set("Authorization", auth)).body;
+    expect(before.questions).toEqual([
+      { id: "q1", text: "Is hybrid work allowed?", status: "open", answer: null },
+      { id: "q2", text: "Which AWS certifications are preferred?", status: "open", answer: null },
+    ]);
+    expect(before.analysisStale).toBe(false);
+
+    const res = await request(app)
+      .patch("/api/v1/requirements/1/questions/q1")
+      .set("Authorization", auth)
+      .send({ action: "answer", answer: "Yes, 3 days a week in the Gurgaon office" });
+    expect(res.status).toBe(200);
+    expect(res.body.version).toBe(before.version + 1);
+
+    const after = (await request(app).get("/api/v1/requirements/1").set("Authorization", auth)).body;
+    expect(after.version).toBe(before.version + 1);
+    expect(after.questions[0]).toMatchObject({ status: "answered", answer: "Yes, 3 days a week in the Gurgaon office" });
+    expect(after.analysisStale).toBe(true); // the brief changed: run the analysis again
+    const stored = reqs.docs.get(1)!.clarifications!;
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ qid: "q1", question: "Is hybrid work allowed?", status: "answered" });
+  });
+
+  it("dismissing hides the question, is recorded, and does not change the version", async () => {
+    withQuestions();
+    const auth = await token("rec@example.com");
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    const before = (await request(app).get("/api/v1/requirements/1").set("Authorization", auth)).body;
+    const res = await request(app).patch("/api/v1/requirements/1/questions/q2").set("Authorization", auth).send({ action: "dismiss" });
+    expect(res.status).toBe(200);
+    const after = (await request(app).get("/api/v1/requirements/1").set("Authorization", auth)).body;
+    expect(after.questions[1]).toMatchObject({ id: "q2", status: "dismissed", answer: null });
+    expect(after.version).toBe(before.version);
+    expect(reqs.docs.get(1)!.clarifications![0]).toMatchObject({ status: "dismissed", by: expect.any(String) });
+  });
+
+  it("the next analysis receives the answers, and its new questions start open", async () => {
+    withQuestions();
+    const auth = await token("rec@example.com");
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    await request(app).patch("/api/v1/requirements/1/questions/q1").set("Authorization", auth).send({ action: "answer", answer: "Yes, hybrid" });
+    await request(app).patch("/api/v1/requirements/1/questions/q2").set("Authorization", auth).send({ action: "dismiss" });
+    agentReply = { ...(agentReply as AgentAnalysis), runId: "run_test_2" };
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    expect(agentCalls.at(-1)![3]).toEqual([{ question: "Is hybrid work allowed?", answer: "Yes, hybrid" }]); // dismissed not sent
+    const after = (await request(app).get("/api/v1/requirements/1").set("Authorization", auth)).body;
+    expect(after.questions.map((q: { status: string }) => q.status)).toEqual(["open", "open"]); // a new analysis
+    expect(after.analysisStale).toBe(false);
+  });
+
+  it("rejects unknown questions, empty answers, other actions and other recruiters' requirements", async () => {
+    withQuestions();
+    const auth = await token("rec@example.com");
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    const patch = (path: string, body: object) => request(app).patch(path).set("Authorization", auth).send(body);
+    expect((await patch("/api/v1/requirements/1/questions/q5", { action: "dismiss" })).status).toBe(404);
+    expect((await patch("/api/v1/requirements/1/questions/x1", { action: "dismiss" })).status).toBe(400);
+    expect((await patch("/api/v1/requirements/1/questions/q1", { action: "answer", answer: "   " })).status).toBe(400);
+    expect((await patch("/api/v1/requirements/1/questions/q1", { action: "delete" })).status).toBe(400);
+    expect((await patch("/api/v1/requirements/2/questions/q1", { action: "dismiss" })).status).toBe(404);
+    expect(reqs.docs.get(1)!.clarifications).toBeUndefined();
+  });
+});

@@ -52,3 +52,10 @@ class RecruiterConstraints(Strict):
     work_mode: Literal["onsite", "hybrid", "remote"] | None = None
     budget_max_lpa: float | None = Field(default=None, gt=0, le=1000)
     notice_max_days: int | None = Field(default=None, ge=0, le=180)
+
+
+class Clarification(Strict):
+    """A client question the recruiter answered (TS-E1-05). Answers refine the next analysis."""
+
+    question: str = Field(min_length=1, max_length=300)
+    answer: str = Field(min_length=1, max_length=1000)

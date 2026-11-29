@@ -20,7 +20,7 @@ function fakeApi(routes: Record<string, Handler>) {
 const USER = { id: "u1", email: "rec@example.com", role: "recruiter" };
 const ROW = { id: 42, title: "AWS Cloud Architect", client: "Fictional Bank", atsStatus: "Open", status: "draft", candidateCount: 12, hasConstraints: false };
 const DETAIL = {
-  ...ROW, jdText: "Mandatory: AWS, Terraform", constraints: null, constraintsVersion: 0, parser: null,
+  ...ROW, jdText: "Mandatory: AWS, Terraform", constraints: null, constraintsVersion: 0, version: 0, questions: [], parser: null,
   analysis: null, analysisMeta: null, analysisStale: false,
 }; // prettier-ignore
 
@@ -100,6 +100,7 @@ describe("App", () => {
           analysis: { role_title: "AWS Cloud Architect", must_have: [{ name: "Terraform", evidence: "Mandatory: AWS, Terraform" }],
             nice_to_have: [], seniority: "architect", ambiguities: [], questions: [{ id: "q1", text: "Is hybrid work allowed?" }], confidence: 0.8 },
           analysisMeta: { promptVersion: "req-analyse@1.0.0", routes: ["local"], attempts: 1, removed: [], errors: [], analysedAt: "" },
+          questions: [{ id: "q1", text: "Is hybrid work allowed?", status: "open", answer: null }],
         } as never; // prettier-ignore
         return [200, {}];
       },
@@ -138,5 +139,44 @@ describe("session refresh", () => {
     const [a, b] = await Promise.all([api.refresh(), api.refresh()]);
     expect([a, b]).toEqual([true, true]);
     expect(calls.filter((c) => c.startsWith("POST /auth/refresh"))).toHaveLength(2); // 409, then the retry
+  });
+});
+
+describe("clarification questions (TS-E1-05)", () => {
+  it("answers one question, dismisses another, and can show dismissed ones", async () => {
+    window.location.hash = "#/requirements/42";
+    const calls: { qid: string; body: Record<string, string> }[] = [];
+    const q = (id: string, text: string) => ({ id, text, status: "open", answer: null as string | null });
+    detail = {
+      ...detail, status: "analysed", version: 1,
+      analysis: { role_title: "x", must_have: [{ name: "AWS", evidence: "" }], nice_to_have: [], seniority: "senior",
+        ambiguities: [], questions: [], confidence: 0.8 },
+      questions: [q("q1", "Is hybrid work allowed?"), q("q2", "Any preferred certifications?")],
+    } as never; // prettier-ignore
+    const handler = (qid: string) => (init: RequestInit): [number, unknown] => {
+      const body = JSON.parse(String(init.body));
+      calls.push({ qid, body });
+      const qs = (detail as unknown as { questions: ReturnType<typeof q>[] }).questions.map((x) =>
+        x.id !== qid ? x : { ...x, status: body.action === "answer" ? "answered" : "dismissed", answer: body.answer ?? null },
+      );
+      detail = { ...detail, questions: qs, analysisStale: body.action === "answer" } as never;
+      return [200, { version: 2 }];
+    };
+    const { fetcher } = loggedIn({ "PATCH /requirements/42/questions/q1": handler("q1"), "PATCH /requirements/42/questions/q2": handler("q2") });
+    render(<App fetcher={fetcher} />);
+
+    fireEvent.change(await screen.findByLabelText("Answer to: Is hybrid work allowed?"), { target: { value: "Yes, 3 days onsite" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save answer" })[0]!);
+    await waitFor(() => expect(screen.getByText(/your answers changed after this analysis/)).toBeInTheDocument());
+    expect(document.querySelector('li[data-status="answered"] .answer')).toHaveTextContent("Yes, 3 days onsite");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    await waitFor(() => expect(screen.queryByText("Any preferred certifications?")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Show dismissed (1)" }));
+    expect(screen.getByText("Any preferred certifications?")).toBeInTheDocument();
+    expect(calls).toEqual([
+      { qid: "q1", body: { action: "answer", answer: "Yes, 3 days onsite" } },
+      { qid: "q2", body: { action: "dismiss" } },
+    ]);
   });
 });
