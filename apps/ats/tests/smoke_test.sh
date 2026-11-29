@@ -17,6 +17,8 @@ PID=$!; trap 'kill $PID 2>/dev/null || true; for _ in $(seq 1 40); do kill -0 $P
 for _ in $(seq 1 40); do curl -fsS "http://127.0.0.1:$PORT/healthz" 2>/dev/null | grep -q '"ok":true' && break; sleep 1; done
 fail() { echo "FAIL: $1"; tail -40 "$WORK/ats.log"; exit 1; }
 curl -fsS "http://127.0.0.1:$PORT/healthz" | grep -q '"database":"ok"' || fail "healthz"
+curl -fsS "http://127.0.0.1:$PORT/healthz" | grep -q '"version":{"commit":"source","image":"local-build"}' \
+  || fail "healthz version (TS-EA-16)"
 if grep -qiE "Traceback|initialization error" "$WORK/ats.log"; then fail "startup errors in log"; fi
 code=$(curl -s -o /dev/null -w '%{http_code}' -c "$JAR" -b "$JAR" -d "username=admin&password=$ADMIN_PASSWORD" "http://127.0.0.1:$PORT/login")
 [ "$code" = "302" ] || fail "admin login returned $code"

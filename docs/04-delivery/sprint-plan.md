@@ -48,10 +48,10 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-EA-07 | ATS security hardening baseline | 5 | Done |
-| TS-EA-12 | Asynchronous bulk upload with progress | 8 | In progress |
+| TS-EA-12 | Asynchronous bulk upload with progress | 8 | Done |
 | TS-EA-13 | ATS performance baseline and load test | 3 | Done |
 | TS-EA-14 | Restore scheduled WhatsApp/email reports on the Mac | 3 | In progress |
-| TS-EA-15 | Delete the retired AI screening code from the ATS | 3 | In progress |
+| TS-EA-15 | Delete the retired AI screening code from the ATS | 3 | Done |
 | TS-E0-06 | Spike: local model selection on M2 16 GB | 3 | In progress |
 | TS-E0-08 | Baseline measurement plan | 3 | In progress |
 
@@ -63,8 +63,8 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-EA-08 | Read-only ATS connector | 5 | In progress |
-| TS-EA-16 | Run the live ATS from the scanned GHCR images | 3 | To do |
-| TS-E1-01 | Requirement list and detail from the ATS, with constraints and analysis | 5 | In progress |
+| TS-EA-16 | Run the live ATS from the scanned GHCR images | 3 | In progress |
+| TS-E1-01 | Requirement list and detail from the ATS, with constraints and analysis | 5 | Done |
 | TS-E1-02 | Authentication and RBAC | 5 | Done |
 | TS-E1-03 | LLM router v0 with PII flag | 3 | Done |
 | TS-E1-04 | Requirement agent with structured output and repair loop | 5 | In progress |

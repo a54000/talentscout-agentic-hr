@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 18 | 9 | 0 | 59 | 1 | 87 |
+| 21 | 7 | 0 | 58 | 1 | 87 |
 
 ## Your actions (outside the backlog)
 
@@ -41,18 +41,18 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 1 - ATS stabilisation (2026-12-14 → 2026-12-24)
 
 - [x] **TS-EA-07 ATS security hardening baseline**: The most serious ATS weaknesses fixed, so that a live system with candidate PII is safe enough to run. _(5 pts, owner: Claude, Jira TS-15)_
-- [ ] **TS-EA-12 Asynchronous bulk upload with progress** **[In progress]**: My bulk upload accepted immediately and processed in the background, so that I can keep working and see progress. _(8 pts, owner: Claude, Jira TS-71)_
+- [x] **TS-EA-12 Asynchronous bulk upload with progress**: My bulk upload accepted immediately and processed in the background, so that I can keep working and see progress. _(8 pts, owner: Claude, Jira TS-71)_
 - [x] **TS-EA-13 ATS performance baseline and load test**: Measured response times under realistic load, so that performance targets are verified, not assumed. _(3 pts, owner: Claude, Jira TS-72)_
 - [ ] **TS-EA-14 Restore scheduled WhatsApp/email reports on the Mac** **[In progress]**: The daily and weekly submission reports and recruiter reminders running again, so that the team keeps its routine. _(3 pts, owner: Claude + You, Jira TS-73)_
-- [ ] **TS-EA-15 Delete the retired AI screening code from the ATS** **[In progress]**: The retired AI screening and JD/CV matching code deleted from the ATS, so that dead code, the Gemini dependency and its keys are gone. _(3 pts, owner: Claude, Jira TS-95)_
+- [x] **TS-EA-15 Delete the retired AI screening code from the ATS**: The retired AI screening and JD/CV matching code deleted from the ATS, so that dead code, the Gemini dependency and its keys are gone. _(3 pts, owner: Claude, Jira TS-95)_
 - [ ] **TS-E0-06 Spike: local model selection on M2 16 GB** **[In progress]**: To measure candidate local models, so that the PII-safe route is good enough and fast enough. _(3 pts, owner: You, Jira TS-23)_
 - [ ] **TS-E0-08 Baseline measurement plan** **[In progress]**: A baseline of recruiter effort, so that pilot results can be compared honestly. _(3 pts, owner: You, Jira TS-25)_
 
 ## Sprint 2 - Product foundation and ATS connector (2027-01-04 → 2027-01-15)
 
 - [ ] **TS-EA-08 Read-only ATS connector** **[In progress]**: TalentScout to see the candidates I upload to the ATS, so that agents search real, current profiles. _(5 pts, owner: Claude, Jira TS-16)_
-- [ ] **TS-EA-16 Run the live ATS from the scanned GHCR images**: The Mac to run the exact images that CD built and scanned, so that what is live is what passed the security gate. _(3 pts, owner: Claude, Jira TS-96)_
-- [ ] **TS-E1-01 Requirement list and detail from the ATS, with constraints and analysis** **[In progress]**: To see the ATS requirements in TalentScout and add their constraints, so that the agents know the hiring goal without re-entering requirements. _(5 pts, owner: Claude, Jira TS-27)_
+- [ ] **TS-EA-16 Run the live ATS from the scanned GHCR images** **[In progress]**: The Mac to run the exact images that CD built and scanned, so that what is live is what passed the security gate. _(3 pts, owner: Claude, Jira TS-96)_
+- [x] **TS-E1-01 Requirement list and detail from the ATS, with constraints and analysis**: To see the ATS requirements in TalentScout and add their constraints, so that the agents know the hiring goal without re-entering requirements. _(5 pts, owner: Claude, Jira TS-27)_
 - [x] **TS-E1-02 Authentication and RBAC**: Role-based access, so that each user sees only what they should. _(5 pts, owner: Claude, Jira TS-28)_
 - [x] **TS-E1-03 LLM router v0 with PII flag**: Every model call to go through a router that knows data sensitivity, so that PII never reaches a cloud tier. _(3 pts, owner: Claude, Jira TS-29)_
 - [ ] **TS-E1-04 Requirement agent with structured output and repair loop** **[In progress]**: The JD analysed into must-haves, constraints and ambiguities, so that sourcing starts from a clear brief. _(5 pts, owner: Claude, Jira TS-30)_

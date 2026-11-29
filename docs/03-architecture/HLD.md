@@ -258,7 +258,7 @@ Threat model (STRIDE plus OWASP LLM Top 10): [threat-model.md](threat-model.md).
 - profile `reports`: `ats-scheduler`, `whatsapp-relay`;
 - profile `connector`: `ats-connector` and `mongo`.
 
-Recruiters reach it at `https://ats.hrgp.in` through Cloudflare Tunnel (no public IP). Nightly `pg_dump` plus uploads backup to the Mac and Google Drive, restore drill, uptime alerts. See the [runbook](../runbooks/ats-local-restore.md). Gaps in the backlog: run from the scanned GHCR images (TS-EA-16) and a one-command deploy with backup, health check and rollback (TS-EA-17).
+Recruiters reach it at `https://ats.hrgp.in` through Cloudflare Tunnel (no public IP). Nightly `pg_dump` plus uploads backup to the Mac and Google Drive, restore drill, uptime alerts. See the [runbook](../runbooks/ats-local-restore.md). `ats`, `ats-worker` and `ats-scheduler` run the CD-scanned GHCR image pinned by digest (`ops/deploy/use_ghcr_image.sh`, TS-EA-16); `/healthz` reports the commit and digest. Remaining gap: a one-command deploy with backup, health check and rollback (TS-EA-17).
 
 **Dev and pilot (primary):** MacBook M2 16 GB.
 - `docker compose up` runs web, api, agents and mongo (atlas-local) today; mcp, redis and the gateway join as they are built.

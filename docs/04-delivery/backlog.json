@@ -361,7 +361,7 @@
       "epic": "EA",
       "sprint": 1,
       "points": 8,
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "fr": [
         "NFR-ATS-2"
@@ -415,7 +415,7 @@
       "epic": "EA",
       "sprint": 1,
       "points": 3,
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "fr": [
         "NFR-1",
@@ -435,7 +435,7 @@
       "epic": "EA",
       "sprint": 2,
       "points": 3,
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "fr": [
         "NFR-8",
@@ -669,7 +669,7 @@
         "Given a budget below 0 or a notice period above 180 days, when I save, then I get a 400 problem+json response naming the field",
         "Given a requirement, when I open its detail, then I see the JD, the jd.parse output and the Requirement agent analysis with its status (FR-REQ-4)"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-27"
     },

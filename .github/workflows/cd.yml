@@ -56,6 +56,7 @@ jobs:
           docker build -f "${{ matrix.dockerfile }}" \
             --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
             --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            --build-arg APP_COMMIT="${GITHUB_SHA}" \
             -t "$IMAGE:${GITHUB_SHA}" -t "$IMAGE:main" "${{ matrix.context }}"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
       - name: Check web server config
