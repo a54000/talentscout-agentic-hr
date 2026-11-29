@@ -1,10 +1,16 @@
 import { createApp } from "./app.js";
 import { MongoAuthRepo } from "./auth/repo.js";
 import { loadConfig } from "./config.js";
+import { HttpAgentClient } from "./requirements/agent-client.js";
+import { MongoRequirementRepo } from "./requirements/repo.js";
 
 const config = loadConfig();
 const repo = await MongoAuthRepo.connect(config.MONGODB_URI, config.MONGODB_DB);
-const app = createApp(config, { repo });
+const app = createApp(config, {
+  repo,
+  requirements: new MongoRequirementRepo(repo.database),
+  agents: new HttpAgentClient(config.AGENTS_URL, config.AGENTS_SERVICE_TOKEN),
+});
 
 const server = app.listen(config.PORT, () => {
   // Do not log configuration values (they come from the environment): CodeQL js/clear-text-logging.

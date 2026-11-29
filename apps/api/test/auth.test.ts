@@ -7,6 +7,7 @@ import { requirementScope } from "../src/auth/scope.js";
 import { AuthService } from "../src/auth/service.js";
 import type { Role, User } from "../src/auth/types.js";
 import { loadConfig } from "../src/config.js";
+import { memoryDeps } from "./helpers.js";
 
 const config = loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", BCRYPT_COST: "4", CORS_ORIGINS: "http://localhost:5173" });
 const PASSWORD = "correct horse battery";
@@ -44,7 +45,7 @@ const refreshCookie = (res: request.Response): string =>
 beforeEach(async () => {
   repo = new MemoryAuthRepo();
   clock = new Date("2027-01-04T09:00:00Z");
-  app = createApp(config, { repo, now: () => clock });
+  app = createApp(config, memoryDeps({ repo, now: () => clock }));
   await addUser("admin@example.com", "admin");
   await addUser("rec@example.com", "recruiter", { atsTeamMemberId: 7 });
 });
@@ -95,7 +96,7 @@ describe("login (FR-AUTH-1)", () => {
   });
 
   it("rejects a token signed with another key", async () => {
-    const other = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", BCRYPT_COST: "4" }), { repo });
+    const other = createApp(loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", BCRYPT_COST: "4" }), memoryDeps({ repo }));
     const { body } = await request(other).post("/api/v1/auth/login").send({ email: "rec@example.com", password: PASSWORD });
     const me = await request(app).get("/api/v1/auth/me").set("Authorization", `Bearer ${body.accessToken}`);
     expect(me.status).toBe(401);
@@ -221,6 +222,9 @@ describe("configuration", () => {
   it("production needs a JWT secret and bcrypt cost >= 12", () => {
     expect(() => loadConfig({ NODE_ENV: "production" })).toThrow();
     expect(() => loadConfig({ NODE_ENV: "production", JWT_SECRET: "x".repeat(32), BCRYPT_COST: "10" })).toThrow();
-    expect(() => loadConfig({ NODE_ENV: "production", JWT_SECRET: "x".repeat(32) })).not.toThrow();
+    expect(() => loadConfig({ NODE_ENV: "production", JWT_SECRET: "x".repeat(32) })).toThrow(); // no service token
+    expect(() =>
+      loadConfig({ NODE_ENV: "production", JWT_SECRET: "x".repeat(32), AGENTS_SERVICE_TOKEN: "s".repeat(32) }),
+    ).not.toThrow();
   });
 });

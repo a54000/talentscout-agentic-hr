@@ -20,3 +20,32 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
 dd { margin: 0; font-weight: 600; }
 dd[data-status="ok"] { color: var(--ok); }
 dd[data-status="down"] { color: var(--down); }
+:root { --line: #dcdcd6; --warn: #8a5a00; --accent: #2b59c3; }
+@media (prefers-color-scheme: dark) { :root { --line: #3a3a37; --warn: #e3b55b; --accent: #8fb0ff; } }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.who { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.card { margin-bottom: 16px; }
+.narrow { max-width: 360px; }
+label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 14px; }
+input, select, button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+button { cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: default; }
+button.link { border: none; background: none; color: var(--accent); padding: 0; text-align: left; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 16px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.num { text-align: right; }
+.pager { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.badge[data-status="analysed"] { color: var(--ok); border-color: var(--ok); }
+.badge[data-status="needs_human"] { color: var(--warn); border-color: var(--warn); }
+.error { color: var(--down); font-size: 14px; }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }
+.hint { color: var(--muted); font-size: 13px; }
+.jd { white-space: pre-wrap; font: inherit; color: var(--muted); }
+.analysis h4 { margin-bottom: 4px; }
+[data-status="ok"] { color: var(--ok); }
+[data-status="down"] { color: var(--down); }
+@media (max-width: 600px) { th:nth-child(3), td:nth-child(3) { display: none; } }

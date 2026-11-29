@@ -10,9 +10,14 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 import { adminRouter } from "./routes/admin.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { requirementsRouter } from "./routes/requirements.js";
+import type { AgentClient } from "./requirements/agent-client.js";
+import type { RequirementRepo } from "./requirements/repo.js";
 
 export interface Deps {
   repo: AuthRepo;
+  requirements: RequirementRepo;
+  agents: AgentClient;
   now?: () => Date;
 }
 
@@ -36,6 +41,7 @@ export function createApp(config: Config, deps: Deps) {
   app.use("/api/v1/health", healthRouter);
   app.use("/api/v1/auth", authRouter(auth, { secureCookies: config.NODE_ENV === "production", origins }));
   app.use("/api/v1/admin", adminRouter(auth, deps.repo));
+  app.use("/api/v1/requirements", requirementsRouter(auth, deps.requirements, deps.agents));
 
   app.use(notFound);
   app.use(errorHandler);
