@@ -842,7 +842,7 @@
         "Given generated data, when checked, then no protected attributes are present in searchable fields",
         "Given the audit scenario set, then it includes submissions with entered-vs-CV mismatches (experience, CTC, notice, location), cross-recruiter duplicates and incomplete rows, each labelled with the expected audit result"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-35"
     },

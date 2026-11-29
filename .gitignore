@@ -19,3 +19,5 @@ docs/00-discovery/baseline/*.filled.csv
 
 # Downloaded packages (never commit)
 *.whl
+# Synthetic data output (TS-E2-01): regenerate with app.synthetic.generate
+synthetic-out/

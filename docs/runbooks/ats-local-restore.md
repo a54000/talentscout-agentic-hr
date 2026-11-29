@@ -481,5 +481,25 @@ docker volume rm talentscout_mongo-data
 
 **M2. Look at the audit trail of an analysis.** The requirement detail shows a `runId`. Each analysis writes `model_call` events (route, model, tokens, latency, prompt version) and an `outcome` event. Events never contain JD, CV or reply text. If the audit trail can't be written, the analysis is refused (503) rather than run unrecorded.
 
+## N. Synthetic data in a development ATS database (TS-E2-01)
+2,000 fictional candidates for development and demos: the UC-001 "AWS Cloud Architect" funnel (500 → 80 → 25 → 12 → 2, plus candidates a replan finds) and 55 labelled audit submissions for UC-002. Everything is fictional (`@example.com`, phones `9000…`, invented companies).
+
+**It never touches the live ATS:** the generator writes only to a database whose name ends in `_dev`, and refuses if that database holds any real candidate.
+
+1. Create an empty development database and the ATS tables in it (next to the live one, in the same PostgreSQL; the live database is not read or changed):
+   ```bash
+   docker compose exec ats-db createdb -U hrguru hrguru_ats_dev
+   ```
+   ```bash
+   set -a; . ./.env; set +a; docker compose exec -e DATABASE_URL="postgresql://hrguru:${ATS_DB_PASSWORD}@ats-db:5432/hrguru_ats_dev" ats scripts/bootstrap_empty_postgres.sh
+   ```
+2. Generate and load (seed 42; the same seed always gives the same data). CVs go to `./synthetic-out/cvs` (git-ignored):
+   ```bash
+   docker compose --profile connector run --rm --no-deps -v "$PWD/services/agents:/app" -v "$PWD/synthetic-out:/out" --entrypoint python ats-connector -m app.synthetic.generate --seed 42 --out /out --ats-db "postgresql://hrguru:${ATS_DB_PASSWORD}@ats-db:5432/hrguru_ats_dev"
+   ```
+   It prints `UC-001 first search: 500 -> 80 -> 25 -> 12 -> 2 …`. To reload after a change, add `--reset` (it replaces only earlier synthetic rows).
+
+Labels with the expected audit results are in `synthetic-out/labels/audit.json`; the UC-001 funnel per strategy in `synthetic-out/labels/uc001.json`.
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.

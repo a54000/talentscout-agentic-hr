@@ -99,6 +99,14 @@ ATS `requirements` (`title`, `description`, `client_name`, JD file) map to Talen
 ```
 `pii` is a separate sub-document. It is **never** projected into search results or LLM context; it is used only for display to authorised users.
 
+### Synthetic data (TS-E2-01, `services/agents/app/synthetic/`)
+`python -m app.synthetic.generate --seed N --out DIR [--ats-db URL --uploads DIR --reset]`: 2,000 candidates in the ATS row format with `.docx` CVs, deterministic per seed and `--as-of`.
+- **UC-001 set (500):** built in groups so the first search gives 500 → 80 → 25 → 12 → 2 (relevant experience → 7 mandatory skills → budget → notice). Replans: serving notice 4, alternative titles 4, both 6.
+- **UC-002 audit set (55):** clean, experience/CTC/notice/location mismatches, duplicates across recruiters, incomplete. Labels with the expected audit result.
+- **General pool (1,445).**
+
+The funnel (`funnel.py`) uses the connector's own parsing, and the generator checks it on every run. It writes only to an ATS database named `*_dev` holding no real candidates (tested in CI). There are no protected attributes in searchable fields (tested).
+
 ### resume_chunks
 ```json
 { "_id": "ObjectId", "candidateId": "ObjectId", "section": "experience | skills | projects | education",
