@@ -878,7 +878,7 @@
         "Given a resume, when processed, then chunks by section exist with 768-dim local embeddings",
         "Given a chunk containing an email or phone number, when masked, then neither appears in the stored text"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-37"
     },
@@ -896,7 +896,7 @@
         "Given atlas-local, when the setup script runs, then vector_index and text_index exist",
         "Given the script runs twice, then it is idempotent"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-38"
     },

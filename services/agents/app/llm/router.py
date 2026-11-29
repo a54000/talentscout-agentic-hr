@@ -6,6 +6,8 @@ Each request says what it is for (`task`) and whether it carries personal data (
   must fail loudly. This is a release-blocking test (BR-4, NFR-3).
 - pii=False: the plan's routes in order (free cloud tiers first), then the local model as the
   last fallback. 429, 5xx, timeouts and connection errors move to the next route (NFR-4).
+- Embeddings (`embed`, TS-E2-02) are always local: CV text is personal data even after masking,
+  so a plan that names a cloud route for an embedding task is a PolicyViolation.
 Logs carry the task, route, token counts and latency only: never prompt or response text.
 """
 
@@ -76,6 +78,15 @@ class LLMResult:
     attempts: list[str] = field(default_factory=list)  # routes tried, with why they were skipped
 
 
+@dataclass
+class EmbedResult:
+    vectors: list[list[float]]
+    route: str
+    model: str
+    tokens_in: int
+    latency_s: float
+
+
 def default_routes(ollama_url: str, local_model: str) -> dict[str, Route]:
     return {
         "local": Route("local", "local", "ollama", ollama_url, local_model, timeout_s=300.0),
@@ -106,6 +117,7 @@ DEFAULT_PLANS: dict[str, list[str]] = {
     "requirement.analyse": ["groq", "gemini"],  # a JD holds no candidate data
     "audit.evidence": ["local"],  # always candidate data
     "reply.classify": ["local"],
+    "cv.embed": ["local"],  # CV chunks (TS-E2-02): local only, enforced in Router.embed
 }
 
 
@@ -196,6 +208,43 @@ class Router:
             )
             return result
         raise AllRoutesFailed(f"no route answered task {request.task!r}: {attempts}")
+
+    def embed(self, task: str, texts: list[str], model: str) -> EmbedResult:
+        """Embed texts with a local Ollama model. Never a cloud route, whatever the plan says."""
+        plan = self.plan_for(task)
+        cloud = [r.name for r in plan if r.kind != "local"]
+        if cloud:
+            raise PolicyViolation(f"embedding task {task!r} may not use cloud routes {cloud}")
+        attempts: list[str] = []
+        for route in plan or [r for r in self.routes.values() if r.kind == "local"]:
+            if route.kind != "local" or route.api != "ollama":  # second check right before sending
+                raise PolicyViolation(f"refusing to embed with {route.name!r}")
+            started = time.monotonic()
+            try:
+                res = self.client.post(
+                    f"{route.base_url.rstrip('/')}/api/embed",
+                    json={"model": model, "input": texts},
+                    timeout=route.timeout_s,
+                )
+                res.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code in RETRYABLE_STATUS:
+                    attempts.append(f"{route.name}: HTTP {exc.response.status_code}")
+                    continue
+                raise
+            except httpx.TransportError as exc:
+                attempts.append(f"{route.name}: {type(exc).__name__}")
+                continue
+            data = res.json()
+            vectors = data.get("embeddings") or []
+            if len(vectors) != len(texts):
+                raise ValueError(f"{route.name}: {len(vectors)} embeddings for {len(texts)} texts")
+            result = EmbedResult(vectors, route.name, model, data.get("prompt_eval_count", 0),
+                                 round(time.monotonic() - started, 3))  # fmt: skip
+            log.info("embed task=%s route=%s model=%s n=%d in=%d s=%.2f", task, route.name, model,
+                     len(texts), result.tokens_in, result.latency_s)  # fmt: skip
+            return result
+        raise AllRoutesFailed(f"no local route answered embedding task {task!r}: {attempts}")
 
     def _call(self, route: Route, req: LLMRequest, key: str | None) -> tuple[str, int, int]:
         if route.api == "ollama":

@@ -124,7 +124,7 @@ def test_sync_creates_updates_and_deletes():
         }
     )
     store = MemoryStore()
-    store.chunks["ats:2"] = ["chunk"]
+    store.chunks["ats:2"] = {"ats:2:skills:0": {"text": "chunk"}}
     stats = sync_once(source, store)
     assert stats["ok"] and stats["candidates"]["created"] == 2 and stats["requirements"]["created"] == 1
 
