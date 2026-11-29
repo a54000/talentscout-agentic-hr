@@ -106,6 +106,7 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
     }
     const out = await agents.analyse(r.jdText, r.title, r.constraints);
     const meta = {
+      runId: out.runId ?? null,
       jdHash: jdHash(r.jdText),
       constraintsVersion: r.constraintsVersion ?? 0,
       promptVersion: out.promptVersion,

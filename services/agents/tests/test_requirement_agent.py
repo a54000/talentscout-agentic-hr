@@ -148,6 +148,10 @@ def test_api_endpoint_needs_the_service_token(monkeypatch):
     monkeypatch.setenv("AGENTS_SERVICE_TOKEN", "t" * 32)
     get_settings.cache_clear()
     monkeypatch.setattr(main, "get_router", lambda: router_with(ScriptedOllama([good_answer(UC001)])))
+    from app.audit.events import MemoryAuditSink
+
+    sink = MemoryAuditSink()
+    monkeypatch.setattr(main, "get_audit_sink", lambda: sink)
     client = TestClient(main.app)
     try:
         body = {"jdText": UC001["text"], "atsTitle": "AWS Cloud Architect"}
@@ -163,6 +167,7 @@ def test_api_endpoint_needs_the_service_token(monkeypatch):
         data = res.json()
         assert data["status"] == "analysed" and data["promptVersion"] == "req-analyse@1.0.0"
         assert len(data["analysis"]["must_have"]) >= 7 and data["parser"]["parserVersion"].startswith("ats-")
+        assert data["runId"].startswith("run_") and {e["runId"] for e in sink.events} == {data["runId"]}
         assert (
             client.post(
                 "/v1/requirements/analyse", json={"jdText": ""}, headers={"X-Service-Token": "t" * 32}

@@ -48,6 +48,13 @@ jobs:
     name: agents (Python 3.12)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      mongo:  # with authentication, for the append-only audit test (TS-E1-06)
+        image: mongo:8.0
+        env:
+          MONGO_INITDB_ROOT_USERNAME: ci_root
+          MONGO_INITDB_ROOT_PASSWORD: ci-only-root-password
+        ports: ["27017:27017"]
     defaults:
       run:
         working-directory: services/agents
@@ -66,7 +73,9 @@ jobs:
       - name: Vendored ATS parsers match apps/ats (ADR-0009)
         run: python ../../scripts/vendor_ats_parsers.py --check
       - name: Tests
-        run: pytest -q
+        env:
+          AGENTS_TEST_MONGO_ROOT_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin
+        run: pytest -q -rs
 
   ats:
     name: HR Guru ATS smoke test (SQLite + PostgreSQL)

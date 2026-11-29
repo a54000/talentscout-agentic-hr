@@ -68,6 +68,7 @@ beforeEach(async () => {
     analysis: { role_title: "AWS Cloud Architect", must_have: [{ name: "AWS", evidence: "Mandatory: AWS" }] },
     parser: { mustHave: ["AWS"], parserVersion: "ats-test" },
     attempts: 1, errors: [], removed: [], addedFromParser: [], routes: ["local"], promptVersion: "req-analyse@1.0.0",
+    runId: "run_test_1",
   }; // prettier-ignore
   app = createApp(config, { repo: users, requirements: reqs, agents });
   reqs.docs.set(1, req(1));
@@ -161,7 +162,9 @@ describe("analysis (FR-REQ-2, FR-REQ-4)", () => {
     expect(detail.body).toMatchObject({ status: "analysed", jdText: UC001_JD, analysisStale: false });
     expect(detail.body.parser.parserVersion).toBe("ats-test");
     expect(detail.body.analysis.must_have[0].name).toBe("AWS");
-    expect(detail.body.analysisMeta).toMatchObject({ promptVersion: "req-analyse@1.0.0", routes: ["local"], constraintsVersion: 1 });
+    expect(detail.body.analysisMeta).toMatchObject({
+      promptVersion: "req-analyse@1.0.0", routes: ["local"], constraintsVersion: 1, runId: "run_test_1",
+    }); // prettier-ignore
   });
 
   it("marks the analysis stale when the ATS JD or the constraints change", async () => {

@@ -26,6 +26,7 @@ from pydantic import ValidationError
 
 from app.agents.requirement.coerce import coerce, split_name
 from app.agents.requirement.schema import RecruiterConstraints, RequirementAnalysis, Skill
+from app.audit.events import Audit
 from app.llm.router import LLMRequest, Router
 from app.tools.parsers import jd_parse, mentions
 
@@ -47,6 +48,7 @@ class AnalysisOutcome:
     added_from_parser: list[str] = field(default_factory=list)
     routes: list[str] = field(default_factory=list)
     prompt_version: str = PROMPT_VERSION
+    run_id: str | None = None
 
 
 def build_prompt(jd_text: str, parser: dict[str, Any]) -> str:
@@ -125,7 +127,9 @@ def analyse(
     router: Router,
     ats_title: str | None = None,
     recruiter: RecruiterConstraints | None = None,
+    audit: Audit | None = None,
 ) -> AnalysisOutcome:
+    """With `audit`, every model call and the outcome are recorded (TS-E1-06): metadata only."""
     parser = jd_parse(jd_text, ats_title)
     messages = [{"role": "user", "content": build_prompt(jd_text, parser)}]
     errors: list[str] = []
@@ -133,12 +137,20 @@ def analyse(
     for attempt in range(1, MAX_REPAIRS + 2):
         result = router.complete(LLMRequest(task=TASK, pii=False, messages=messages, json_output=True))
         routes.append(result.route)
+        if audit:
+            audit.event(
+                "model_call", task=TASK, pii=False, attempt=attempt, route=result.route, model=result.model,
+                tokensIn=result.tokens_in, tokensOut=result.tokens_out, latencyS=result.latency_s,
+                skippedRoutes=result.attempts, promptVersion=PROMPT_VERSION,
+            )  # fmt: skip
         try:
             raw = coerce(json.loads(result.text), parser.get("seniority", ""))
             analysis = RequirementAnalysis.model_validate(raw)
         except (ValueError, ValidationError) as exc:
             problems = _errors(exc)
             errors.append(f"attempt {attempt}: " + "; ".join(problems))
+            if audit:  # field paths and messages only, never the reply text
+                audit.event("observation", kind="validation_failed", attempt=attempt, errors=problems)
             messages += [
                 {"role": "assistant", "content": result.text[:4000]},
                 {
@@ -156,6 +168,25 @@ def analyse(
         log.info(
             "analysed attempts=%d routes=%s removed=%d added=%d", attempt, routes, len(removed), len(added)
         )
-        return AnalysisOutcome("analysed", analysis, parser, attempt, errors, removed, added, routes)
+        if audit:
+            audit.event(
+                "observation", kind="outcome", status="analysed", attempts=attempt,
+                mustHave=len(analysis.must_have), removed=removed, addedFromParser=added,
+                parserVersion=parser.get("parserVersion"),
+            )  # fmt: skip
+        return AnalysisOutcome(
+            "analysed", analysis, parser, attempt, errors, removed, added, routes,
+            run_id=audit.run_id if audit else None,
+        )  # fmt: skip
     log.warning("needs_human after %d attempts", MAX_REPAIRS + 1)
-    return AnalysisOutcome("needs_human", None, parser, MAX_REPAIRS + 1, errors, routes=routes)
+    if audit:
+        audit.event("observation", kind="outcome", status="needs_human", attempts=MAX_REPAIRS + 1)
+    return AnalysisOutcome(
+        "needs_human",
+        None,
+        parser,
+        MAX_REPAIRS + 1,
+        errors,
+        routes=routes,
+        run_id=audit.run_id if audit else None,
+    )
