@@ -596,7 +596,7 @@
         "Given 3 candidate 8B-class models, when each analyses 5 sample JDs, then quality notes, tokens/sec and RAM use are recorded",
         "Given the results, when the spike ends, then ADR-0004 records the chosen model"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "You",
       "jira": "TS-23"
     },

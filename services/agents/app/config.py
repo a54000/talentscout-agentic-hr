@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     env: str = "development"
     service_token: str = "dev-only-change-me"  # noqa: S105 - placeholder, overridden in every real env
     ollama_url: str = "http://localhost:11434"
-    local_model: str = "qwen3:8b"
+    local_model: str = "llama3.1:8b"  # TS-E0-06 / ADR-0004 addendum
     embedding_model: str = "nomic-embed-text"
 
 

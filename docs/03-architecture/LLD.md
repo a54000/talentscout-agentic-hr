@@ -62,7 +62,7 @@ Synced from the ATS by the connector (see the mapping below); TalentScout-owned 
                    "workMode": "hybrid", "minExperienceYears": 10 },
   "analysis": { "mustHave": [{"skill":"AWS","evidenceHint":"..."}], "niceToHave": [],
                 "seniority": "architect", "ambiguities": [], "questions": [{"id":"q1","text":"...","answer":null}],
-                "modelRoute": "ollama/qwen3:8b", "promptVersion": "req-analyse@1.2.0" },
+                "modelRoute": "ollama/llama3.1:8b", "promptVersion": "req-analyse@1.2.0" },
   "status": "draft | analysed | sourcing | shortlist_ready | escalated | approved | closed",
   "createdAt": "Date", "updatedAt": "Date" }
 ```
