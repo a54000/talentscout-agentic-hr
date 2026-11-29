@@ -160,6 +160,10 @@ services:
       AGENTS_MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin
       AGENTS_ATS_UPLOADS_DIR: /ats-uploads
       AGENTS_CONNECTOR_INTERVAL_SECONDS: "300"
+      # TS-E2-02: CV chunks are embedded by Ollama on this Mac (nomic-embed-text), never in the cloud.
+      AGENTS_OLLAMA_URL: http://host.docker.internal:11434
+      AGENTS_CONNECTOR_EMBED_LIMIT: "100"   # candidates per 5-minute cycle; 0 turns embedding off
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: ["ats-uploads:/ats-uploads:ro"]   # CV files, read-only
     # Healthy = a sync succeeded in the last 15 minutes (the image's default check is for the API).
     healthcheck:

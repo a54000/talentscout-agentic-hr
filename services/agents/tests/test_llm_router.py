@@ -32,6 +32,9 @@ class FakeServers:
             raise httpx.ConnectError("refused", request=request)
         if mode != 200:
             return httpx.Response(mode, json={"error": "x"})
+        if request.url.path.endswith("/api/embed"):
+            n = len(json.loads(request.content)["input"])
+            return httpx.Response(200, json={"embeddings": [[0.1] * 768] * n, "prompt_eval_count": 7})
         if request.url.path.endswith("/api/chat"):
             return httpx.Response(
                 200,
@@ -137,3 +140,28 @@ def test_prompt_text_is_never_logged(caplog):
     make_router(FakeServers()).complete(LLMRequest(task="audit.evidence", pii=True, messages=secret))
     assert "route=local" in caplog.text
     assert "Ravi" not in caplog.text and "9000000199" not in caplog.text
+
+
+# --- embeddings (TS-E2-02): CV chunks are embedded locally only --------------------------------
+def test_embeddings_go_only_to_the_local_model():
+    servers = FakeServers()
+    out = make_router(servers).embed("cv.embed", ["[name] ran EKS", "Terraform"], "nomic-embed-text")
+    assert len(out.vectors) == 2 and len(out.vectors[0]) == 768 and out.route == "local"
+    assert servers.hosts() == ["127.0.0.1"]
+    assert json.loads(servers.calls[0].content)["model"] == "nomic-embed-text"
+
+
+def test_embeddings_cannot_be_sent_to_the_cloud_by_a_plan_or_an_env_override():
+    servers = FakeServers()
+    with pytest.raises(PolicyViolation):
+        make_router(servers, plans={"cv.embed": ["groq", "local"]}).embed("cv.embed", ["x"], "m")
+    with pytest.raises(PolicyViolation):
+        make_router(servers, env={**ENV, "AGENTS_LLM_PLAN_CV_EMBED": "gemini"}).embed("cv.embed", ["x"], "m")
+    assert servers.calls == []
+
+
+def test_embeddings_do_not_fall_back_to_the_cloud_when_ollama_is_down():
+    servers = FakeServers(**{"127.0.0.1": "down"})
+    with pytest.raises(AllRoutesFailed):
+        make_router(servers).embed("cv.embed", ["x"], "nomic-embed-text")
+    assert servers.hosts() == ["127.0.0.1"]

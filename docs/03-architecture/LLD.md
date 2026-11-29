@@ -122,9 +122,17 @@ The funnel (`funnel.py`) uses the connector's own parsing, and the generator che
 
 ### resume_chunks
 ```json
-{ "_id": "ObjectId", "candidateRef": "ats:1234", "section": "experience | skills | projects | education",
-  "text": "string (PII-masked)", "embedding": [0.01, "... 768 floats"], "embeddingModel": "nomic-embed-text@v1.5" }
+{ "_id": "ObjectId", "chunkKey": "ats:1234:experience:0", "candidateRef": "ats:1234",
+  "section": "summary | experience | skills | projects | education | certifications",
+  "text": "string (PII-masked)", "textSha256": "hex", "embedding": [0.01, "... 768 floats"],
+  "embeddingModel": "nomic-embed-text", "chunkVersion": "chunks@1.0", "embeddedAt": "Date" }
 ```
+**Pipeline (TS-E2-02, `services/agents/app/ingest/chunks.py`).** Runs in the connector loop after CV parsing, up to `AGENTS_CONNECTOR_EMBED_LIMIT` candidates per cycle (default 100; 0 = off):
+- Input is `cvParse.sections` (already masked). The header (name, contact details) is never chunked.
+- Each section is split on line boundaries into chunks of at most 1,200 characters (long lines split on words), then **masked again** with the candidate's name; a chunk that still matches an email, phone or link pattern is dropped, not stored.
+- Embedded by `Router.embed("cv.embed", …)` on the local Ollama (`nomic-embed-text`, `search_document:` prefix). `embed` refuses any plan with a cloud route (PolicyViolation) and never falls back to the cloud when Ollama is down. Vectors that are not 768-dim are refused.
+- Only new or changed chunks are embedded: an unchanged `textSha256` with the same model keeps its vector; a model change re-embeds everything. Stale chunks are deleted. `chunkState` on the candidate (`version`, `model`, `fileSha256`, `ingestVersion`, `chunks`) decides whether a candidate needs work.
+- A CV that is no longer parsed loses its chunks; a candidate deleted by the connector loses them too (FR-ATS-3). Ollama down: nothing stored, retried next cycle, the sync carries on. Logs: `cv-embed {counts}` only.
 Atlas indexes (2 of the 3 free-tier slots), defined as code in `services/agents/app/search/indexes.py` (TS-E2-03) and created by the one-shot `mongo-setup` service:
 - `vector_index` (`$vectorSearch`): `embedding`, 768 dims, cosine; pre-filters on `candidateRef`, `section` and `embeddingModel` (so a model change never mixes old and new vectors).
 - `text_index` (`$search`): `text` with the `lucene.english` analyzer; `candidateRef` and `section` as tokens.

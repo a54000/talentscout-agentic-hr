@@ -104,6 +104,21 @@ def parse_cvs(store: Store, uploads_dir: str | None, limit: int) -> dict[str, An
     return {**counts, "reasons": reasons}
 
 
+def log_embedding(store: Store, router: Any, limit: int) -> None:
+    """TS-E2-02: chunk and embed on the local Ollama. Counts only in the log; never stops the sync."""
+    from app.config import get_settings
+    from app.ingest.chunks import embed_cvs
+    from app.llm.router import AllRoutesFailed
+
+    try:
+        stats = embed_cvs(store, router, get_settings().embedding_model, limit)
+        log.info("cv-embed %s", json.dumps(stats))
+    except AllRoutesFailed:
+        log.warning("cv-embed skipped: Ollama not reachable (is `ollama serve` running?)")
+    except Exception as exc:
+        log.error("cv-embed failed: %s", type(exc).__name__)
+
+
 def beat(path: str) -> None:
     """Record a successful sync for the health check (a failure to write is logged, not fatal)."""
     try:
@@ -134,6 +149,8 @@ def _settings() -> dict[str, Any]:
         "interval": max(60, int(os.getenv("AGENTS_CONNECTOR_INTERVAL_SECONDS", "300"))),
         # CVs parsed per cycle (TS-E2-07); 0 turns parsing off.
         "parse_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_PARSE_LIMIT", "200"))),
+        # Candidates chunked and embedded per cycle on the local Ollama (TS-E2-02); 0 turns it off.
+        "embed_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_EMBED_LIMIT", "100"))),
     }
 
 
@@ -151,6 +168,11 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     cfg = _settings()
     store = MongoStore(cfg["mongo"], cfg["db"])
+    router = None
+    if cfg["embed_limit"]:
+        from app.llm.router import router_from_settings
+
+        router = router_from_settings()
     while True:
         try:
             with AtsSource(cfg["dsn"]) as source:
@@ -166,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
                     log.info("cv-parse %s", json.dumps(parse_cvs(store, cfg["uploads"], cfg["parse_limit"])))
                 except Exception as exc:  # a parse problem never stops the sync
                     log.error("cv-parse failed: %s", type(exc).__name__)
+            if router is not None:
+                log_embedding(store, router, cfg["embed_limit"])
             beat(HEARTBEAT)
         if args.once:
             return 0 if stats["ok"] else 1

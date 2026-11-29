@@ -495,6 +495,15 @@ It should end with `search indexes: vector_index created, text_index created` th
 docker compose exec mongo mongosh -u talentscout_root -p "$(grep ^MONGO_ROOT_PASSWORD .env | cut -d= -f2)" --quiet --eval 'db.getSiblingDB("talentscout").resume_chunks.getSearchIndexes().forEach(i => print(i.name, i.status, i.queryable))'
 ```
 
+**M4. CV search: chunks and embeddings (TS-E2-02).** The connector now turns each parsed CV into masked chunks and embeds them with `nomic-embed-text` on this Mac (Ollama must be running; nothing goes to the cloud). Up to 100 candidates per 5-minute cycle, so a full first pass of about 10,000 candidates takes several hours; leave it running.
+```bash
+docker compose --profile connector up -d --build ats-connector
+```
+```bash
+docker compose logs --tail 20 ats-connector | grep cv-embed
+```
+You should see `cv-embed {"pending": …, "candidates": …, "embedded": …}`; `pending` falls each cycle. `cv-embed skipped: Ollama not reachable` means `ollama serve` is not running: start the Ollama app and it continues next cycle. To pause embedding (for example during a busy day), set `AGENTS_CONNECTOR_EMBED_LIMIT: "0"` in `docker-compose.yml` and run the first command again.
+
 ## N. Synthetic data in a development ATS database (TS-E2-01)
 2,000 fictional candidates for development and demos: the UC-001 "AWS Cloud Architect" funnel (500 → 80 → 25 → 12 → 2, plus candidates a replan finds) and 55 labelled audit submissions for UC-002. Everything is fictional (`@example.com`, phones `9000…`, invented companies).
 
