@@ -359,7 +359,7 @@ Acceptance criteria:
 - Given a malformed model reply, when parsing fails, then the agent repairs at most 2 times and otherwise marks needs_human
 - Given a JD containing an injection instruction, when analysed, then behaviour and schema are unchanged
 
-### TS-E1-05: Clarification questions UI  (3 pts, Sprint 3, In progress, Jira TS-31)
+### TS-E1-05: Clarification questions UI  (3 pts, Sprint 3, Done, Jira TS-31)
 
 *As a recruiter I want to answer or dismiss clarification questions so that the brief improves before sourcing.*
 
@@ -369,7 +369,7 @@ Acceptance criteria:
 - Given analysis questions, when I answer one, then the requirement version increments and the answer is stored
 - Given I dismiss a question, then it is hidden and recorded as dismissed
 
-### TS-E1-06: Audit events v0  (2 pts, Sprint 3, In progress, Jira TS-32)
+### TS-E1-06: Audit events v0  (2 pts, Sprint 3, Done, Jira TS-32)
 
 *As an admin I want every agent call recorded so that decisions are traceable.*
 

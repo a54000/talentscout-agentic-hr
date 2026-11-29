@@ -746,7 +746,7 @@
         "Given analysis questions, when I answer one, then the requirement version increments and the answer is stored",
         "Given I dismiss a question, then it is hidden and recorded as dismissed"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-31"
     },
@@ -764,7 +764,7 @@
         "Given an analysis run, when it completes, then model_call and observation events exist with model, tokens and latency",
         "Given the app database user, when it tries to update an audit event, then it is denied"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-32"
     },
