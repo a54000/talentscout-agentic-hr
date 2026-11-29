@@ -190,7 +190,7 @@ Acceptance criteria:
 - Given CodeQL and Semgrep findings for apps/ats, then all high and critical are fixed or risk-accepted in a tracked list
 - Given AI screening, then the owner's decision on Gemini and PII (R-11) is implemented
 
-### TS-EA-08: Read-only ATS connector  (5 pts, Sprint 2, To do, Jira TS-16)
+### TS-EA-08: Read-only ATS connector  (5 pts, Sprint 2, In progress, Jira TS-16)
 
 *As a recruiter I want TalentScout to see the candidates I upload to the ATS so that agents search real, current profiles.*
 
