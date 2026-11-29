@@ -746,7 +746,7 @@
         "Given analysis questions, when I answer one, then the requirement version increments and the answer is stored",
         "Given I dismiss a question, then it is hidden and recorded as dismissed"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-31"
     },

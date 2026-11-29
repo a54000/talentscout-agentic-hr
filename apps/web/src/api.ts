@@ -38,7 +38,15 @@ export interface Analysis {
   questions: { id: string; text: string }[];
   confidence: number;
 }
+export interface QuestionState {
+  id: string;
+  text: string;
+  status: "open" | "answered" | "dismissed";
+  answer: string | null;
+}
 export interface RequirementDetail extends Omit<RequirementRow, "hasConstraints"> {
+  version: number;
+  questions: QuestionState[];
   jdText: string;
   constraints: (Constraints & { mandatory: true }) | null;
   constraintsVersion: number;
@@ -133,6 +141,18 @@ export class Api {
   }
   saveConstraints(id: number, c: Constraints) {
     return this.call<{ constraintsVersion: number }>(`/requirements/${id}/constraints`, { method: "PUT", body: JSON.stringify(c) });
+  }
+  answerQuestion(id: number, qid: string, answer: string) {
+    return this.call<{ version: number }>(`/requirements/${id}/questions/${qid}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "answer", answer }),
+    });
+  }
+  dismissQuestion(id: number, qid: string) {
+    return this.call<{ version: number }>(`/requirements/${id}/questions/${qid}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "dismiss" }),
+    });
   }
   analyse(id: number) {
     return this.call<unknown>(`/requirements/${id}/analyse`, { method: "POST" });

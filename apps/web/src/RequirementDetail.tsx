@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { type Api, ApiError, type Constraints, type RequirementDetail as Detail } from "./api";
+import { Questions } from "./Questions";
 import { StatusBadge } from "./StatusBadge";
 
 const EMPTY: Constraints = {
@@ -135,7 +136,9 @@ export function RequirementDetail({ api, id, back }: { api: Api; id: number; bac
         <h3 id="analysis-heading">Requirement agent</h3>
         {message && <p role="status" className="ok">{message}</p>}
         {error && <p role="alert" className="error">{error}</p>}
-        {r.analysisStale && <p className="warn">The JD or the constraints changed after this analysis. Run it again.</p>}
+        {r.analysisStale && (
+          <p className="warn">The JD, the constraints or your answers changed after this analysis. Run it again to use them.</p>
+        )}
         {r.status === "needs_human" && (
           <p className="warn">The agent could not produce a valid analysis after 3 attempts. Review the JD and try again.</p>
         )}
@@ -159,12 +162,7 @@ export function RequirementDetail({ api, id, back }: { api: Api; id: number; bac
                 <ul>{r.analysis.ambiguities.map((a) => <li key={a}>{a}</li>)}</ul>
               </>
             )}
-            {r.analysis.questions.length > 0 && (
-              <>
-                <h4>Questions for the client</h4>
-                <ol>{r.analysis.questions.map((q) => <li key={q.id}>{q.text}</li>)}</ol>
-              </>
-            )}
+            <Questions api={api} id={id} questions={r.questions ?? []} onChange={load} locked={busy === "analyse"} />
           </div>
         )}
         {r.parser && (

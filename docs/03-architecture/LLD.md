@@ -162,7 +162,7 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | GET | `/requirements/:id` | scoped | Detail by ATS id: JD (read-only), constraints, `parser` (jd.parse), `analysis`, `analysisMeta`, `analysisStale` (JD or constraints changed since). Out of scope = 404 |
 | PUT | `/requirements/:id/constraints` | recruiter, delivery_lead, admin (scoped) | Save constraints (FR-REQ-1), all mandatory; bumps `constraintsVersion`. Budget ≤ 0 or notice > 180 → 400 naming the field. Never writes the ATS |
 | POST | `/requirements/:id/analyse` | recruiter, delivery_lead, admin (scoped) | Runs the Requirement agent synchronously (agent service, service token, 5-min timeout); stores `status` (`analysed` / `needs_human`), analysis and parser output. 503 if no model is available |
-| PATCH | `/requirements/:id/questions/:qid` | recruiter | Answer or dismiss a question |
+| PATCH | `/requirements/:id/questions/:qid` | recruiter, delivery_lead, admin (scoped) | TS-E1-05: `{action: "answer", answer}` or `{action: "dismiss"}` on a question of the current analysis. An answer increments the requirement `version` and marks the analysis stale; a dismissal is recorded (who, when) and hidden. Answers are kept per analysis run (`clarifications[]`, key `<runId>:<qid>`) and the answered ones are sent to the next analysis (prompt `req-analyse@1.1.0`, inside `<clarifications>` tags, escaped) |
 | POST | `/requirements/:id/runs` | recruiter | Start sourcing run (Sprint 3) |
 | GET | `/runs/:id/events` | scoped | SSE stream of run events |
 | POST | `/runs/:id/decisions` | recruiter | Submit approval decisions |

@@ -6,7 +6,7 @@ import type { AuthService } from "../auth/service.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import type { AgentClient } from "../requirements/agent-client.js";
 import type { RequirementRepo } from "../requirements/repo.js";
-import { ConstraintsInput, type RequirementDoc } from "../requirements/types.js";
+import { type Clarification, ClarificationInput, ConstraintsInput, type RequirementDoc } from "../requirements/types.js";
 
 const ListQuery = z.object({
   status: z.enum(["draft", "analysed", "needs_human"]).optional(),
@@ -14,6 +14,34 @@ const ListQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 const IdParam = z.object({ id: z.coerce.number().int().positive() });
+const QuestionParam = IdParam.extend({ qid: z.string().regex(/^q[1-5]$/, "unknown question") });
+
+type Question = { id: string; text: string };
+
+/** Which analysis a question belongs to: question ids restart at q1 on every analysis. */
+const runKey = (r: RequirementDoc) =>
+  r.analysisMeta?.runId ?? (r.analysisMeta?.analysedAt ? new Date(r.analysisMeta.analysedAt).toISOString() : "none");
+
+const briefVersion = (r: RequirementDoc) => r.version ?? r.constraintsVersion ?? 0;
+
+/** The current analysis questions with what the recruiter did with each. */
+function questionsWithStatus(r: RequirementDoc) {
+  const questions = ((r.analysis?.questions as Question[] | undefined) ?? []).filter((q) => q && q.id && q.text);
+  const done = new Map((r.clarifications ?? []).map((c) => [c.key, c]));
+  return questions.map((q) => {
+    const c = done.get(`${runKey(r)}:${q.id}`);
+    return { id: q.id, text: q.text, status: c?.status ?? "open", answer: c?.answer ?? null };
+  });
+}
+
+/** Every answer so far (all analyses), newest per question text, for the next analysis run. */
+function answeredForAgent(r: RequirementDoc) {
+  const latest = new Map<string, Clarification>();
+  for (const c of r.clarifications ?? []) {
+    if (c.status === "answered" && c.answer) latest.set(c.question.trim().toLowerCase(), c);
+  }
+  return [...latest.values()].slice(-10).map((c) => ({ question: c.question.slice(0, 300), answer: c.answer! }));
+}
 const PAGE_SIZE = 50;
 
 class NotFound extends Error {
@@ -72,13 +100,16 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
       candidateCount: counts.get(r.externalRef) ?? 0,
       constraints: r.constraints ?? null,
       constraintsVersion: r.constraintsVersion ?? 0,
+      version: briefVersion(r),
+      questions: questionsWithStatus(r),
       parser: r.parser ?? null,
       analysis: r.analysis ?? null,
       analysisMeta: r.analysisMeta ?? null,
-      // The ATS JD or the constraints changed after the analysis was made: show it as out of date.
+      // The ATS JD, the constraints or the answers changed after the analysis: show it as out of date.
       analysisStale: Boolean(
         r.analysisMeta &&
-          (r.analysisMeta.jdHash !== jdHash(r.jdText) || r.analysisMeta.constraintsVersion !== (r.constraintsVersion ?? 0)),
+          (r.analysisMeta.jdHash !== jdHash(r.jdText) ||
+            (r.analysisMeta.version ?? r.analysisMeta.constraintsVersion) !== briefVersion(r)),
       ),
     });
   });
@@ -91,6 +122,7 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
     await repo.update(id, {
       constraints: { ...body, mandatory: true },
       constraintsVersion: version,
+      version: briefVersion(r) + 1,
       constraintsUpdatedBy: req.user!.id,
       constraintsUpdatedAt: new Date(),
     });
@@ -104,11 +136,12 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
     if (!r.jdText.trim()) {
       throw Object.assign(new Error("This requirement has no JD text in the ATS"), { status: 422 });
     }
-    const out = await agents.analyse(r.jdText, r.title, r.constraints);
+    const out = await agents.analyse(r.jdText, r.title, r.constraints, answeredForAgent(r));
     const meta = {
       runId: out.runId ?? null,
       jdHash: jdHash(r.jdText),
       constraintsVersion: r.constraintsVersion ?? 0,
+      version: briefVersion(r),
       promptVersion: out.promptVersion,
       attempts: out.attempts,
       routes: out.routes,
@@ -121,6 +154,30 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
     await repo.update(id, { status: out.status, analysis: out.analysis, parser: out.parser, analysisMeta: meta });
     req.log?.info({ requirement: id, status: out.status, attempts: out.attempts, routes: out.routes }, "requirement analysed");
     res.json({ status: out.status, analysis: out.analysis, parser: out.parser, analysisMeta: meta, analysisStale: false });
+  });
+
+  // TS-E1-05: answer or dismiss a question from the current analysis (FR-REQ-3).
+  router.patch("/:id/questions/:qid", canEdit, async (req, res) => {
+    const { id, qid } = QuestionParam.parse(req.params);
+    const body = ClarificationInput.parse(req.body);
+    const r = await load(id, req.user!);
+    const question = questionsWithStatus(r).find((q) => q.id === qid);
+    if (!question) throw Object.assign(new Error("This analysis has no such question"), { status: 404 });
+    const entry: Clarification = {
+      key: `${runKey(r)}:${qid}`,
+      qid,
+      question: question.text,
+      status: body.action === "answer" ? "answered" : "dismissed",
+      answer: body.action === "answer" ? body.answer : null,
+      by: req.user!.id,
+      at: new Date(),
+    };
+    const clarifications = [...(r.clarifications ?? []).filter((c) => c.key !== entry.key), entry];
+    // An answer changes the brief (version + 1, the analysis becomes out of date); a dismissal does not.
+    const version = body.action === "answer" ? briefVersion(r) + 1 : briefVersion(r);
+    await repo.update(id, { clarifications, version });
+    req.log?.info({ requirement: id, qid, action: body.action, version, by: req.user!.id }, "question updated");
+    res.json({ question: { id: qid, text: question.text, status: entry.status, answer: entry.answer }, version });
   });
 
   return router;
