@@ -403,7 +403,7 @@ Acceptance criteria:
 
 Synthetic data (incl. UC-001), resume parsing, embeddings, hybrid search, funnel analysis and the Sourcing agent.
 
-### TS-E2-01: Synthetic candidate generator incl. UC-001 scenario set  (5 pts, Sprint 3, To do, Jira TS-35)
+### TS-E2-01: Synthetic candidate generator incl. UC-001 scenario set  (5 pts, Sprint 3, In progress, Jira TS-35)
 
 *As a developer I want 2,000 realistic fictional candidates so that we can build and demo without real PII.*
 

@@ -136,7 +136,7 @@ jobs:
           ATS_UPLOAD_WORKER: external
           ATS_SMOKE_RESUME: "1"
         run: tests/smoke_test.sh "$(command -v python)"
-      - name: TalentScout connector contract test (read-only role, FR-ATS-4)
+      - name: TalentScout connector contract test (read-only role, FR-ATS-4) and synthetic data into a _dev ATS (TS-E2-01)
         env:
           PGPASSWORD: ci-only-password
           TALENTSCOUT_READER_PASSWORD: ci-only-reader-password
@@ -147,7 +147,7 @@ jobs:
           psql -h 127.0.0.1 -U hrguru -d hrguru_ats -v ON_ERROR_STOP=1 -f deploy/sql/talentscout_reader.sql
           python -m venv "$RUNNER_TEMP/agents-venv"
           "$RUNNER_TEMP/agents-venv/bin/pip" install -q -r ../../services/agents/requirements-dev.txt
-          cd ../../services/agents && "$RUNNER_TEMP/agents-venv/bin/pytest" -q tests/test_connector_contract.py -rs
+          cd ../../services/agents && "$RUNNER_TEMP/agents-venv/bin/pytest" -q tests/test_connector_contract.py tests/test_synthetic.py -rs
 
   docs:
     name: backlog docs and shell scripts
