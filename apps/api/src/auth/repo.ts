@@ -122,6 +122,10 @@ export class MongoAuthRepo implements AuthRepo {
   close() {
     return this.client.close();
   }
+  /** The same database, for the other repositories (one connection pool per process). */
+  get database(): Db {
+    return this.db;
+  }
   private get users() {
     return this.db.collection<UserDoc>("users");
   }

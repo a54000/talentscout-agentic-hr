@@ -13,11 +13,16 @@ const EnvSchema = z
     // HS256 signing key for access tokens. Required (32+ chars) outside development and test.
     JWT_SECRET: z.string().min(32).optional(),
     BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+    // Shared secret for calls to the internal agent service. Required (32+ chars) in production.
+    AGENTS_SERVICE_TOKEN: z.string().min(1).default("dev-only-change-me"),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production") {
       if (!env.JWT_SECRET) ctx.addIssue({ code: "custom", path: ["JWT_SECRET"], message: "required in production" });
       if (env.BCRYPT_COST < 12) ctx.addIssue({ code: "custom", path: ["BCRYPT_COST"], message: "must be >= 12" });
+      if (env.AGENTS_SERVICE_TOKEN.length < 32 || env.AGENTS_SERVICE_TOKEN === "dev-only-change-me") {
+        ctx.addIssue({ code: "custom", path: ["AGENTS_SERVICE_TOKEN"], message: "set a random value of 32+ characters" });
+      }
     }
   });
 
