@@ -425,6 +425,8 @@ Schema changes: the ATS only adds columns and indexes at start-up, so the previo
 
 `ops/deploy/use_ghcr_image.sh <commit>` (switch only, no backup or rollback) still works for emergencies.
 
+Images are published for **linux/amd64 and linux/arm64** under one tag; the M2 Mac pulls the arm64 image and runs it natively (before this fix the images were amd64-only and ran under emulation, with a "platform does not match" warning).
+
 **L3. Check what is running** (any time)
 ```bash
 ops/deploy/use_ghcr_image.sh --check
