@@ -9,7 +9,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | 2 | 2027-01-04 → 2027-01-15 | TalentScout has auth, requirements, the PII-aware model router and the Requirement agent, and reads candidates, CVs and requirements read-only from the ATS. | 28 | +2 over (stretch items flagged in planning) |
 | 3 | 2027-01-18 → 2027-01-29 | The Requirement agent is evaluated on golden JDs with clarification questions and audit; resumes are parsed and the UC-001 synthetic dataset exists. | 28 | +2 over (stretch items flagged in planning) |
 | 4 | 2027-02-01 → 2027-02-12 | Every new ATS submission is audited within 1 hour: must-have evidence, detail accuracy, constraint fit, duplicates and completeness, with a quality score, a lead review queue and recruiter scorecards. | 29 | +3 over (stretch items flagged in planning) |
-| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification. | 28 | +2 over (stretch items flagged in planning) |
+| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification. | 30 | +4 over (stretch items flagged in planning) |
 | 6 | 2027-03-01 → 2027-03-12 | Agents use tools only through the MCP server with per-agent scopes; runs survive restarts; side-effecting tools need an approval token and step-up re-authentication. | 30 | +4 over (stretch items flagged in planning) |
 | 7 | 2027-03-15 → 2027-03-26 | Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off. | 29 | +3 over (stretch items flagged in planning) |
 | 8 | 2027-03-29 → 2027-04-09 | Hybrid search over the ATS pool beats keyword search; the UC-001 replan and escalation works end to end; prompt-injection defence and tracing are in place. | 30 | +4 over (stretch items flagged in planning) |
@@ -78,10 +78,10 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-EA-17 | One-command ATS deploy with backup, health check and rollback | 5 | Done |
-| TS-E1-05 | Clarification questions UI | 3 | In progress |
-| TS-E1-06 | Audit events v0 | 2 | In progress |
-| TS-E1-07 | Golden JD dataset and test | 3 | In progress |
-| TS-E2-01 | Synthetic candidate generator incl. UC-001 scenario set | 5 | In progress |
+| TS-E1-05 | Clarification questions UI | 3 | Done |
+| TS-E1-06 | Audit events v0 | 2 | Done |
+| TS-E1-07 | Golden JD dataset and test | 3 | Done |
+| TS-E2-01 | Synthetic candidate generator incl. UC-001 scenario set | 5 | Done |
 | TS-E2-07 | Resume parsing of ATS CVs | 3 | In progress |
 | TS-E2-02 | Chunking, masking and embedding pipeline | 5 | To do |
 | TS-E2-03 | Atlas vector and text indexes | 2 | To do |
@@ -108,6 +108,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
+| TS-E1-09 | Reminders for open clarification questions | 2 | To do |
 | TS-E3-04 | Quality agent evidence verification | 5 | To do |
 | TS-E3-05 | Live run view over SSE (dashboard part 1) | 3 | To do |
 | TS-E3-06 | Human approval gate for shortlist and escalation | 6 | To do |

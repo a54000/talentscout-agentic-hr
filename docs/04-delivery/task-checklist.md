@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 26 | 8 | 0 | 52 | 1 | 87 |
+| 30 | 4 | 0 | 53 | 1 | 88 |
 
 ## Your actions (outside the backlog)
 
@@ -61,10 +61,10 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 3 - Single-agent completion and data (2027-01-18 → 2027-01-29)
 
 - [x] **TS-EA-17 One-command ATS deploy with backup, health check and rollback**: One command that backs up, deploys and checks the ATS, and rolls back on failure,, so that updates are safe and repeatable. _(5 pts, owner: Claude, Jira TS-97)_
-- [ ] **TS-E1-05 Clarification questions UI** **[In progress]**: To answer or dismiss clarification questions, so that the brief improves before sourcing. _(3 pts, owner: Claude, Jira TS-31)_
-- [ ] **TS-E1-06 Audit events v0** **[In progress]**: Every agent call recorded, so that decisions are traceable. _(2 pts, owner: Claude, Jira TS-32)_
-- [ ] **TS-E1-07 Golden JD dataset and test** **[In progress]**: 10 golden JDs with expected must-haves, so that prompt changes are measurable. _(3 pts, owner: Claude, Jira TS-33)_
-- [ ] **TS-E2-01 Synthetic candidate generator incl. UC-001 scenario set** **[In progress]**: 2,000 realistic fictional candidates, so that we can build and demo without real PII. _(5 pts, owner: Claude, Jira TS-35)_
+- [x] **TS-E1-05 Clarification questions UI**: To answer or dismiss clarification questions, so that the brief improves before sourcing. _(3 pts, owner: Claude, Jira TS-31)_
+- [x] **TS-E1-06 Audit events v0**: Every agent call recorded, so that decisions are traceable. _(2 pts, owner: Claude, Jira TS-32)_
+- [x] **TS-E1-07 Golden JD dataset and test**: 10 golden JDs with expected must-haves, so that prompt changes are measurable. _(3 pts, owner: Claude, Jira TS-33)_
+- [x] **TS-E2-01 Synthetic candidate generator incl. UC-001 scenario set**: 2,000 realistic fictional candidates, so that we can build and demo without real PII. _(5 pts, owner: Claude, Jira TS-35)_
 - [ ] **TS-E2-07 Resume parsing of ATS CVs** **[In progress]**: CVs from the ATS parsed into structured fields, so that matching uses reliable experience, notice and skills data. _(3 pts, owner: Claude, Jira TS-36)_
 - [ ] **TS-E2-02 Chunking, masking and embedding pipeline**: Resumes chunked, masked and embedded locally, so that semantic search is possible safely. _(5 pts, owner: Claude, Jira TS-37)_
 - [ ] **TS-E2-03 Atlas vector and text indexes**: Vector and text indexes defined as code, so that environments are reproducible. _(2 pts, owner: Claude, Jira TS-38)_
@@ -81,6 +81,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 ## Sprint 5 - Audit quality and verification groundwork (2027-02-15 → 2027-02-26)
 
+- [ ] **TS-E1-09 Reminders for open clarification questions**: To see which requirements still have unanswered client questions, so that briefs do not stay vague without anyone noticing. _(2 pts, owner: Claude, Jira TS-99)_
 - [ ] **TS-E3-04 Quality agent evidence verification**: Unsupported claims caught before recruiters see them, so that clients get accurate submissions. _(5 pts, owner: Claude, Jira TS-45)_
 - [ ] **TS-E3-05 Live run view over SSE (dashboard part 1)**: To watch the agents plan, act and replan, so that I understand what they are doing. _(3 pts, owner: Claude, Jira TS-46)_
 - [ ] **TS-E3-06 Human approval gate for shortlist and escalation**: To approve or reject each shortlisted candidate with a reason, so that I remain accountable. _(6 pts, owner: Claude, Jira TS-47)_
