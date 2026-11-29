@@ -122,10 +122,14 @@ The funnel (`funnel.py`) uses the connector's own parsing, and the generator che
 
 ### resume_chunks
 ```json
-{ "_id": "ObjectId", "candidateId": "ObjectId", "section": "experience | skills | projects | education",
+{ "_id": "ObjectId", "candidateRef": "ats:1234", "section": "experience | skills | projects | education",
   "text": "string (PII-masked)", "embedding": [0.01, "... 768 floats"], "embeddingModel": "nomic-embed-text@v1.5" }
 ```
-Atlas indexes (2 of the 3 free-tier slots): `vector_index` on `embedding` (768, cosine, filter on `candidateId`) and `text_index` (Atlas Search) on `text`.
+Atlas indexes (2 of the 3 free-tier slots), defined as code in `services/agents/app/search/indexes.py` (TS-E2-03) and created by the one-shot `mongo-setup` service:
+- `vector_index` (`$vectorSearch`): `embedding`, 768 dims, cosine; pre-filters on `candidateRef`, `section` and `embeddingModel` (so a model change never mixes old and new vectors).
+- `text_index` (`$search`): `text` with the `lucene.english` analyzer; `candidateRef` and `section` as tokens.
+
+Setup is idempotent: a missing index is created, a changed definition is updated in place (`updateSearchIndex`, no drop), anything else is left alone. Atlas adds defaults to stored definitions, so the comparison checks only the keys we set. CI runs the agents tests on `mongodb-atlas-local:8.0` and proves both indexes answer queries, including a pre-filter by candidate.
 
 ### runs
 ```json
