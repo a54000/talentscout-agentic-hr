@@ -878,7 +878,7 @@
         "Given a resume, when processed, then chunks by section exist with 768-dim local embeddings",
         "Given a chunk containing an email or phone number, when masked, then neither appears in the stored text"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-37"
     },

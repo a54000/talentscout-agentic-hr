@@ -74,7 +74,7 @@ class MongoStore:
 
     def candidates_with_cv(self) -> list[dict[str, Any]]:
         """Candidates that have a CV reference, with the fields CV parsing needs (TS-E2-07)."""
-        fields = ["atsId", "cv", "cvParse.ingestVersion", "cvParse.filename", "cvParse.status",
+        fields = ["atsId", "cv", "cvParse.ingestVersion", "cvParse.filename", "cvParse.url", "cvParse.status",
                   "cvParse.cvAvailable", "pii.name", "currentTitle", "currentCompany", "totalExperienceYears",
                   "skills", "location"]  # fmt: skip
         projection = {f: 1 for f in fields} | {"_id": 0}

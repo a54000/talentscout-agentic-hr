@@ -437,7 +437,7 @@ Acceptance criteria:
 - Given a CV synced from the ATS, when ingested, then the ATS parser (via resume.parse) produces structured fields and sections before chunking
 - Given a resume the parser cannot handle, then it is flagged for review and not silently dropped
 
-### TS-E2-02: Chunking, masking and embedding pipeline  (5 pts, Sprint 3, In progress, Jira TS-37)
+### TS-E2-02: Chunking, masking and embedding pipeline  (5 pts, Sprint 3, Done, Jira TS-37)
 
 *As a developer I want resumes chunked, masked and embedded locally so that semantic search is possible safely.*
 
