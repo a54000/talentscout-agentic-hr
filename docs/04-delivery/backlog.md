@@ -327,7 +327,7 @@ Acceptance criteria:
 - Given a budget below 0 or a notice period above 180 days, when I save, then I get a 400 problem+json response naming the field
 - Given a requirement, when I open its detail, then I see the JD, the jd.parse output and the Requirement agent analysis with its status (FR-REQ-4)
 
-### TS-E1-02: Authentication and RBAC  (5 pts, Sprint 2, To do, Jira TS-28)
+### TS-E1-02: Authentication and RBAC  (5 pts, Sprint 2, In progress, Jira TS-28)
 
 *As an admin I want role-based access so that each user sees only what they should.*
 
