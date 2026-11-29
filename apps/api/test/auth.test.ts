@@ -37,8 +37,9 @@ async function login(email: string, password = PASSWORD) {
   return request(app).post("/api/v1/auth/login").send({ email, password });
 }
 
-const refreshCookie = (res: request.Response) =>
-  ([] as string[]).concat(res.headers["set-cookie"] ?? []).find((c) => c.startsWith("ts_refresh="))!.split(";")[0];
+const setCookies = (res: request.Response): string[] => ([] as string[]).concat(res.headers["set-cookie"] ?? []);
+const refreshCookie = (res: request.Response): string =>
+  setCookies(res).find((c) => c.startsWith("ts_refresh="))?.split(";")[0] ?? "";
 
 beforeEach(async () => {
   repo = new MemoryAuthRepo();
@@ -55,7 +56,7 @@ describe("login (FR-AUTH-1)", () => {
     expect(res.body.expiresIn).toBe(900);
     expect(res.body.user).toMatchObject({ email: "rec@example.com", role: "recruiter" });
     expect(res.body.user.passwordHash).toBeUndefined();
-    const cookie = ([] as string[]).concat(res.headers["set-cookie"]).join(";");
+    const cookie = setCookies(res).join(";");
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("SameSite=Strict");
     expect(cookie).toContain("Path=/api/v1/auth");
