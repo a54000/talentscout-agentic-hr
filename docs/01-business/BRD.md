@@ -107,6 +107,7 @@ Also out of scope: modifying the existing recruitment platform, scraping unlicen
 | BR-10 | A candidate can opt out of messages at any time (`STOP`). Opt-outs apply to every channel and are checked before each send. |
 | BR-11 | A verification result alone never proves a false submission. A lead reviews the evidence and decides. |
 | BR-12 | Pitch packs are anonymised (no name, contact details, current employer or photo). Identity is shared only after the candidate re-confirms interest. |
+| BR-13 | Every submission must have the candidate's CV attached. A submission without a CV file is **invalid**: it is not scored and goes to the lead for correction. An attached CV that cannot be read (scan, old `.doc`) is valid, and the recruiter is asked for a readable copy. CV files lost with the old EC2 host are invalid but are not counted against the recruiter. (Agreed with the PO, 2026-11-30.) |
 
 ## 7. Engineering principles (agreed)
 

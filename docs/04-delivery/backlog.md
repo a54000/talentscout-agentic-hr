@@ -790,12 +790,13 @@ Acceptance criteria:
 
 *As a delivery lead I want each submission scored 0-100 with every deduction explained so that I can prioritise reviews.*
 
-Traces to: FR-AUD-3, FR-AUD-5, FR-AUD-6
+Traces to: FR-AUD-3, FR-AUD-5, FR-AUD-6, BR-13
 
 Acceptance criteria:
 - Given expected CTC above the requirement budget, then constraint fit for CTC is outside
 - Given configurable weights, then the score equals the weighted checks and each deduction names its check
-- Given a missing CV, then the status is incomplete and no LLM call is made
+- Given a submission with no CV file (no reference, or the file is not on the uploads volume), then the status is invalid_no_cv, no score is computed and no LLM call is made (BR-13)
+- Given a submission whose CV is attached but unreadable (needs_review), then it is valid, the CV-based checks are unknown and the recruiter gets a 'readable CV needed' action
 
 ### TS-E7-03: Duplicate detection across recruiters  (3 pts, Sprint 4, To do, Jira TS-79)
 
@@ -822,12 +823,14 @@ Acceptance criteria:
 
 *As a delivery lead I want a queue of flagged submissions and a scorecard per recruiter so that I can coach recruiters with evidence.*
 
-Traces to: FR-AUD-8, FR-AUD-9
+Traces to: FR-AUD-8, FR-AUD-9, BR-13
 
 Acceptance criteria:
 - Given flagged submissions, then the queue shows score, failed checks, the recruiter's entry next to the CV fact, and accept/override with a reason
 - Given a recruiter, then the scorecard shows submissions, average score, mismatch and duplicate rates and confirmed flags per week and month
 - Given a recruiter user, then they see only their own scorecard and flags
+- Given invalid_no_cv submissions, then they appear in the lead queue and in the recruiter's missing-CV rate
+- Given a submission created before AUDIT_CV_LOST_BEFORE whose CV file is missing, then it is marked file lost, listed once in the lead's clean-up report and excluded from the scorecard
 
 ### TS-E7-06: Golden audit dataset and precision evaluation  (3 pts, Sprint 5, To do, Jira TS-82)
 
