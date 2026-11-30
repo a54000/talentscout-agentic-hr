@@ -775,7 +775,7 @@ Acceptance criteria:
 
 UC-002: audit every ATS submission against its requirement and CV (must-have evidence, detail accuracy, constraint fit, duplicates, completeness), score it, and give leads a review queue and recruiter scorecards.
 
-### TS-E7-01: Detail-accuracy check: recruiter entries vs CV  (5 pts, Sprint 4, To do, Jira TS-77)
+### TS-E7-01: Detail-accuracy check: recruiter entries vs CV  (5 pts, Sprint 4, In progress, Jira TS-77)
 
 *As a delivery lead I want what the recruiter typed compared with the CV so that wrong experience, company, role, location or skills are caught before the client sees them.*
 
@@ -808,7 +808,7 @@ Acceptance criteria:
 - Given two submissions with the same email or phone, then they are linked as duplicates
 - Given different contact details but same name, company and a CV similarity above the threshold, then they are flagged as possible duplicates for review
 
-### TS-E7-04: Audit records and automatic audit on sync  (3 pts, Sprint 4, In progress, Jira TS-80)
+### TS-E7-04: Audit records and automatic audit on sync  (3 pts, Sprint 4, Done, Jira TS-80)
 
 *As a delivery lead I want every new or changed submission audited automatically so that nothing slips through.*
 

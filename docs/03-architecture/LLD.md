@@ -176,6 +176,12 @@ The result carries `auditVersion` and `cvFileSha256`; TS-E7-04 adds an `auditKey
 
 **Automatic audit (TS-E7-04, `app/audit/pipeline.py`).** Runs in the connector loop after CV parsing, up to `AGENTS_CONNECTOR_AUDIT_LIMIT` (default 2,000) submissions per 5-minute cycle, so a new submission is audited within one cycle (KPI-7: within 1 hour). `auditKey` = hash(audit version, submission `sourceHash`, `cvParse.fileSha256` and `status`, requirement `sourceHash` and `constraintsVersion`); unchanged key → skipped, changed → a new version in `submission_audits` (`submissionRef` + `version` unique; history kept) and `auditState` on the candidate (TalentScout-owned). `pending` is not saved, so it is retried. Audit records hold refs, checks and the recruiter's email, never contact details or CV text; they are deleted with the candidate. The contract test proves the ATS tables are unchanged by sync + audit (row checksums).
 
+**Detail accuracy (TS-E7-01, `app/audit/detail.py`).** For parsed CVs only, at most `AGENTS_CONNECTOR_AUDIT_LLM_LIMIT` (default 20) per cycle:
+- Facts are read from the masked CV sections by the local model (`audit.extract`, pii=true, prompt `audit-extract@1.0.0`), not from `cvParse.fields`, because the parser receives the recruiter's entries as hints.
+- Each fact needs a quote found in the CV that contains the value (numbers matched exactly; notice "immediate" = 0, "N months" = 30·N); anything else is dropped.
+- Rules compare entered vs CV: experience (tolerance max(1.5 y, 15%)), current CTC (max(1 LPA, 10%)), notice (15 days), location (city aliases), company and role (word overlap ≥ 50%), key skills (each found in the CV text). Results: `consistent` / `mismatch` (with the CV quote) / `not_in_cv` / `not_entered`; credit 1 / 0 / 0.5.
+- Ollama down: the rules-only audit is saved once with a rules-only key, no further versions until the model runs; then the full audit is added. Every model call is an audit event (no CV text, quotes or replies).
+
 ### feedback_memory (long-term memory, Sprint 4)
 `{ roleFamily, text, embedding, sourceApprovalId, createdAt }`
 

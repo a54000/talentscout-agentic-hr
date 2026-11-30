@@ -30,6 +30,7 @@ class Store(Protocol):
     def submissions_for_audit(self) -> list[dict[str, Any]]: ...
     def requirement(self, ref: str) -> dict[str, Any] | None: ...
     def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None: ...
+    def cv_sections(self, ats_id: int) -> list[dict[str, Any]]: ...
 
 
 def _now() -> datetime:
@@ -143,6 +144,11 @@ class MongoStore:
                       "analysis.constraints": 1}  # fmt: skip
         return self.db["requirements"].find_one({"externalRef": {"$eq": ref}}, projection)
 
+    def cv_sections(self, ats_id: int) -> list[dict[str, Any]]:
+        """Masked CV sections (TS-E2-07); the raw CV text is never stored."""
+        doc = self.db["candidates"].find_one({"atsId": {"$eq": ats_id}}, {"_id": 0, "cvParse.sections": 1})
+        return ((doc or {}).get("cvParse") or {}).get("sections") or []
+
     def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None:
         audits = self.db["submission_audits"]
         last = audits.find_one({"submissionRef": {"$eq": record["submissionRef"]}}, {"version": 1},
@@ -228,3 +234,6 @@ class MemoryStore:
         version = 1 + sum(1 for a in self.audits if a["submissionRef"] == record["submissionRef"])
         self.audits.append({**record, "version": version})
         self.docs["candidates"][ats_id]["auditState"] = state
+
+    def cv_sections(self, ats_id: int) -> list[dict[str, Any]]:
+        return ((self.docs["candidates"].get(ats_id) or {}).get("cvParse") or {}).get("sections") or []
