@@ -971,7 +971,7 @@
         "Given a requirement, when a run starts, then a plan with steps and success criteria is stored",
         "Given the graph, when visualised, then nodes and conditional edges match the LLD"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-42"
     },
@@ -1567,6 +1567,26 @@
         "Given a prompt or model change, then a precision drop beyond the agreed threshold fails the evaluation gate"
       ],
       "jira": "TS-82"
+    },
+    {
+      "id": "TS-E7-07",
+      "epic": "E7",
+      "sprint": 5,
+      "points": 2,
+      "status": "todo",
+      "owner": "Claude",
+      "fr": [
+        "FR-AUD-10",
+        "BR-7"
+      ],
+      "title": "Must-have golden cases: skills in other words or truly missing",
+      "story": "As a QA owner I want the must-have check measured on skills a CV describes in other words, or does not have at all, so that the model's part of the check has a known accuracy before leads rely on it.",
+      "ac": [
+        "Given labelled synthetic CVs where a mandatory skill appears only in other words (for example \"container orchestration\" for Kubernetes), when the audit evaluation runs, then met / unknown / not_met per skill is scored against the labels and reported",
+        "Given labelled CVs that truly lack a mandatory skill, then not_met or unknown is correct and met is a false flag; the evaluation reports both rates",
+        "Given recorded llama3.1:8b replies for the new cases, then CI replays them and the gate fails on a drop of more than 10 points"
+      ],
+      "jira": "TS-100"
     },
     {
       "id": "TS-E8-01",

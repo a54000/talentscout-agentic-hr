@@ -12,10 +12,10 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 | E4 | MCP and memory | 5 | 21 |
 | E5 | Responsible AI and LLMOps | 9 | 31 |
 | E6 | Interoperability, delivery and pilot | 7 | 27 |
-| E7 | Submission quality audit | 6 | 22 |
+| E7 | Submission quality audit | 7 | 24 |
 | E8 | Candidate verification | 8 | 34 |
 | E9 | Client pitches and drives | 4 | 13 |
-| **Total** | | **88** | **324** |
+| **Total** | | **89** | **326** |
 
 ## E0: Inception and platform
 
@@ -491,7 +491,7 @@ Acceptance criteria:
 
 LangGraph supervisor, bottleneck diagnosis, replanning with frozen constraints, escalation, evidence-based matching, approval gate.
 
-### TS-E3-01: LangGraph supervisor graph and state  (5 pts, Sprint 4, In progress, Jira TS-42)
+### TS-E3-01: LangGraph supervisor graph and state  (5 pts, Sprint 4, Done, Jira TS-42)
 
 *As a recruiter I want one goal to trigger a coordinated team of agents so that I do not orchestrate steps myself.*
 
@@ -841,6 +841,17 @@ Traces to: FR-AUD-10
 Acceptance criteria:
 - Given the labelled synthetic audit set, then precision and recall per check are reported in CI
 - Given a prompt or model change, then a precision drop beyond the agreed threshold fails the evaluation gate
+
+### TS-E7-07: Must-have golden cases: skills in other words or truly missing  (2 pts, Sprint 5, To do, Jira TS-100)
+
+*As a QA owner I want the must-have check measured on skills a CV describes in other words, or does not have at all, so that the model's part of the check has a known accuracy before leads rely on it.*
+
+Traces to: FR-AUD-10, BR-7
+
+Acceptance criteria:
+- Given labelled synthetic CVs where a mandatory skill appears only in other words (for example "container orchestration" for Kubernetes), when the audit evaluation runs, then met / unknown / not_met per skill is scored against the labels and reported
+- Given labelled CVs that truly lack a mandatory skill, then not_met or unknown is correct and met is a false flag; the evaluation reports both rates
+- Given recorded llama3.1:8b replies for the new cases, then CI replays them and the gate fails on a drop of more than 10 points
 
 ## E8: Candidate verification
 

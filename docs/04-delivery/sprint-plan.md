@@ -9,7 +9,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | 2 | 2027-01-04 → 2027-01-15 | TalentScout has auth, requirements, the PII-aware model router and the Requirement agent, and reads candidates, CVs and requirements read-only from the ATS. | 28 | +2 over (stretch items flagged in planning) |
 | 3 | 2027-01-18 → 2027-01-29 | The Requirement agent is evaluated on golden JDs with clarification questions and audit; resumes are parsed and the UC-001 synthetic dataset exists. | 28 | +2 over (stretch items flagged in planning) |
 | 4 | 2027-02-01 → 2027-02-12 | Every new ATS submission is audited within 1 hour: must-have evidence, detail accuracy, constraint fit, duplicates and completeness, with a quality score, a lead review queue and recruiter scorecards. | 29 | +3 over (stretch items flagged in planning) |
-| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification. | 30 | +4 over (stretch items flagged in planning) |
+| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification. | 32 | +6 over (stretch items flagged in planning) |
 | 6 | 2027-03-01 → 2027-03-12 | Agents use tools only through the MCP server with per-agent scopes; runs survive restarts; side-effecting tools need an approval token and step-up re-authentication. | 30 | +4 over (stretch items flagged in planning) |
 | 7 | 2027-03-15 → 2027-03-26 | Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off. | 29 | +3 over (stretch items flagged in planning) |
 | 8 | 2027-03-29 → 2027-04-09 | Hybrid search over the ATS pool beats keyword search; the UC-001 replan and escalation works end to end; prompt-injection defence and tracing are in place. | 30 | +4 over (stretch items flagged in planning) |
@@ -93,7 +93,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
-| TS-E3-01 | LangGraph supervisor graph and state | 5 | In progress |
+| TS-E3-01 | LangGraph supervisor graph and state | 5 | Done |
 | TS-E3-03 | Evidence-based matching per mandatory skill | 5 | Done |
 | TS-E7-01 | Detail-accuracy check: recruiter entries vs CV | 5 | Done |
 | TS-E7-02 | Constraint fit, completeness and quality score | 3 | Done |
@@ -114,6 +114,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E3-06 | Human approval gate for shortlist and escalation | 6 | To do |
 | TS-E5-02 | PII masking and local-only routing enforcement | 3 | To do |
 | TS-E7-06 | Golden audit dataset and precision evaluation | 3 | Done |
+| TS-E7-07 | Must-have golden cases: skills in other words or truly missing | 2 | To do |
 | TS-E8-01 | Harden the WhatsApp relay and add inbound messages | 5 | To do |
 | TS-E8-02 | Opt-out and contact-consent registry | 3 | To do |
 
