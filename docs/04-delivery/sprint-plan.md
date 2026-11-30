@@ -93,7 +93,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
-| TS-E3-01 | LangGraph supervisor graph and state | 5 | To do |
+| TS-E3-01 | LangGraph supervisor graph and state | 5 | In progress |
 | TS-E3-03 | Evidence-based matching per mandatory skill | 5 | Done |
 | TS-E7-01 | Detail-accuracy check: recruiter entries vs CV | 5 | Done |
 | TS-E7-02 | Constraint fit, completeness and quality score | 3 | Done |

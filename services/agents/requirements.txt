@@ -11,3 +11,5 @@ httpx==0.29.0
 requests==2.33.0
 # CV text from PDFs (TS-E2-07), BSD licence (the ATS uses AGPL PyMuPDF)
 pypdf==7.1.0
+# Supervisor graph (TS-E3-01, ADR-0002), MIT. Its LangSmith cloud tracing is forced off in graph.py.
+langgraph==1.2.24
