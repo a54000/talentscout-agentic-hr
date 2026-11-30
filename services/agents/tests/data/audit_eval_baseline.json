@@ -1,0 +1,57 @@
+{
+ "model": "llama3.1:8b",
+ "submissions": 55,
+ "statusAccuracy": 0.8,
+ "perKind": {
+  "experience": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 6,
+   "fp": 0,
+   "fn": 0
+  },
+  "current_ctc": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 5,
+   "fp": 0,
+   "fn": 0
+  },
+  "notice": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 5,
+   "fp": 0,
+   "fn": 0
+  },
+  "location": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 5,
+   "fp": 0,
+   "fn": 0
+  },
+  "duplicate": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 4,
+   "fp": 0,
+   "fn": 0
+  },
+  "missing": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "tp": 6,
+   "fp": 0,
+   "fn": 0
+  }
+ },
+ "mustHave": {
+  "met": 171,
+  "unknown": 104,
+  "not_met": 21,
+  "metRate": 0.5777,
+  "falseNotMetRate": 0.0709
+ },
+ "unexpectedFlags": []
+}
