@@ -1,6 +1,6 @@
 # How We Build TalentScout
 
-A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-11-29**: Sprint 0 is complete, Sprint 1 (ATS stabilisation) is built and waiting for the PO's live checks, and Sprint 2 (product foundation and ATS connector) has started early.
+A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-11-30**: Sprints 0–3 are complete, and Sprint 4 has delivered the **submission quality audit (UC-002)** end to end: from the live ATS through the connector, CV parsing and the audit checks to a lead review queue and recruiter scorecards. The project runs about 8 weeks ahead of the plan.
 
 Contents:
 1. [What we are building](#1-what-we-are-building)
@@ -66,11 +66,16 @@ See the [HLD](../03-architecture/HLD.md) and [LLD](../03-architecture/LLD.md). T
 Recruiters ──► HR Guru ATS (Flask + PostgreSQL)  ◄── system of record
                     │ read-only connector (SELECT-only role)
                     ▼
-TalentScout:  React web ──► Express API ──► Agent service (Python, LangGraph)
-                                                 │  tools only via the MCP server
-                                                 ▼
-                                   MongoDB (data + vector search) · Redis · Langfuse
-                                   Models: local Ollama for real data; free cloud tiers only for synthetic data
+TalentScout:  ATS connector (every 5 min): sync → CV parse → audit → embed
+                    │
+                    ▼
+              MongoDB (atlas-local: data, vector + text search, append-only audit trail)
+                    ▲
+              React web ──► Express API ──► Agent service (Python: LLM router, Requirement agent, audit checks)
+                                                 │
+                                   Models: local Ollama (llama3.1:8b, nomic-embed-text) for anything with
+                                   candidate data; free cloud tiers only for JDs and synthetic data
+              Planned: LangGraph supervisor (UC-001), MCP tool server, Redis queues, Langfuse traces
 ```
 
 Key decisions are recorded as ADRs (architecture decision records):
@@ -87,6 +92,8 @@ Key decisions are recorded as ADRs (architecture decision records):
 | [0008](../03-architecture/adr/0008-candidate-verification-outreach.md) | Verification messages go only through the ATS's own channels, each batch approved by a lead |
 | [0009](../03-architecture/adr/0009-ats-parser-reuse.md) | Reuse the ATS JD and CV parsers as a vendored library behind `jd.parse` / `resume.parse`, with a quality floor in CI |
 
+ADR-0004 has an addendum from the model spike: **`llama3.1:8b`** is the default local model (best valid-JSON rate and recall on the Mac), and `nomic-embed-text` (768 dimensions) the embedding model.
+
 ### 3.3 Security and privacy by design
 - **[Threat model](../03-architecture/threat-model.md):** STRIDE plus the OWASP Top 10 for LLM applications, covering for example prompt injection inside CVs and candidate replies, spoofed replies, and identity leaks in pitch packs.
 - **Data rules:** synthetic data in the repository; protected attributes are never used in screening; replies and CVs are classified locally; there's a retention and erasure path (DPDP Act 2023).
@@ -99,8 +106,10 @@ Key decisions are recorded as ADRs (architecture decision records):
 apps/web          React + Vite front end
 apps/api          Express API / BFF, including logins and roles
 apps/ats          HR Guru ATS (Flask), plus its tests, scripts, the upload worker and the report scheduler
-services/agents   FastAPI + LangGraph agent service, including the read-only ATS connector
+services/agents   FastAPI agent service: LLM router, Requirement agent, ATS connector, CV ingest, audit, synthetic data
 ops/backup        nightly backup, restore drill, launchd schedule
+ops/deploy        deploy the live ATS from scanned GHCR images, with backup and automatic rollback
+ops/dev           one-command local stack check
 docs/             everything in this guide, version-controlled with the code
 .github/          CI, security and CD workflows, Dependabot
 ```
@@ -161,42 +170,92 @@ TalentScout has its own logins, separate from the ATS:
 - **Roles and visibility:** each route declares its roles (recruiter, delivery lead, admin), so a recruiter calling an admin route gets 403. A scope filter limits what each user sees: recruiters their ATS assignments, leads their clients, admins everything.
 - **Admin tools:** an admin manages users; changing a user's role or access signs them out everywhere. The first admin is created with a script that reads the password from the environment.
 
+### 4.12 One model router, personal data stays local (Sprint 2, PR #30)
+Every model call goes through one router. Each request says what it is for (`task`) and whether it carries candidate data (`pii`). With `pii=true` only the local Ollama model is allowed: if a task's plan names a cloud route, the router raises an error instead of quietly re-routing, and a second check runs right before sending. Without personal data, free cloud tiers come first (Groq, Gemini) and the local model is the fallback on 429s, timeouts and outages. Logs and traces carry token counts and latency, never prompt or reply text. These tests are release-blocking.
+
+### 4.13 Requirement agent and requirement screens (Sprint 2, PRs #32–#33, #39)
+- **Agent:** turns a JD into a structured brief (must-have and nice-to-have skills with a JD quote each, seniority, constraints, ambiguities, up to 5 questions). Strict schema, at most 2 repair attempts, then `needs_human`. Skills without evidence in the JD are dropped; the ATS parser's skills are added back only when clean.
+- **Screens:** requirements come from the ATS; recruiters add hiring constraints (all mandatory for the agents: experience, budget, notice, locations, skills), run the agent and see the result. What the recruiter enters always wins over the JD.
+- **Real model:** run 1 on the Mac gave 8/10 valid; fixing value slips and glued skill names gave **10/10 valid, 100% must-have recall, 98.6% precision**.
+
+### 4.14 Live ATS from scanned images, safe deploys (Sprints 2–3, PRs #34, #41, #45)
+- The Mac runs the **same images CI built and scanned**, pinned by digest, instead of building from source (`ops/deploy/use_ghcr_image.sh`).
+- **`ops/deploy/deploy_ats.sh <commit>`:** fresh backup (stop if it fails) → switch images → health and smoke checks → **automatic rollback** on failure → one line in `deploys.log`.
+- CD builds **amd64 and arm64** images, scans both and publishes one multi-platform tag, so the M2 Mac runs the ATS natively instead of under emulation.
+
+### 4.15 Measured agent quality and an audit trail (Sprint 3, PRs #42–#44)
+- **Golden JD gate:** real `llama3.1:8b` replies to the 10 golden JDs are recorded once on the Mac. CI replays them through the current code and fails if recall drops more than 10 points below the baseline.
+- **Audit events:** every model call (route, model, tokens, latency, prompt version) and outcome is written to `audit_events`. **MongoDB itself refuses edits and deletes** for the app's user, so the trail is append-only whatever the code does, and an analysis that can't be recorded is refused. This needed MongoDB with logins: two users, a one-shot `mongo-setup` service, and every port bound to `127.0.0.1`.
+
+### 4.16 Clarification questions (Sprint 3, PR #46)
+Recruiters answer or dismiss the agent's questions on the requirement page. Answers raise the requirement version and are given to the next analysis; dismissals are recorded. A reminder story for open questions (TS-E1-09) is planned for Sprint 5.
+
+### 4.17 Synthetic data with labels (Sprint 3, PR #47)
+A deterministic generator writes 2,000 synthetic candidates into a **development** ATS database only (it refuses any database not named `*_dev`). It reproduces the UC-001 funnel (500 → 80 → 25 → 12 → 2) and **55 labelled audit submissions**: clean ones, recruiter-vs-CV mismatches (experience, CTC, notice, location), cross-recruiter duplicates and incomplete rows, each with its expected audit result.
+
+### 4.18 CVs: parse, mask, embed (Sprint 3, PRs #49–#52)
+The connector now also turns each CV on the ATS uploads volume (mounted read-only) into:
+- **`cvParse`:** text from `.docx`/`.pdf`, structured fields, and sections with emails, phones, links and the candidate's name masked. The raw CV text is never stored. Unreadable CVs (scans, old `.doc`) are `needs_review` with the reason; missing files are `not_available`.
+- **`resume_chunks`:** masked sections in chunks of at most 1,200 characters, embedded with `nomic-embed-text` on the Mac; the router refuses any cloud route for embeddings. Only new or changed chunks are embedded again.
+- **Search indexes as code:** `vector_index` (768 dimensions, cosine, filters) and `text_index`, created by `mongo-setup`, safe to re-run.
+
+The live run showed the real picture: **1,081 of 1,091 CV files were lost with the EC2 host**; 9 are on the Mac (see issue 21).
+
+### 4.19 One-command local stack (Sprint 3, PRs #54, #56, #57)
+`docker compose up -d --build --wait web` starts MongoDB → setup → Redis → agents → API → web, each waiting until the previous one is healthy. `ops/dev/stack_check.sh` then prints each service's health, whether the agents service reaches Ollama with both models pulled (`/ready`) and MongoDB, and ends with `Stack OK`. A CI job runs the same start-up for real on every PR, with a stand-in Ollama on the runner host.
+
+### 4.20 Submission quality audit, UC-002 (Sprint 4, PRs #53, #58–#63)
+After every connector cycle, each new or changed submission is audited once (an audit key covers the submission, its CV, its requirement and the duplicate outcome); a change appends a new version. Nothing is written to the ATS, which a contract test proves with table checksums. The checks:
+
+| Check (weight) | How | Story |
+|---|---|---|
+| CV present (BR-13) | No CV file = `invalid_no_cv`: no score, no model call, straight to the lead. CVs lost with EC2 are invalid but not counted against the recruiter | TS-E7-02 |
+| Completeness (5) | Required fields entered | TS-E7-02 |
+| Constraint fit (20) | Expected CTC vs budget, notice (or last working day) vs maximum, location: within / outside / unknown | TS-E7-02 |
+| Detail accuracy (25) | The local model reads facts from the masked CV with a quote for each; rules compare them with what the recruiter entered: consistent / mismatch with the CV quote / not in CV | TS-E7-01 |
+| Must-have skills (40) | One verdict per mandatory skill; `met` only if the quote is in the CV and names the skill, otherwise `unknown` | TS-E3-03 |
+| Duplicates (10) | Same email or phone within a requirement = duplicate of the earliest; same name, company and similar CV = possible duplicate. Contacts compared as hashes in memory only | TS-E7-03 |
+
+Leads see the results in a **review queue**: each flag with its evidence (the recruiter's entry next to the CV fact and quote), accepted or overridden with a reason. **Recruiter scorecards** show, per week or month, submissions, average score, mismatch, duplicate and no-CV rates and confirmed flags, for coaching only (BR-9). Recruiters see only their own; leads their clients; a clean-up note lists the CVs lost with EC2. A golden audit evaluation (TS-E7-06) runs the whole audit on the 55 labelled submissions; the real-model run on the Mac is next.
+
 ## 5. Testing
 
 | Layer | What | Where it runs |
 |---|---|---|
-| Unit tests | Web and API (Vitest, 23 auth tests), agents and connector (pytest), ATS security helpers, the no-cloud-AI guard and the report scheduler | Every PR |
-| ATS smoke test | Starts the real ATS and checks health, admin login, main pages and APIs, that retired routes return 410, and a **2-row bulk upload end to end** | SQLite, PostgreSQL, PostgreSQL with gunicorn × 3 |
-| Crash test | Kills a bulk-upload job after row 1, resumes it, and checks both rows are saved exactly once | PostgreSQL with the external worker, every PR |
-| Parser quality floor | 5 labelled JDs and 5 synthetic CVs through the ATS parsers; fails if a score drops below the ADR-0009 baseline | Every PR |
-| Connector contract | Against a bootstrapped ATS schema: the reader role cannot insert, update, delete or read private tables; new, changed and deleted rows sync correctly | PostgreSQL + MongoDB, every PR |
-| Database tests | Auth storage on a real MongoDB, including two parallel refreshes of one token (only one may win) | MongoDB service, every PR |
-| Security | CodeQL (security-extended), Semgrep, gitleaks, npm audit, pip-audit, Trivy (files and images) | Every PR; images also on merge |
-| Load test | 25 simulated recruiters on 10,000 synthetic candidates, with and without a 100-CV upload (all NFR targets met) | Ad hoc, never on the live ATS |
-| Live checks | After each ATS change, the PO checks the main flows on the live system: edit a candidate, upload a CV and a JD, send an email, run a bulk upload | Mac, before a story is closed |
-| Planned | Agent evaluations (golden JDs, audit precision, reply classification, prompt injection) as a CI gate | Sprints 3–9 |
+| Unit and component tests | Agents service 127 (router policy, Requirement agent, connector, CV ingest, embeddings, audit checks), API 46 (auth, requirements, audits), web 11 (requirement and audit screens), ATS helpers, the no-cloud-AI guard | Every PR |
+| ATS smoke and crash tests | Real ATS on SQLite, PostgreSQL and gunicorn × 3: health, login, pages, retired routes return 410, a bulk upload end to end, and a worker killed mid-job that resumes without duplicates | Every PR |
+| Contract tests on real PostgreSQL | The reader role cannot write or read private tables; new, changed and deleted rows sync; **ATS table checksums are unchanged after a sync and audit** | Every PR |
+| MongoDB tests | Auth storage and parallel refreshes; append-only audit events (an update must be refused); vector and text search on atlas-local; audit repository | Every PR |
+| Agent quality gates | Parser quality floor; **golden JD gate** (recorded `llama3.1:8b` replies replayed, recall drop > 10 points fails); **golden audit evaluation** on 55 labelled submissions (precision and recall per flag kind; recorded replies to come) | Every PR |
+| Privacy tests | Personal data never routed to a cloud model, even by a plan or env override; no email, phone or name in prompts, audit records, events or logs; prompt injection inside a CV cannot create evidence | Every PR, release-blocking |
+| Local stack | `docker compose up --wait` of the whole TalentScout stack and `stack_check.sh` | Every PR |
+| Security | CodeQL (security-extended), Semgrep, gitleaks, npm audit, pip-audit, Trivy (files and images) | Every PR; images (amd64 and arm64) also on merge |
+| Load test | 25 simulated recruiters on 10,000 synthetic candidates, with and without a 100-CV upload | Ad hoc, never on the live ATS |
+| Live checks | The PO checks each change on the Mac: deploys, connector log lines, the review queue | Mac, before a story is closed |
 
 Rules: tests use **synthetic data only**; a failing check is fixed at its root cause, never skipped; and a story isn't Done until its failure case is tested.
 
 ## 6. Deployment
 
 ```
-branch ──► PR ──► CI + security + image checks ──► PO approves ──► merge to main
+branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, security) ──► PO approves ──► merge to main
                                                                       │
                      ┌────────────────────────────────────────────────┤
                      ▼                                                ▼
-     CD: build 5 images → Trivy gate (critical = stop)     Live ATS on the Mac (manual):
-         → SBOM → push to GHCR (tag = commit)                git pull
-         → demo deploy (skipped: no demo host yet)           docker compose up -d --build ats ats-worker
-                                                             → PO checks the main flows
+     CD: build images for amd64 + arm64              Live ATS on the Mac:
+         → Trivy gate (critical = stop) → SBOM         ops/deploy/deploy_ats.sh <commit>
+         → push to GHCR (one multi-platform tag)       (backup → switch → checks → rollback if needed)
+                                                     TalentScout on the Mac:
+                                                       git pull; docker compose up -d --build --wait web
+                                                       docker compose --profile connector up -d --build ats-connector
 ```
 
-**Live runtime:** `ats` (3 web processes), `ats-worker` (bulk uploads) and `ats-db` (PostgreSQL, no open port) run in Docker on the Mac, with `ats-scheduler` and `whatsapp-relay` for the reports (profile `reports`) and `ats-connector` for TalentScout (profile `connector`). Recruiters reach them at `https://ats.hrgp.in` through Cloudflare Tunnel. Backups run every night at 21:00, and UptimeRobot alerts on downtime. Day-to-day steps are in the [restore runbook](../runbooks/ats-local-restore.md).
+**Live runtime on the Mac:**
+- **ATS:** `ats` (3 web processes), `ats-worker` (bulk uploads) and `ats-db` (PostgreSQL, no open port), plus `ats-scheduler` and `whatsapp-relay` for the reports. Recruiters reach it at `https://ats.hrgp.in` through Cloudflare Tunnel.
+- **TalentScout:** `mongo` (atlas-local with logins and a fixed hostname), `mongo-setup`, `redis`, `agents`, `api`, `web` (http://localhost:8080, this Mac only) and `ats-connector` (sync, CV parse, audit and embeddings every 5 minutes). Ollama runs natively for the Metal GPU.
+- **Safety nets:** nightly backups at 21:00, UptimeRobot alerts, deploy log and automatic rollback, and every published port bound to `127.0.0.1`. Day-to-day steps are in the [runbook](../runbooks/ats-local-restore.md).
 
-**Known gaps (now in the backlog):**
-- The Mac rebuilds images from source instead of pulling the scanned images from GHCR (TS-EA-16, Sprint 2).
-- Deploying is manual and has no automatic backup, health check or rollback step (TS-EA-17, Sprint 3).
-- There's no staging copy; the smoke test on a copy of the schema is the safety net for now.
+**Known gaps:** no staging copy (the CI contract and stack tests are the safety net); TalentScout is reachable only on the Mac until the pilot; the EC2 CV files are gone unless an old snapshot turns up.
 
 ## 7. Main issues faced and how we solved them
 
@@ -220,17 +279,31 @@ branch ──► PR ──► CI + security + image checks ──► PO approves
 | 16 | **Reports failed on a fresh database:** a column (`is_ex_employee`) existed only in the old production database | Scheduled reports crashed outside the restored copy | The ATS now adds the column at startup (SQLite and PostgreSQL); found by running the reports against a bootstrapped schema |
 | 17 | **The ATS doesn't always update `updated_at`**, for example when deleting a requirement unlinks its candidates | A sync by `updated_at` would silently miss changes | The connector compares an md5 fingerprint of each row instead; the contract test makes exactly this kind of change |
 | 18 | **NoSQL injection flagged by CodeQL** in the new login code: request values used directly in MongoDB filters | An object like `{"$ne": ""}` could act as a query operator | Request bodies were already validated, but every filter value now must be a string matched with `$eq`, and updates copy only known fields; a test sends an operator object |
+| 19 | **React StrictMode refreshed the session twice** on page load, and the second use of the refresh token looked like theft | Users were signed out at once | A 10-second grace on the server (409 instead of revoking) plus one shared refresh request in the browser |
+| 20 | **The agents image couldn't read its own code on the Mac** (a checkout with a strict umask) | Containers crashed with permission errors | Files are made readable in the image; later issue 25 changed how |
+| 21 | **All 1,091 CVs reported missing.** The connector looked for files in the top folder; the ATS keeps them in subfolders named in `cv_url` | No CV could be parsed | Found from the live log, fixed to use `cv_url`. The real picture then appeared: 1,081 files were lost with EC2. The PO made it a rule (BR-13): a submission without a CV is invalid, but lost files don't count against recruiters |
+| 22 | **MongoDB with logins wouldn't start** ("error writing key file") | TalentScout down after the switch-over | Docker reused an old anonymous volume for `/data/configdb`; a fresh named volume fixed it (runbook M) |
+| 23 | **The live ATS ran under emulation** on the M2 (amd64 images) | Slower, and a warning on every start | CD now builds, scans and publishes arm64 images too |
+| 24 | **The audit's CV facts leaned towards the recruiter's entries.** The CV parser receives the entries as hints | A comparison against those facts would hide mismatches | The detail check reads facts from the CV text itself (local model, quote required) |
+| 25 | **CI's Docker dropped folder permissions** with `COPY --chmod=a=rX`; Docker Desktop didn't | The agents image couldn't find `app.db.setup` in the new local-stack job | Two guesses failed, then a one-step diagnostic showed `drw-r--r--` folders; an explicit `chmod` after the copy works everywhere |
+| 26 | **Search indexes created too early:** MongoDB answered pings before its search service was up | `mongo-setup` failed now and then | MongoDB counts as healthy only with its search service up, and the setup retries while it starts |
+| 27 | **MongoDB exited after being recreated** ("RSGhost", exit 2) | The connector stopped syncing on the Mac | The image names its replica set after the container's hostname, which was random. Reproduced and fixed here: a fixed hostname, and the original one in `.env` for existing data |
+| 28 | **The Mac's `.env` still named `qwen3:8b`** from before the model decision | The agents service was set up for a model that wasn't pulled | The new `/ready` check caught it on the first run |
+| 29 | **CodeQL flagged NoSQL injection** in the new audit decisions | Request values reached a MongoDB update | The stored decision is now built field by field from typed values |
 
 ## 8. Where we are and what is next
 
 **Done:**
 - **Sprint 0:** documents, backlog and Jira, CI/CD and security scanning, and the ATS restored and live with backups and monitoring.
-- **Sprint 1 (built):** ATS security hardening (0 CodeQL alerts), AI screening removed, background bulk upload, load test (all targets met) and scheduled reports. Waiting for the PO's live checks on the Mac, the model spike run and the recruiter baseline.
-- **Sprint 2 (so far):** parser reuse decision (ADR-0009), read-only ATS connector (waiting for the PO to start it on the Mac) and logins and roles.
+- **Sprint 1:** ATS security hardening (0 CodeQL alerts), AI screening removed, background bulk upload, load test and scheduled reports.
+- **Sprint 2:** parser reuse (ADR-0009), read-only connector, logins and roles, model router, Requirement agent (10/10 valid, 100% recall on `llama3.1:8b`), requirement screens, ATS from scanned images.
+- **Sprint 3:** safe deploys with rollback, golden JD gate, append-only audit trail, clarification questions, synthetic data with labels, CV parsing, masking and embedding, search indexes, one-command local stack.
+- **Sprint 4 (so far):** the full submission audit (UC-002) with the CV rule (BR-13), review queue and scorecards, live on the Mac; the golden audit evaluation is built.
 
 **Next:**
-- **Sprint 2:** model router that keeps candidate data on the local model (TS-E1-03), Requirement agent (TS-E1-04), requirement screens on ATS data (TS-E1-01), and running the live ATS from the scanned images (TS-EA-16).
-- **Sprints 3–10:** **submission audit (UC-002)** → verification (UC-003) → pitches (UC-004) → dashboard, performance and pilot (ending 2027-05-07).
+- **On the Mac:** the real-model audit evaluation (`scripts/eval_audit.py --record --write-baseline`), then commit the replies so CI checks every change.
+- **Sprint 4:** LangGraph supervisor graph for UC-001 (TS-E3-01).
+- **Sprints 5–10:** audit quality and verification groundwork → verification (UC-003) → pitches (UC-004) → dashboard, performance and pilot (ending 2027-05-07).
 
 The live view of every task is the [task checklist](../04-delivery/task-checklist.md) and the [sprint plan](../04-delivery/sprint-plan.md).
 
@@ -245,3 +318,8 @@ The live view of every task is the [task checklist](../04-delivery/task-checklis
 7. **Measure what you reuse.** Ten labelled documents showed exactly where the ATS parsers are strong and weak, turned the reuse decision into numbers, and became a CI floor.
 8. **Don't trust another system's bookkeeping.** `updated_at` looked like a safe change marker until a test showed the ATS skips it; comparing the data itself is more reliable at this scale.
 9. **Least privilege, proven by a test.** The connector's database role isn't just documented as read-only: a test in CI tries to write and to read private tables, and must fail.
+10. **Real data tells you what tests can't.** The connector worked perfectly on synthetic CVs; only the live log showed the subfolder layout, and then that most CV files were gone. That second finding became a business rule.
+11. **Diagnose before you fix.** Two quick guesses at the CI permission bug failed; a single diagnostic step that printed the folder modes found it in one run.
+12. **A check you run on every PR finds problems on the first day.** The local-stack job caught an engine-specific build bug and a start-up race that the Mac never showed; the `/ready` check caught a stale model setting on its first run.
+13. **Evidence or `unknown`.** Model output is accepted only with a quote that is really in the CV and names what it claims. Tests with over-claiming, inventing and instruction-following models prove a skill the CV doesn't show can never be marked met.
+14. **Keep the human decision explicit.** Flags are suggestions with evidence; a lead accepts or overrides each one with a reason, and scorecards are for coaching only.
