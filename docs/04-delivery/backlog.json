@@ -1012,7 +1012,7 @@
         "Given a candidate, when screened, then each of the 7 UC-001 mandatory skills has a verdict with an evidence quote, or the verdict unknown",
         "Given a resume without the skill, then the verdict is not_met or unknown, never met"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-44"
     },
@@ -1494,7 +1494,7 @@
       "epic": "E7",
       "sprint": 4,
       "points": 3,
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "fr": [
         "FR-AUD-4"

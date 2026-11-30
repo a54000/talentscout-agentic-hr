@@ -275,8 +275,12 @@ class Generator:
             req = "REQ-JAVA" if i % 2 else "REQ-DATA"
             r1, r2 = rng.sample(self.recruiters, 2)
             first = self.audit_submission(req, "duplicate:first", recruiter=r1, status="clean")
+            first_row = self.out.rows[-1]
             self.audit_submission(req, "duplicate:second", recruiter=r2, person=first,
                                   flags=["duplicate"], duplicate_of=first.key)  # fmt: skip
+            # "second" means submitted later: one day after the first (the audit keeps the earliest).
+            later = datetime.strptime(first_row["created_at"], "%Y-%m-%d %H:%M:%S") + timedelta(days=1)
+            self.out.rows[-1]["created_at"] = later.strftime("%Y-%m-%d %H:%M:%S")
         for scenario, kw in [("incomplete:no_cv", {"no_cv": True, "missing": "CV"}),
                              ("incomplete:no_notice", {"entered_notice": "", "missing": "notice_period"}),
                              ("incomplete:no_experience", {"entered_years": "", "missing": "experience_years"})]:  # fmt: skip
