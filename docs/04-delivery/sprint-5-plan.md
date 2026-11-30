@@ -40,4 +40,4 @@
 1. After TS-E7-07: one 5-minute recording run on the Mac (command in the PR).
 2. From 2026-12-01: review the first real audit flags and tell us what is wrong or confusing.
 3. Before TS-E8-01 goes live: confirm which WhatsApp number the relay uses for verification and that internal reports keep working.
-4. Still open: logins for leads and recruiters, EC2 uploads copy, WhatsApp reports, recruiter baseline.
+4. Still open: logins for leads and recruiters, recruiter baseline (TS-E0-08), free-tier accounts when wanted (TS-E0-07). WhatsApp reports are on hold; the EC2 CV files are accepted as lost.

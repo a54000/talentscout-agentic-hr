@@ -399,7 +399,7 @@
       "epic": "EA",
       "sprint": 1,
       "points": 3,
-      "status": "in_progress",
+      "status": "deferred",
       "owner": "Claude + You",
       "fr": [],
       "title": "Restore scheduled WhatsApp/email reports on the Mac",
@@ -1870,6 +1870,21 @@
     {
       "task": "Sign off the BRD, PRD and UC-001 (phase 1 gate)",
       "why": "Approval table in the BRD.",
+      "status": "todo"
+    },
+    {
+      "task": "Scheduled WhatsApp reports (TS-EA-14)",
+      "why": "On hold by the PO 2026-11-30: the reports are not in use now. The ats-scheduler and whatsapp-relay services stay off (profile `reports`); runbook I is kept for when they are wanted again.",
+      "status": "deferred"
+    },
+    {
+      "task": "CV and JD files lost with the EC2 host (TS-EA-10, R-13)",
+      "why": "PO decision 2026-11-30: no copy exists; the 1,090 CV files are treated as lost. Their submissions stay `invalid_no_cv` (file lost), history before the audit go-live date, listed once in the clean-up report. Recruiters re-attach CVs only for active candidates.",
+      "status": "done"
+    },
+    {
+      "task": "Free-tier accounts and keys (TS-E0-07)",
+      "why": "Not created yet (PO, 2026-11-30). Nothing is blocked: every agent runs on the local model. Needed only for cloud routes on non-personal data (JD analysis on Groq/Gemini, faster than local) and for a demo host; keys go in git-ignored .env files only.",
       "status": "todo"
     }
   ],

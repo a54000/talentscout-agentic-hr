@@ -143,7 +143,7 @@ Bulk upload used to parse every CV inside one web request, about 1 s per CV, and
 A script simulates **25 recruiters** on a copy with 10,000 synthetic candidates, first on their own and then while a 100-CV bulk upload runs. Every target was met: worst p95 **92 ms** (target 1 s), requests **no slower** during an upload (1.0×), and an upload accepted in **0.03 s** instead of 32 s before. The slowest endpoint (the requirement list, which returns all 1,667 requirements) is noted for paging later. Details: [ATS performance baseline](../05-quality/ats-performance-baseline.md). The test is never run against the live ATS.
 
 ### 4.7 Scheduled WhatsApp reports (Sprint 1, PR #23)
-The old EC2 host sent six daily and weekly WhatsApp reports to the team group through systemd timers, and they stopped with the host. They now run as two Docker services: **`ats-scheduler`** (the six jobs at their old India times, sent at most once a day, with a 60-minute grace period if the Mac was asleep) and **`whatsapp-relay`** (the WhatsApp Web session, refusing to start without a token). `--list`, `--run-now` and `--dry-run` make them easy to check. Only internal team messages go through this relay.
+**On hold since 2026-11-30 (PO: not in use); the services stay off and can be started again with runbook I.** The old EC2 host sent six daily and weekly WhatsApp reports to the team group through systemd timers, and they stopped with the host. They now run as two Docker services: **`ats-scheduler`** (the six jobs at their old India times, sent at most once a day, with a 60-minute grace period if the Mac was asleep) and **`whatsapp-relay`** (the WhatsApp Web session, refusing to start without a token). `--list`, `--run-now` and `--dry-run` make them easy to check. Only internal team messages go through this relay.
 
 ### 4.8 Preparing the model choice and the baseline (Sprint 1, PR #24)
 Two kits the PO runs on the Mac, because they need the real hardware or real data:
@@ -268,7 +268,7 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 - **TalentScout:** `mongo` (atlas-local with logins and a fixed hostname), `mongo-setup`, `redis`, `agents`, `api`, `web` (http://localhost:8080, this Mac only) and `ats-connector` (sync, CV parse, audit and embeddings every 5 minutes). Ollama runs natively for the Metal GPU.
 - **Safety nets:** nightly backups at 21:00, UptimeRobot alerts, deploy log and automatic rollback, and every published port bound to `127.0.0.1`. Day-to-day steps are in the [runbook](../runbooks/ats-local-restore.md).
 
-**Known gaps:** no staging copy (the CI contract and stack tests are the safety net); TalentScout is reachable only on the Mac until the pilot; the EC2 CV files are gone unless an old snapshot turns up.
+**Known gaps:** no staging copy (the CI contract and stack tests are the safety net); TalentScout is reachable only on the Mac until the pilot; the EC2 CV files are lost (PO decision 2026-11-30); no free-tier cloud accounts yet, so JD analysis also runs on the local model.
 
 ## 7. Main issues faced and how we solved them
 

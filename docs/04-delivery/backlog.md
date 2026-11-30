@@ -256,7 +256,7 @@ Acceptance criteria:
 - Given the existing load-test scripts (apps/ats/scripts/*load_test*), when run against a staging copy with 25 simulated recruiters, then p50/p95 per key page and the bulk-upload duration are recorded
 - Given the results, then gaps against NFR-ATS-1 are listed with the top 3 slow endpoints
 
-### TS-EA-14: Restore scheduled WhatsApp/email reports on the Mac  (3 pts, Sprint 1, In progress, Jira TS-73)
+### TS-EA-14: Restore scheduled WhatsApp/email reports on the Mac  (3 pts, Sprint 1, Deferred, Jira TS-73)
 
 *As a delivery lead I want the daily and weekly submission reports and recruiter reminders running again so that the team keeps its routine.*
 

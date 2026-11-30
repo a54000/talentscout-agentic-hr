@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 42 | 2 | 0 | 44 | 1 | 89 |
+| 42 | 1 | 0 | 44 | 2 | 89 |
 
 ## Your actions (outside the backlog)
 
@@ -19,6 +19,9 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [ ] **Create free accounts: MongoDB Atlas, Langfuse, Google AI Studio or Groq**: Story TS-E0-07; keys go only into the git-ignored .env.
 - [ ] **Install Docker Desktop, Ollama and cloudflared on the Mac**: Docker done (ATS running). Ollama still needed for TalentScout agents (Sprint 1 spike).
 - [ ] **Sign off the BRD, PRD and UC-001 (phase 1 gate)**: Approval table in the BRD.
+- [ ] **Scheduled WhatsApp reports (TS-EA-14)** _(deferred)_: On hold by the PO 2026-11-30: the reports are not in use now. The ats-scheduler and whatsapp-relay services stay off (profile `reports`); runbook I is kept for when they are wanted again.
+- [x] **CV and JD files lost with the EC2 host (TS-EA-10, R-13)**: PO decision 2026-11-30: no copy exists; the 1,090 CV files are treated as lost. Their submissions stay `invalid_no_cv` (file lost), history before the audit go-live date, listed once in the clean-up report. Recruiters re-attach CVs only for active candidates.
+- [ ] **Free-tier accounts and keys (TS-E0-07)**: Not created yet (PO, 2026-11-30). Nothing is blocked: every agent runs on the local model. Needed only for cloud routes on non-personal data (JD analysis on Groq/Gemini, faster than local) and for a demo host; keys go in git-ignored .env files only.
 
 ## Sprint 0 - Inception, walking skeleton and ATS restore (2026-11-30 → 2026-12-11)
 
@@ -43,7 +46,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-EA-07 ATS security hardening baseline**: The most serious ATS weaknesses fixed, so that a live system with candidate PII is safe enough to run. _(5 pts, owner: Claude, Jira TS-15)_
 - [x] **TS-EA-12 Asynchronous bulk upload with progress**: My bulk upload accepted immediately and processed in the background, so that I can keep working and see progress. _(8 pts, owner: Claude, Jira TS-71)_
 - [x] **TS-EA-13 ATS performance baseline and load test**: Measured response times under realistic load, so that performance targets are verified, not assumed. _(3 pts, owner: Claude, Jira TS-72)_
-- [ ] **TS-EA-14 Restore scheduled WhatsApp/email reports on the Mac** **[In progress]**: The daily and weekly submission reports and recruiter reminders running again, so that the team keeps its routine. _(3 pts, owner: Claude + You, Jira TS-73)_
+- [ ] **TS-EA-14 Restore scheduled WhatsApp/email reports on the Mac** **[Deferred]**: The daily and weekly submission reports and recruiter reminders running again, so that the team keeps its routine. _(3 pts, owner: Claude + You, Jira TS-73)_
 - [x] **TS-EA-15 Delete the retired AI screening code from the ATS**: The retired AI screening and JD/CV matching code deleted from the ATS, so that dead code, the Gemini dependency and its keys are gone. _(3 pts, owner: Claude, Jira TS-95)_
 - [x] **TS-E0-06 Spike: local model selection on M2 16 GB**: To measure candidate local models, so that the PII-safe route is good enough and fast enough. _(3 pts, owner: You, Jira TS-23)_
 - [ ] **TS-E0-08 Baseline measurement plan** **[In progress]**: A baseline of recruiter effort, so that pilot results can be compared honestly. _(3 pts, owner: You, Jira TS-25)_

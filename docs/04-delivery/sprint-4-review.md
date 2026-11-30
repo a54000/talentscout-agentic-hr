@@ -45,5 +45,7 @@ Also: the build guide updated through PR #64 (#65); MongoDB fixed hostname (#57)
 | Confirm the re-audit finished: `audited: 0`, `unchanged: 9985` in the connector log; queue nearly empty until 2026-12-01 | Runbook M6 |
 | From 2026-12-01: look at the first real flags in the Review queue and tell us what is wrong or confusing | Review queue |
 | Logins for leads and recruiters who should see the queue (an admin creates them; needs ATS team member ids and client names) | Runbook K |
-| Any copy of the old EC2 `uploads` folder (would restore 1,090 CVs) | R-13 |
-| Still open: WhatsApp reports (TS-EA-14), recruiter baseline (TS-E0-08) | Runbook I |
+| Recruiter baseline numbers, so the pilot can show the change (TS-E0-08) | `docs/00-discovery/baseline-measurement-plan.md` |
+| Free-tier accounts and keys when wanted (TS-E0-07); nothing is blocked without them | Backlog owner actions |
+
+Decided 2026-11-30: WhatsApp reports on hold (not in use); the EC2 CV files are lost (R-13 closed).
