@@ -49,9 +49,15 @@ export class MongoAuditRepo implements AuditRepo {
   async decide(d: Decision) {
     // One decision per flag of an audit version; a new decision replaces the old one (the history
     // of who decided what stays in the audit trail of the API logs).
+    // Built field by field from typed values, so a request can never add operators or other fields.
+    const doc: Decision = {
+      submissionRef: String(d.submissionRef), auditVersion: Number(d.auditVersion), flag: String(d.flag),
+      decision: d.decision === "override" ? "override" : "accept", reason: String(d.reason), by: String(d.by),
+      at: new Date(d.at),
+    }; // prettier-ignore
     await this.db.collection("audit_decisions").updateOne(
-      { submissionRef: { $eq: d.submissionRef }, auditVersion: { $eq: d.auditVersion }, flag: { $eq: d.flag } },
-      { $set: d },
+      { submissionRef: { $eq: doc.submissionRef }, auditVersion: { $eq: doc.auditVersion }, flag: { $eq: doc.flag } },
+      { $set: doc },
       { upsert: true },
     );
   }
