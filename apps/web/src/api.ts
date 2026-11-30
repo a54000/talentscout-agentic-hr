@@ -86,6 +86,7 @@ export interface AuditDecision {
 }
 export interface AuditDetail extends Omit<AuditRow, "openFlags"> {
   version: number;
+  historical?: boolean;
   cv: { result: string; reason?: string; fileLost?: boolean; action?: string };
   actions?: string[];
   deductions?: { check: string; points: number; why: string }[];
@@ -198,7 +199,9 @@ export class Api {
     return this.call<{ by: string; rows: ScoreRow[] }>(`/audits/scorecard?by=${by}`);
   }
   cleanup() {
-    return this.call<{ total: number; byRecruiter: Record<string, number> }>(`/audits/cleanup`);
+    return this.call<{ total: number; byReason: { file_lost: number; never_attached: number }; byRecruiter: Record<string, number> }>(
+      `/audits/cleanup`,
+    );
   }
   listRequirements(params: { q?: string; status?: string; page?: number }) {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));

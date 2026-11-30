@@ -14,7 +14,7 @@ export function Scorecard({ api }: { api: Api }) {
   return (
     <section className="card" aria-labelledby="score-heading">
       <h2 id="score-heading">{api.user?.role === "recruiter" ? "My scorecard" : "Recruiter scorecards"}</h2>
-      <p className="note">For review and coaching only. Submissions whose CV was lost with the old server are not counted.</p>
+      <p className="note">For review and coaching only. Submissions from before the audit went live are not counted.</p>
       <div className="filters">
         <select aria-label="Period" value={by} onChange={(e) => setBy(e.target.value as "week" | "month")}>
           <option value="week">By week</option>

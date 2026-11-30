@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
-AUDIT_VERSION = "audit@0.2"  # 0.2: submittedAt (TS-E7-05)
+AUDIT_VERSION = "audit@0.3"  # 0.2: submittedAt (TS-E7-05); 0.3: go-live date (historical submissions)
 
 # FR-AUD-6 default weights; configurable per deployment.
 DEFAULT_WEIGHTS = {
@@ -49,9 +49,10 @@ REQUIRED_FIELDS = {
 class AuditConfig:
     weights: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
     review_below: int = 60  # FR-AUD-8: score below this goes to the lead's queue (PO default)
-    # BR-13: CVs of submissions created before this date were lost with the old EC2 host; such
-    # records are invalid but not counted against the recruiter (PO default: the restore date).
-    cv_lost_before: date = date(2026, 11, 27)
+    # BR-13 (PO, 2026-11-30): submissions created before the audit went live are history. They are
+    # audited, but not put in the lead's queue or counted in scorecards; the ones without a CV are
+    # listed once in the clean-up report. From this date on, every rule applies in full.
+    live_from: date = date(2026, 12, 1)
 
 
 # --- requirement constraints ----------------------------------------------------------------------
@@ -89,9 +90,8 @@ def cv_check(sub: dict[str, Any], cfg: AuditConfig) -> dict[str, Any]:
     status = parse.get("status")
     if not has_ref or status == "not_available":
         reason = "no_cv_attached" if not has_ref else parse.get("reason", "file_missing")
-        created = _created(sub)
-        lost = has_ref and reason == "file_missing" and created is not None and created < cfg.cv_lost_before
-        return {"result": "invalid_no_cv", "reason": reason, "fileLost": bool(lost)}
+        # A CV reference whose file is gone (lost with the old EC2 host) vs a CV never attached.
+        return {"result": "invalid_no_cv", "reason": reason, "fileLost": has_ref and reason == "file_missing"}
     if status == "needs_review":
         return {"result": "unreadable", "reason": parse.get("reason", ""), "action": "readable_cv_needed"}
     return {"result": "ok"}
@@ -209,6 +209,9 @@ def audit_submission(
         "recruiterEmail": (sub.get("submittedBy") or {}).get("recruiterEmail", ""),
         "cvFileSha256": (sub.get("cvParse") or {}).get("fileSha256"),
     }
+    created = _created(sub)
+    historical = created is None or created < cfg.live_from  # before the audit went live (BR-13)
+    base["historical"] = historical
     cv = cv_check(sub, cfg)
     if cv["result"] == "pending":
         return {**base, "status": "pending", "cv": cv}
@@ -218,8 +221,8 @@ def audit_submission(
             "status": "invalid_no_cv",
             "cv": cv,
             "score": None,
-            "toReview": True,
-            "countsForRecruiter": not cv["fileLost"],
+            "toReview": not historical,
+            "countsForRecruiter": not historical,
             "flags": ["missing: CV"],
         }
 
@@ -266,7 +269,7 @@ def audit_submission(
         "deductions": deductions,
         "flags": flags,
         "actions": actions,
-        "toReview": status != "clean" or score < cfg.review_below,
-        "countsForRecruiter": True,
+        "toReview": not historical and (status != "clean" or score < cfg.review_below),
+        "countsForRecruiter": not historical,
         "pendingChecks": sorted(k for k in cfg.weights if k not in checks),
     }

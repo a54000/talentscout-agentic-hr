@@ -41,6 +41,6 @@ If the sprint runs tight, **TS-E3-01** slips to Sprint 5 first: the audit does n
 
 ## What is needed from you (PO) during Sprint 4
 
-1. Before TS-E7-05: agree the review threshold (default score < 60) and the `AUDIT_CV_LOST_BEFORE` date (default: the ATS restore date, 2026-11-27).
+1. Before TS-E7-05: agree the review threshold (default score < 60) and the go-live date `AUDIT_LIVE_FROM` (2026-12-01; agreed 2026-11-30 after the first live audit showed 8,898 historical submissions that never had a CV; it replaces the earlier `AUDIT_CV_LOST_BEFORE`).
 2. After TS-E7-01: review 10 audit results on synthetic data ("would a lead flag this?").
 3. Still open: EC2 uploads copy (R-13), TalentScout login (runbook K), WhatsApp reports (runbook I), recruiter baseline (TS-E0-08).

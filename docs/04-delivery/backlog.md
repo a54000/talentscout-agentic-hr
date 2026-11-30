@@ -830,9 +830,9 @@ Acceptance criteria:
 - Given a recruiter, then the scorecard shows submissions, average score, mismatch and duplicate rates and confirmed flags per week and month
 - Given a recruiter user, then they see only their own scorecard and flags
 - Given invalid_no_cv submissions, then they appear in the lead queue and in the recruiter's missing-CV rate
-- Given a submission created before AUDIT_CV_LOST_BEFORE whose CV file is missing, then it is marked file lost, listed once in the lead's clean-up report and excluded from the scorecard
+- Given a submission created before AUDIT_LIVE_FROM (the audit go-live date) without a CV, then it is listed once in the lead's clean-up report (file lost or never attached) and excluded from the queue and scorecard
 
-### TS-E7-06: Golden audit dataset and precision evaluation  (3 pts, Sprint 5, In progress, Jira TS-82)
+### TS-E7-06: Golden audit dataset and precision evaluation  (3 pts, Sprint 5, Done, Jira TS-82)
 
 *As a QA owner I want audit precision measured on labelled submissions so that flag quality is known before leads rely on it.*
 

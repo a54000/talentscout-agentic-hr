@@ -51,8 +51,10 @@ beforeEach(async () => {
     audit(1, { ...experienceMismatch, version: 2 }), // latest version wins
     audit(2), // clean: not in the queue
     audit(3, { status: "invalid_no_cv", score: null, toReview: true, flags: ["missing: CV"], cv: { result: "invalid_no_cv", reason: "no_cv_attached" } }),
-    audit(4, { status: "invalid_no_cv", score: null, toReview: true, flags: ["missing: CV"], countsForRecruiter: false,
-      submittedAt: "2026-05-20 09:00:00", cv: { result: "invalid_no_cv", reason: "file_missing", fileLost: true } }),
+    audit(4, { status: "invalid_no_cv", score: null, toReview: false, flags: ["missing: CV"], countsForRecruiter: false,
+      historical: true, submittedAt: "2026-05-20 09:00:00", cv: { result: "invalid_no_cv", reason: "file_missing", fileLost: true } }),
+    audit(6, { status: "invalid_no_cv", score: null, toReview: false, flags: ["missing: CV"], countsForRecruiter: false,
+      historical: true, submittedAt: "2026-04-02 09:00:00", cv: { result: "invalid_no_cv", reason: "no_cv_attached", fileLost: false } }),
     audit(5, { ...experienceMismatch, requirementRef: "ats:8", recruiterEmail: "other@example.com" }),
   ]; // prettier-ignore
   audits.submissions.set("ats:1", { candidateName: "Synthetic One", currentTitle: "Java Developer", requirementTitle: "Java Developer",
@@ -127,10 +129,10 @@ describe("recruiter scorecard (FR-AUD-9, BR-13)", () => {
     expect((await request(app).get("/api/v1/audits/cleanup").set("Authorization", rec)).status).toBe(403);
   });
 
-  it("CVs lost with EC2 are listed once in the clean-up report, not in the queue or scorecard", async () => {
+  it("submissions from before the go-live date without a CV are listed once for clean-up, not queued or scored", async () => {
     const res = await request(app).get("/api/v1/audits/cleanup").set("Authorization", await as("lead@example.com"));
-    expect(res.body).toMatchObject({ total: 1, byRecruiter: { "rec@example.com": 1 } });
-    expect(res.body.items[0]).toMatchObject({ id: 4, submittedAt: "2026-05-20 09:00:00" });
+    expect(res.body).toMatchObject({ total: 2, byReason: { file_lost: 1, never_attached: 1 }, byRecruiter: { "rec@example.com": 2 } });
+    expect(res.body.items.map((i: { id: number; reason: string }) => [i.id, i.reason]).sort()).toEqual([[4, "file_lost"], [6, "never_attached"]]);
   });
 });
 

@@ -9,7 +9,7 @@ const STATUS: Record<AuditRow["status"], string> = {
 export function AuditQueue({ api, open }: { api: Api; open: (id: number) => void }) {
   const [state, setState] = useState<"open" | "decided" | "all">("open");
   const [data, setData] = useState<{ items: AuditRow[]; total: number } | null>(null);
-  const [lost, setLost] = useState<{ total: number; byRecruiter: Record<string, number> } | null>(null);
+  const [lost, setLost] = useState<Awaited<ReturnType<Api["cleanup"]>> | null>(null);
   const [error, setError] = useState("");
   const isLead = api.user?.role !== "recruiter";
 
@@ -57,7 +57,10 @@ export function AuditQueue({ api, open }: { api: Api; open: (id: number) => void
       )}
       {isLead && lost && lost.total > 0 && (
         <details className="note">
-          <summary>{lost.total} submissions whose CV was lost with the old server (not counted against recruiters)</summary>
+          <summary>
+            {lost.total} older submissions without a CV, from before the audit went live (not in this queue or the scorecards):{" "}
+            {lost.byReason.file_lost} lost with the old server, {lost.byReason.never_attached} never attached
+          </summary>
           <ul>{Object.entries(lost.byRecruiter).map(([r, n]) => <li key={r}>{r}: {n}</li>)}</ul>
         </details>
       )}
