@@ -34,19 +34,37 @@ def config_from_env() -> AuditConfig:
     )
 
 
-def audit_key(sub: dict[str, Any], req: dict[str, Any]) -> str:
+def audit_key(sub: dict[str, Any], req: dict[str, Any], detail: bool = False) -> str:
+    """`detail`: the detail-accuracy check (local model) is part of this audit (TS-E7-01)."""
     cv = sub.get("cvParse") or {}
     parts = [AUDIT_VERSION, sub.get("sourceHash"), cv.get("fileSha256"), cv.get("status"),
              req.get("sourceHash"), req.get("constraintsVersion")]  # fmt: skip
+    if detail:
+        from app.audit.detail import PROMPT_VERSION
+
+        parts.append(PROMPT_VERSION)
     return hashlib.sha256(json.dumps(parts, default=str).encode()).hexdigest()[:32]
 
 
 def audit_submissions(
-    store: Any, limit: int, as_of: date | None = None, cfg: AuditConfig | None = None
+    store: Any,
+    limit: int,
+    as_of: date | None = None,
+    cfg: AuditConfig | None = None,
+    router: Any = None,
+    llm_limit: int = 20,
+    audit_sink: Any = None,
 ) -> dict:
+    """`router`: when given, parsed CVs also get the detail-accuracy check on the local model,
+    at most `llm_limit` per cycle (the rest wait for the next cycle)."""
+    from app.audit.detail import detail_accuracy
+    from app.audit.events import Audit, new_run_id
+    from app.llm.router import AllRoutesFailed
+
     as_of = as_of or datetime.now(UTC).date()
     cfg = cfg or config_from_env()
-    counts = {"submissions": 0, "audited": 0, "unchanged": 0, "pending": 0, "no_requirement": 0}
+    counts = {"submissions": 0, "audited": 0, "unchanged": 0, "pending": 0, "no_requirement": 0,
+              "detail": 0, "deferred": 0}  # fmt: skip
     statuses: dict[str, int] = {}
     requirements: dict[str, dict[str, Any] | None] = {}
     todo = []
@@ -59,21 +77,42 @@ def audit_submissions(
         if req is None:  # the connector syncs requirements first; a gap is reported, not guessed
             counts["no_requirement"] += 1
             continue
-        key = audit_key(sub, req)
+        wants_detail = router is not None and (sub.get("cvParse") or {}).get("status") == "parsed"
+        key = audit_key(sub, req, wants_detail)
         if (sub.get("auditState") or {}).get("key") == key:
             counts["unchanged"] += 1
             continue
-        todo.append((sub, req, key))
-    for sub, req, key in todo[:limit]:
-        result = audit_submission(sub, req, as_of, cfg)
+        todo.append((sub, req, key, wants_detail))
+    llm_down = False
+    for sub, req, key, wants_detail in todo[:limit]:
+        extra, saved_key = {}, key
+        if wants_detail and not llm_down:
+            if counts["detail"] >= llm_limit:
+                counts["deferred"] += 1  # the model's share of this cycle is used up
+                continue
+            audit = Audit(audit_sink, new_run_id(), "agent:audit") if audit_sink else None
+            try:
+                extra["detail_accuracy"] = detail_accuracy(
+                    sub, store.cv_sections(sub["atsId"]), router, audit
+                )
+                counts["detail"] += 1
+            except AllRoutesFailed:
+                llm_down = True  # Ollama not reachable: rules only now, the model check later
+        if wants_detail and "detail_accuracy" not in extra:
+            saved_key = audit_key(sub, req, detail=False)
+            if (sub.get("auditState") or {}).get("key") == saved_key:
+                counts["unchanged"] += 1  # rules result already saved; no new version until the model runs
+                continue
+        result = audit_submission(sub, req, as_of, cfg, extra_checks=extra)
         if result["status"] == "pending":
             counts["pending"] += 1
             continue
         now = datetime.now(UTC)
-        store.save_audit(sub["atsId"], {**result, "auditKey": key, "auditedAt": now},
-                         {"key": key, "status": result["status"], "score": result.get("score"),
+        store.save_audit(sub["atsId"], {**result, "auditKey": saved_key, "auditedAt": now},
+                         {"key": saved_key, "status": result["status"], "score": result.get("score"),
                           "toReview": result.get("toReview"), "at": now})  # fmt: skip
         counts["audited"] += 1
         statuses[result["status"]] = statuses.get(result["status"], 0) + 1
     counts["remaining"] = max(0, len(todo) - limit)
+    counts["modelDown"] = llm_down
     return {**counts, "statuses": statuses}

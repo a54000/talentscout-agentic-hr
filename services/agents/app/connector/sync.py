@@ -104,12 +104,14 @@ def parse_cvs(store: Store, uploads_dir: str | None, limit: int) -> dict[str, An
     return {**counts, "reasons": reasons}
 
 
-def log_audit(store: Store, limit: int) -> None:
-    """TS-E7-04: audit new or changed submissions. Counts only in the log; never stops the sync."""
+def log_audit(store: Store, limit: int, router: Any = None, llm_limit: int = 20, sink: Any = None) -> None:
+    """TS-E7-04/E7-01: audit new or changed submissions. Counts only in the log; never stops the sync."""
     from app.audit.pipeline import audit_submissions
 
     try:
-        log.info("audit %s", json.dumps(audit_submissions(store, limit)))
+        stats = audit_submissions(store, limit, router=router if sink else None, llm_limit=llm_limit,
+                                  audit_sink=sink)  # fmt: skip
+        log.info("audit %s", json.dumps(stats))
     except Exception as exc:
         log.error("audit failed: %s", type(exc).__name__)
 
@@ -163,6 +165,8 @@ def _settings() -> dict[str, Any]:
         "embed_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_EMBED_LIMIT", "100"))),
         # Submissions audited per cycle (TS-E7-04); rules only, so cheap. 0 turns the audit off.
         "audit_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_AUDIT_LIMIT", "2000"))),
+        # Detail-accuracy checks on the local model per cycle (TS-E7-01); 0 = rules only.
+        "audit_llm_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_AUDIT_LLM_LIMIT", "20"))),
     }
 
 
@@ -180,11 +184,16 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     cfg = _settings()
     store = MongoStore(cfg["mongo"], cfg["db"])
-    router = None
-    if cfg["embed_limit"]:
+    router = sink = None
+    if cfg["embed_limit"] or cfg["audit_llm_limit"]:
         from app.llm.router import router_from_settings
 
         router = router_from_settings()
+    if cfg["audit_llm_limit"]:
+        from app.audit.events import MongoAuditSink
+
+        # Every model call of the audit is recorded (TS-E1-06); without the sink, rules only.
+        sink = MongoAuditSink(cfg["mongo"], os.getenv("AGENTS_AUDIT_DB", "talentscout_audit"))
     while True:
         try:
             with AtsSource(cfg["dsn"]) as source:
@@ -201,8 +210,9 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as exc:  # a parse problem never stops the sync
                     log.error("cv-parse failed: %s", type(exc).__name__)
             if cfg["audit_limit"]:
-                log_audit(store, cfg["audit_limit"])
-            if router is not None:
+                log_audit(store, cfg["audit_limit"], router if cfg["audit_llm_limit"] else None,
+                          cfg["audit_llm_limit"], sink)  # fmt: skip
+            if router is not None and cfg["embed_limit"]:
                 log_embedding(store, router, cfg["embed_limit"])
             beat(HEARTBEAT)
         if args.once:
