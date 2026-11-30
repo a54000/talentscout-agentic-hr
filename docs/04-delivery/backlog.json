@@ -578,7 +578,7 @@
         "Given Docker is running, when I run docker compose up, then web, api, agents, mongo and redis start and health checks pass",
         "Given Ollama runs natively, when the agents service starts, then it reaches Ollama via host.docker.internal"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-22"
     },
