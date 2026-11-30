@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.14
-# 1.14+ is needed for symbolic --chmod (a=rX); older builders silently drop the x bit on folders.
 # Build context: repository root (npm workspaces).
 # The build stage outputs JS/static files, the same for every platform: build natively, reuse everywhere.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
@@ -19,7 +17,8 @@ COPY --chmod=a=rX,u+w package.json package-lock.json ./
 COPY --chmod=a=rX,u+w apps/api/package.json apps/api/
 COPY --chmod=a=rX,u+w apps/web/package.json apps/web/
 RUN npm ci -w @talentscout/api --omit=dev --no-audit --no-fund && npm cache clean --force
-COPY --from=build --chmod=a=rX,u+w /repo/apps/api/dist apps/api/dist
+COPY --from=build /repo/apps/api/dist apps/api/dist
+RUN chmod -R u=rwX,go=rX apps/api/dist   # not COPY --chmod=a=rX: see services/agents/Dockerfile
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:4000/api/v1/health || exit 1
