@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.14
+# 1.14+ is needed for symbolic --chmod (a=rX); older builders silently drop the x bit on folders.
 # WhatsApp relay for the ATS reports (TS-EA-14). Uses Debian's Chromium, which also runs on arm64 (M2 Mac).
 FROM node:22-bookworm-slim
 RUN apt-get update \

@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.14
+# 1.14+ is needed for symbolic --chmod (a=rX); older builders silently drop the x bit on folders.
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app

@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.14
+# 1.14+ is needed for symbolic --chmod (a=rX); older builders silently drop the x bit on folders.
 # Build context: repository root (npm workspaces).
 # The build stage outputs JS/static files, the same for every platform: build natively, reuse everywhere.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
