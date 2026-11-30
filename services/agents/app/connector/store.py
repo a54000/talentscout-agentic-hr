@@ -141,7 +141,7 @@ class MongoStore:
 
     def requirement(self, ref: str) -> dict[str, Any] | None:
         projection = {"_id": 0, "externalRef": 1, "sourceHash": 1, "constraints": 1, "constraintsVersion": 1,
-                      "analysis.constraints": 1}  # fmt: skip
+                      "analysis.constraints": 1, "analysis.must_have": 1}  # fmt: skip
         return self.db["requirements"].find_one({"externalRef": {"$eq": ref}}, projection)
 
     def cv_sections(self, ats_id: int) -> list[dict[str, Any]]:

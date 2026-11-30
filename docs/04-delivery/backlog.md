@@ -513,7 +513,7 @@ Acceptance criteria:
 - Given any replan, then the mandatory constraints in run state equal the original requirement (budget, skills, experience, location, notice)
 - Given fewer than 5 qualify after 3 replans, then the run ends escalated with the funnel, strategies tried and decision options, not failed
 
-### TS-E3-03: Evidence-based matching per mandatory skill  (5 pts, Sprint 4, To do, Jira TS-44)
+### TS-E3-03: Evidence-based matching per mandatory skill  (5 pts, Sprint 4, In progress, Jira TS-44)
 
 *As a recruiter I want each requirement judged with quotes from the resume so that I can trust the score.*
 
@@ -775,7 +775,7 @@ Acceptance criteria:
 
 UC-002: audit every ATS submission against its requirement and CV (must-have evidence, detail accuracy, constraint fit, duplicates, completeness), score it, and give leads a review queue and recruiter scorecards.
 
-### TS-E7-01: Detail-accuracy check: recruiter entries vs CV  (5 pts, Sprint 4, In progress, Jira TS-77)
+### TS-E7-01: Detail-accuracy check: recruiter entries vs CV  (5 pts, Sprint 4, Done, Jira TS-77)
 
 *As a delivery lead I want what the recruiter typed compared with the CV so that wrong experience, company, role, location or skills are caught before the client sees them.*
 

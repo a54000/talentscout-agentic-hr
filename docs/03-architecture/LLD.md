@@ -182,6 +182,12 @@ The result carries `auditVersion` and `cvFileSha256`; TS-E7-04 adds an `auditKey
 - Rules compare entered vs CV: experience (tolerance max(1.5 y, 15%)), current CTC (max(1 LPA, 10%)), notice (15 days), location (city aliases), company and role (word overlap ≥ 50%), key skills (each found in the CV text). Results: `consistent` / `mismatch` (with the CV quote) / `not_in_cv` / `not_entered`; credit 1 / 0 / 0.5.
 - Ollama down: the rules-only audit is saved once with a rules-only key, no further versions until the model runs; then the full audit is added. Every model call is an audit event (no CV text, quotes or replies).
 
+**Must-have evidence (TS-E3-03, `app/audit/musthave.py`).** Runs with the detail check (same per-cycle model limit, same Ollama-down handling):
+- Mandatory skills: the recruiter's `constraints.mandatorySkills` (TS-E1-01) if set, else the Requirement agent's `analysis.must_have`, at most 15. No skills yet → the check is not run (listed in `pendingChecks`).
+- One local-model call (`audit.evidence`, pii=true, prompt `audit-musthave@1.0.0`) over the masked CV: per skill `met` + quote, `not_met` or `unknown`.
+- `met` is kept only if the quote is in the CV **and** names the skill (ATS aliases via `mentions`, plus `EXTRA_ALIASES`, e.g. EKS → Kubernetes, VPC → Networking, failover → Disaster Recovery); otherwise `unknown` for a human. A skill the CV does not show is never `met` (BR-7). Credit met 1 / unknown 0.5 / not_met 0, weight 40; `not_met` skills are flagged.
+- Retrieval: the whole masked CV fits the prompt (≤ 12,000 characters), so `resume_chunks` vector search is not needed here yet; it serves UC-001 candidate search.
+
 ### feedback_memory (long-term memory, Sprint 4)
 `{ roleFamily, text, embedding, sourceApprovalId, createdAt }`
 
