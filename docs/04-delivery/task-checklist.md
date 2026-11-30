@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 39 | 3 | 0 | 45 | 1 | 88 |
+| 40 | 3 | 0 | 44 | 1 | 88 |
 
 ## Your actions (outside the backlog)
 
@@ -77,7 +77,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E7-02 Constraint fit, completeness and quality score**: Each submission scored 0-100 with every deduction explained, so that I can prioritise reviews. _(3 pts, owner: Claude, Jira TS-78)_
 - [x] **TS-E7-03 Duplicate detection across recruiters**: The same candidate submitted by different recruiters linked, so that duplicates are not counted twice or sent twice to a client. _(3 pts, owner: Claude, Jira TS-79)_
 - [x] **TS-E7-04 Audit records and automatic audit on sync**: Every new or changed submission audited automatically, so that nothing slips through. _(3 pts, owner: Claude, Jira TS-80)_
-- [ ] **TS-E7-05 Lead review queue and recruiter scorecard** **[In progress]**: A queue of flagged submissions and a scorecard per recruiter, so that I can coach recruiters with evidence. _(5 pts, owner: Claude, Jira TS-81)_
+- [x] **TS-E7-05 Lead review queue and recruiter scorecard**: A queue of flagged submissions and a scorecard per recruiter, so that I can coach recruiters with evidence. _(5 pts, owner: Claude, Jira TS-81)_
 
 ## Sprint 5 - Audit quality and verification groundwork (2027-02-15 → 2027-02-26)
 
@@ -86,7 +86,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [ ] **TS-E3-05 Live run view over SSE (dashboard part 1)**: To watch the agents plan, act and replan, so that I understand what they are doing. _(3 pts, owner: Claude, Jira TS-46)_
 - [ ] **TS-E3-06 Human approval gate for shortlist and escalation**: To approve or reject each shortlisted candidate with a reason, so that I remain accountable. _(6 pts, owner: Claude, Jira TS-47)_
 - [ ] **TS-E5-02 PII masking and local-only routing enforcement**: PII masked and kept local, so that we comply with DPDP and provider terms. _(3 pts, owner: Claude, Jira TS-54)_
-- [ ] **TS-E7-06 Golden audit dataset and precision evaluation**: Audit precision measured on labelled submissions, so that flag quality is known before leads rely on it. _(3 pts, owner: Claude, Jira TS-82)_
+- [ ] **TS-E7-06 Golden audit dataset and precision evaluation** **[In progress]**: Audit precision measured on labelled submissions, so that flag quality is known before leads rely on it. _(3 pts, owner: Claude, Jira TS-82)_
 - [ ] **TS-E8-01 Harden the WhatsApp relay and add inbound messages**: The ATS WhatsApp relay secured and able to report replies, so that verification can use it safely. _(5 pts, owner: Claude, Jira TS-83)_
 - [ ] **TS-E8-02 Opt-out and contact-consent registry**: STOP to end all messages, so that I am not contacted again. _(3 pts, owner: Claude, Jira TS-84)_
 

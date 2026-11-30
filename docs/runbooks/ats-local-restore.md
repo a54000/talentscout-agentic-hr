@@ -385,9 +385,9 @@ TalentScout has its own logins (separate from the ATS). Roles: `recruiter`, `del
    ```bash
    docker compose up -d --build mongo api
    ```
-3. Create the first admin. The password is read from the environment, so type it at the prompt rather than on the command line:
+3. Create the first admin. The password is read from the environment, so type it at the prompt rather than on the command line (zsh, the macOS default shell; check with `echo ${#ADMIN_PASSWORD}` that it is 12 or more):
    ```bash
-   read -rs -p "Admin password (12+ chars): " ADMIN_PASSWORD && export ADMIN_PASSWORD
+   read -rs "ADMIN_PASSWORD?Admin password (12+ chars): " && echo && export ADMIN_PASSWORD
    ```
    ```bash
    docker compose exec -e ADMIN_EMAIL=you@hrgp.in -e ADMIN_PASSWORD api node apps/api/dist/cli/create-admin.js
