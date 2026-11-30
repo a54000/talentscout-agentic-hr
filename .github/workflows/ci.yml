@@ -178,7 +178,9 @@ jobs:
         run: ops/dev/stack_check.sh
       - name: Logs on failure (only CI values, no real secrets)
         if: failure()
-        run: docker compose ps -a && docker compose logs --tail 80
+        run: |
+          docker compose ps -a && docker compose logs --tail 80
+          docker compose run --rm --no-deps --entrypoint sh mongo-setup -c 'id; pwd; ls -la /app /app/app /app/app/db; python -c "import sys, app, app.db; print(sys.path, app.__path__, app.db.__path__)"' || true
 
   docs:
     name: backlog docs and shell scripts
