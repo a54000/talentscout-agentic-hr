@@ -1,8 +1,12 @@
 """Evidence-based must-have check: one verdict per mandatory skill, with a CV quote (TS-E3-03, FR-AGT-6).
 
 - Mandatory skills: the recruiter's list (TS-E1-01) if set, else the Requirement agent's must-have.
-- The local model (task `audit.evidence`, pii=True) reads the masked CV and returns, per skill,
-  `met` with a quote, `not_met` or `unknown`.
+- First, deterministically: a CV line that names the skill (ATS aliases plus EXTRA_ALIASES) makes it
+  `met` with that line as the quote; lines describing work are preferred over the skills list, and
+  the section is recorded so a lead can see how strong the evidence is (`source: cv_text`).
+- Only the skills the CV does not name go to the local model (task `audit.evidence`, pii=True),
+  which returns `met` with a quote, `not_met` or `unknown` (`source: model`). Measured on the
+  labelled set (TS-E7-06), llama3.1:8b alone marked 7% of listed skills `not_met` and 35% `unknown`.
 - `met` is kept only if the quote is found in the CV AND names the skill (the ATS skill aliases,
   plus a few common ones below). Otherwise it becomes `unknown`, for a human: a skill the CV does
   not show can never come out as `met` (BR-7). Skills the model leaves out are `unknown`.
@@ -21,7 +25,7 @@ from app.llm.router import LLMRequest
 from app.tools.parsers import mentions
 
 TASK = "audit.evidence"
-PROMPT_VERSION = "audit-musthave@1.0.0"
+PROMPT_VERSION = "audit-musthave@1.1.0"  # 1.1: CV lines that name a skill first; model only for the rest
 PROMPT = (Path(__file__).parent / "prompts" / "musthave.v1.md").read_text()
 CREDIT = {"met": 1.0, "unknown": 0.5, "not_met": 0.0}
 MAX_SKILLS = 15
@@ -81,6 +85,23 @@ def ground(reply: dict[str, Any], skills: list[str], text: str) -> list[dict[str
     return out
 
 
+EVIDENCE_ORDER = ("experience", "projects", "summary", "certifications", "education", "skills")
+
+
+def find_in_cv(sections: list[dict[str, Any]], skill: str) -> dict[str, str] | None:
+    """The first CV line that names the skill (or a common alias), preferring lines that describe
+    work over the skills list. Deterministic: a skill the CV names is never left to the model."""
+    rank = {name: i for i, name in enumerate(EVIDENCE_ORDER)}
+    for sec in sorted(sections, key=lambda s: rank.get(s.get("name", ""), len(rank))):
+        if sec.get("name") == "header":
+            continue
+        for line in (sec.get("text") or "").splitlines():
+            line = line.strip(" -•\t")
+            if line and names_skill(line, skill):
+                return {"quote": line[:300], "section": sec.get("name", "")}
+    return None
+
+
 def must_have(
     req: dict[str, Any], sections: list[dict[str, Any]], router: Any, audit: Any = None
 ) -> dict | None:
@@ -88,40 +109,64 @@ def must_have(
     skills = mandatory_skills(req)
     if not skills:
         return None
-    text = cv_text(sections)
-    safe = text.replace("</cv>", "&lt;/cv&gt;").replace("<cv>", "&lt;cv&gt;")
-    prompt = PROMPT.format(skills=json.dumps(skills), cv_text=safe)
-    result = router.complete(
-        LLMRequest(
-            task=TASK,
-            pii=True,
-            messages=[{"role": "user", "content": prompt}],
-            json_output=True,
-            max_tokens=900,
+    found = {skill: find_in_cv(sections, skill) for skill in skills}
+    rest = [skill for skill in skills if not found[skill]]
+    model_verdicts: dict[str, dict[str, Any]] = {}
+    if rest:  # only skills the CV does not name: other words, a different alias, or truly missing
+        text = cv_text(sections)
+        safe = text.replace("</cv>", "&lt;/cv&gt;").replace("<cv>", "&lt;cv&gt;")
+        prompt = PROMPT.format(skills=json.dumps(rest), cv_text=safe)
+        result = router.complete(
+            LLMRequest(
+                task=TASK,
+                pii=True,
+                messages=[{"role": "user", "content": prompt}],
+                json_output=True,
+                max_tokens=900,
+            )
         )
-    )
-    if audit:
-        audit.event(
-            "model_call",
-            task=TASK,
-            pii=True,
-            route=result.route,
-            model=result.model,
-            tokensIn=result.tokens_in,
-            tokensOut=result.tokens_out,
-            latencyS=result.latency_s,
-            skippedRoutes=result.attempts,
-            promptVersion=PROMPT_VERSION,
-        )
-    try:
-        reply = json.loads(result.text)
-    except ValueError:
-        reply = {}
-    verdicts = ground(reply if isinstance(reply, dict) else {}, skills, text)
+        if audit:
+            audit.event(
+                "model_call",
+                task=TASK,
+                pii=True,
+                route=result.route,
+                model=result.model,
+                tokensIn=result.tokens_in,
+                tokensOut=result.tokens_out,
+                latencyS=result.latency_s,
+                skippedRoutes=result.attempts,
+                promptVersion=PROMPT_VERSION,
+            )
+        try:
+            reply = json.loads(result.text)
+        except ValueError:
+            reply = {}
+        model_verdicts = {
+            v["skill"]: {**v, "source": "model"}
+            for v in ground(reply if isinstance(reply, dict) else {}, rest, text)
+        }
+    verdicts = [
+        {
+            "skill": skill,
+            "verdict": "met",
+            "quote": found[skill]["quote"],
+            "source": "cv_text",
+            "section": found[skill]["section"],
+        }
+        if found[skill]
+        else model_verdicts[skill]
+        for skill in skills
+    ]
     counts = {v: sum(1 for x in verdicts if x["verdict"] == v) for v in CREDIT}
     if audit:  # counts only
         audit.event(
-            "observation", kind="must_have", skills=len(skills), **counts, promptVersion=PROMPT_VERSION
+            "observation",
+            kind="must_have",
+            skills=len(skills),
+            foundInCv=len(skills) - len(rest),
+            **counts,
+            promptVersion=PROMPT_VERSION,
         )
     missing = [x["skill"] for x in verdicts if x["verdict"] == "not_met"]
     unsure = [x["skill"] for x in verdicts if x["verdict"] == "unknown"]
