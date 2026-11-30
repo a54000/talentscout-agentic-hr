@@ -86,8 +86,8 @@ def test_the_limit_spreads_a_backlog_over_cycles_and_deletes_remove_audits():
 
 def test_po_defaults_and_overrides(monkeypatch):
     cfg = config_from_env()
-    assert (cfg.review_below, cfg.cv_lost_before) == (60, date(2026, 11, 27))
+    assert (cfg.review_below, cfg.live_from) == (60, date(2026, 12, 1))
     monkeypatch.setenv("AUDIT_REVIEW_BELOW", "70")
-    monkeypatch.setenv("AUDIT_CV_LOST_BEFORE", "2026-06-01")
+    monkeypatch.setenv("AUDIT_LIVE_FROM", "2027-01-01")
     cfg = config_from_env()
-    assert (cfg.review_below, cfg.cv_lost_before) == (70, date(2026, 6, 1))
+    assert (cfg.review_below, cfg.live_from) == (70, date(2027, 1, 1))

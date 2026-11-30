@@ -30,7 +30,7 @@ def sub(**over):
         "preferredLocations": [],
         "cv": {"filename": "a.docx", "url": "/uploads/a.docx"},
         "cvParse": {"status": "parsed", "fileSha256": "f1"},
-        "atsCreatedAt": "2026-11-29 10:00:00",
+        "atsCreatedAt": "2026-12-02 10:00:00",  # after the audit went live,
     }
     return {**base, **over}
 
@@ -82,14 +82,21 @@ def test_no_cv_file_is_invalid_with_no_score_and_goes_to_the_lead(cv, parse, rea
     assert out["countsForRecruiter"] is True
 
 
-def test_cvs_lost_with_ec2_are_invalid_but_not_counted_against_the_recruiter():
+def test_submissions_before_the_go_live_date_are_history_not_in_the_queue_or_scorecards():
     lost = sub(
         cvParse={"status": "not_available", "reason": "file_missing"}, atsCreatedAt="2026-05-20 09:00:00"
     )
     out = audit_submission(lost, REQ, AS_OF)
-    assert out["status"] == "invalid_no_cv" and out["cv"]["fileLost"] and out["countsForRecruiter"] is False
-    never = sub(cv=None, cvParse=None, atsCreatedAt="2026-05-20 09:00:00")  # never attached: counts
-    assert audit_submission(never, REQ, AS_OF)["countsForRecruiter"] is True
+    assert out["status"] == "invalid_no_cv" and out["historical"] and out["cv"]["fileLost"]
+    assert (out["toReview"], out["countsForRecruiter"]) == (False, False)
+    never = audit_submission(sub(cv=None, cvParse=None, atsCreatedAt="2026-05-20 09:00:00"), REQ, AS_OF)
+    assert never["cv"] == {"result": "invalid_no_cv", "reason": "no_cv_attached", "fileLost": False}
+    assert (never["historical"], never["toReview"], never["countsForRecruiter"]) == (True, False, False)
+    flagged_old = audit_submission(sub(expectedCtcLpa=34, atsCreatedAt="2026-11-29 10:00:00"), REQ, AS_OF)
+    assert flagged_old["status"] == "flagged" and not flagged_old["toReview"]  # still audited, not queued
+    assert audit_submission(sub(atsCreatedAt=None), REQ, AS_OF)["historical"]  # no date: treated as history
+    new = audit_submission(sub(cv=None, cvParse=None), REQ, AS_OF)  # from the go-live date: the full rule
+    assert (new["historical"], new["toReview"], new["countsForRecruiter"]) == (False, True, True)
 
 
 def test_an_unreadable_cv_is_valid_and_asks_for_a_readable_copy():

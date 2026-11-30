@@ -76,16 +76,22 @@ export function auditsRouter(auth: AuthService, repo: AuditRepo) {
     res.json({ by, rows: scorecard(audits, decisions, by) });
   });
 
-  /** BR-13: submissions whose CV was lost with the old EC2 host, listed once for clean-up. */
+  /** BR-13: submissions from before the audit went live that have no CV, listed once for clean-up:
+   * the file was lost with the old EC2 host, or no CV was ever attached. Not in the queue or scorecards. */
   router.get("/cleanup", lead, async (req, res) => {
-    const lost = (await repo.latest(await scopeFor(req.user!, repo))).filter((a) => a.cv?.fileLost);
-    const info = await repo.info(lost.map((a) => a.submissionRef));
+    const old = (await repo.latest(await scopeFor(req.user!, repo))).filter((a) => a.historical && a.status === "invalid_no_cv");
+    const info = await repo.info(old.slice(0, 500).map((a) => a.submissionRef));
     const byRecruiter: Record<string, number> = {};
-    for (const a of lost) byRecruiter[a.recruiterEmail] = (byRecruiter[a.recruiterEmail] ?? 0) + 1;
+    const byReason = { file_lost: 0, never_attached: 0 };
+    for (const a of old) {
+      byRecruiter[a.recruiterEmail] = (byRecruiter[a.recruiterEmail] ?? 0) + 1;
+      byReason[a.cv?.fileLost ? "file_lost" : "never_attached"] += 1;
+    }
     res.json({
-      total: lost.length, byRecruiter,
-      items: lost.slice(0, 500).map((a) => ({ id: Number(a.submissionRef.split(":")[1]), recruiterEmail: a.recruiterEmail,
-        submittedAt: a.submittedAt ?? null, ...(info.get(a.submissionRef) ?? {}) })),
+      total: old.length, byReason, byRecruiter,
+      items: old.slice(0, 500).map((a) => ({ id: Number(a.submissionRef.split(":")[1]), recruiterEmail: a.recruiterEmail,
+        submittedAt: a.submittedAt ?? null, reason: a.cv?.fileLost ? "file_lost" : "never_attached",
+        ...(info.get(a.submissionRef) ?? {}) })),
     }); // prettier-ignore
   });
 

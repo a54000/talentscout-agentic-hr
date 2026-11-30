@@ -42,7 +42,10 @@ export function AuditDetail({ api, id, back }: { api: Api; id: number; back: () 
       <p className="note">{a.requirementTitle} · {a.client} · submitted by {a.recruiterEmail} · audit v{a.version}</p>
       <p><strong>Score:</strong> {a.score ?? "not scored"} · <strong>Status:</strong> {a.status.replace(/_/g, " ")}</p>
       {a.status === "invalid_no_cv" && (
-        <p className="error">No CV file{a.cv.fileLost ? " (lost with the old server; not counted against the recruiter)" : ""}: every submission needs a CV (BR-13).</p>
+        <p className="error">
+          No CV file{a.cv.fileLost ? " (lost with the old server)" : ""}: every submission needs a CV (BR-13).
+          {a.historical && " Submitted before the audit went live, so it is not counted against the recruiter."}
+        </p>
       )}
       {(a.actions ?? []).includes("readable_cv_needed") && <p className="note">The CV could not be read: ask the recruiter for a readable copy.</p>}
 

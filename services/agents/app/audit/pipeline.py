@@ -25,12 +25,12 @@ from app.audit.checks import AUDIT_VERSION, AuditConfig, audit_submission
 
 
 def config_from_env() -> AuditConfig:
-    """PO defaults (2026-11-30) unless set: review below 60; CVs lost before 2026-11-27."""
+    """PO defaults (2026-11-30) unless set: review below 60; the audit is live from 2026-12-01."""
     defaults = AuditConfig()
-    lost = os.getenv("AUDIT_CV_LOST_BEFORE")
+    live = os.getenv("AUDIT_LIVE_FROM")
     return AuditConfig(
         review_below=int(os.getenv("AUDIT_REVIEW_BELOW", str(defaults.review_below))),
-        cv_lost_before=date.fromisoformat(lost) if lost else defaults.cv_lost_before,
+        live_from=date.fromisoformat(live) if live else defaults.live_from,
     )
 
 

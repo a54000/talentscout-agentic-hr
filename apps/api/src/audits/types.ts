@@ -14,6 +14,7 @@ export interface AuditDoc {
   actions?: string[];
   toReview: boolean;
   countsForRecruiter: boolean;
+  historical?: boolean; // submitted before the audit went live (AUDIT_LIVE_FROM): not queued, not scored for recruiters
   cv: { result: string; reason?: string; fileLost?: boolean; action?: string };
   checks?: Record<string, Record<string, unknown> & { credit: number; why?: string }>;
   deductions?: { check: string; points: number; why: string }[];

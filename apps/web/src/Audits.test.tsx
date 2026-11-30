@@ -39,7 +39,7 @@ const lead = () =>
     "GET /health": () => [200, { status: "ok" }],
     "POST /auth/refresh": () => [200, { accessToken: "t", user: LEAD }],
     "GET /audits/queue": () => [200, { items: [ROW], total: 1, pageSize: 50 }],
-    "GET /audits/cleanup": () => [200, { total: 3, byRecruiter: { "rec@example.com": 3 } }],
+    "GET /audits/cleanup": () => [200, { total: 3, byReason: { file_lost: 2, never_attached: 1 }, byRecruiter: { "rec@example.com": 3 } }],
     "GET /audits/7": () => [200, detail()],
     "POST /audits/7/decisions": (init) => {
       decisions = [{ ...JSON.parse(String(init.body)), by: "u2", at: "2026-11-30T10:00:00Z" }];
@@ -56,7 +56,7 @@ describe("review queue (TS-E7-05)", () => {
     expect(await screen.findByRole("heading", { name: "Review queue" })).toBeInTheDocument();
     expect(await screen.findByText("Synthetic One")).toBeInTheDocument();
     expect(screen.getByText(/1 to decide/)).toBeInTheDocument();
-    expect(await screen.findByText(/3 submissions whose CV was lost/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 older submissions without a CV/)).toHaveTextContent("2 lost with the old server, 1 never attached");
   });
 
   it("shows the recruiter's entry next to the CV fact and records the lead's decision with a reason", async () => {
