@@ -172,7 +172,9 @@ A submission is a `candidates` document with a `requirementRef`. Deterministic c
 3. **Constraint fit:** expected CTC vs `budgetMaxLpa`, notice (days, or serving notice by last working day) vs `noticeMaxDays`, location (incl. preferred locations, city aliases; remote roles always fit) vs `locations` → `within` / `outside` / `unknown` (credit 1 / 0 / 0.5). Recruiter-entered constraints win over the JD analysis field by field (BR-2).
 4. **Score:** default weights must-have 40, detail accuracy 25, constraint fit 20, duplicates 10, completeness 5, normalised over the checks that have a result; checks not built yet are listed in `pendingChecks`. Each deduction: `{check, points, why}`. Status: `invalid_no_cv` > `incomplete` > `flagged` (any flag or score < `review_below`, default 60) > `clean`.
 
-The result carries `auditVersion`, `sourceHash` and `cvFileSha256`, so TS-E7-04 can audit each submission version once.
+The result carries `auditVersion` and `cvFileSha256`; TS-E7-04 adds an `auditKey` (a hash of the audit version, the submission's fingerprint, its CV and its requirement), so each submission version is audited once.
+
+**Automatic audit (TS-E7-04, `app/audit/pipeline.py`).** Runs in the connector loop after CV parsing, up to `AGENTS_CONNECTOR_AUDIT_LIMIT` (default 2,000) submissions per 5-minute cycle, so a new submission is audited within one cycle (KPI-7: within 1 hour). `auditKey` = hash(audit version, submission `sourceHash`, `cvParse.fileSha256` and `status`, requirement `sourceHash` and `constraintsVersion`); unchanged key → skipped, changed → a new version in `submission_audits` (`submissionRef` + `version` unique; history kept) and `auditState` on the candidate (TalentScout-owned). `pending` is not saved, so it is retried. Audit records hold refs, checks and the recruiter's email, never contact details or CV text; they are deleted with the candidate. The contract test proves the ATS tables are unchanged by sync + audit (row checksums).
 
 ### feedback_memory (long-term memory, Sprint 4)
 `{ roleFamily, text, embedding, sourceApprovalId, createdAt }`

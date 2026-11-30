@@ -104,6 +104,16 @@ def parse_cvs(store: Store, uploads_dir: str | None, limit: int) -> dict[str, An
     return {**counts, "reasons": reasons}
 
 
+def log_audit(store: Store, limit: int) -> None:
+    """TS-E7-04: audit new or changed submissions. Counts only in the log; never stops the sync."""
+    from app.audit.pipeline import audit_submissions
+
+    try:
+        log.info("audit %s", json.dumps(audit_submissions(store, limit)))
+    except Exception as exc:
+        log.error("audit failed: %s", type(exc).__name__)
+
+
 def log_embedding(store: Store, router: Any, limit: int) -> None:
     """TS-E2-02: chunk and embed on the local Ollama. Counts only in the log; never stops the sync."""
     from app.config import get_settings
@@ -151,6 +161,8 @@ def _settings() -> dict[str, Any]:
         "parse_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_PARSE_LIMIT", "200"))),
         # Candidates chunked and embedded per cycle on the local Ollama (TS-E2-02); 0 turns it off.
         "embed_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_EMBED_LIMIT", "100"))),
+        # Submissions audited per cycle (TS-E7-04); rules only, so cheap. 0 turns the audit off.
+        "audit_limit": max(0, int(os.getenv("AGENTS_CONNECTOR_AUDIT_LIMIT", "2000"))),
     }
 
 
@@ -188,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
                     log.info("cv-parse %s", json.dumps(parse_cvs(store, cfg["uploads"], cfg["parse_limit"])))
                 except Exception as exc:  # a parse problem never stops the sync
                     log.error("cv-parse failed: %s", type(exc).__name__)
+            if cfg["audit_limit"]:
+                log_audit(store, cfg["audit_limit"])
             if router is not None:
                 log_embedding(store, router, cfg["embed_limit"])
             beat(HEARTBEAT)

@@ -27,6 +27,9 @@ class Store(Protocol):
         self, ref: str, upserts: list[dict[str, Any]], keep: set[str] | None = None
     ) -> int: ...
     def save_chunk_state(self, ats_id: int, state: dict[str, Any] | None) -> None: ...
+    def submissions_for_audit(self) -> list[dict[str, Any]]: ...
+    def requirement(self, ref: str) -> dict[str, Any] | None: ...
+    def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None: ...
 
 
 def _now() -> datetime:
@@ -45,6 +48,10 @@ class MongoStore:
         self.db["candidates"].create_index([("requirementRef", ASCENDING), ("status", ASCENDING)])
         self.db["resume_chunks"].create_index([("candidateRef", ASCENDING)])
         self.db["resume_chunks"].create_index([("chunkKey", ASCENDING)], unique=True)
+        audits = self.db["submission_audits"]  # TS-E7-04: one document per audited submission version
+        audits.create_index([("submissionRef", ASCENDING), ("version", ASCENDING)], unique=True)
+        audits.create_index([("requirementRef", ASCENDING), ("status", ASCENDING)])
+        audits.create_index([("recruiterEmail", ASCENDING), ("auditedAt", ASCENDING)])
 
     def close(self) -> None:
         self._client.close()
@@ -70,6 +77,7 @@ class MongoStore:
         if table == "candidates":
             for derived in CANDIDATE_DERIVED:
                 self.db[derived].delete_many({"candidateRef": {"$in": refs}})
+            self.db["submission_audits"].delete_many({"submissionRef": {"$in": refs}})
         return self.db[COLLECTION[table]].delete_many({"externalRef": {"$in": refs}}).deleted_count
 
     def candidates_with_cv(self) -> list[dict[str, Any]]:
@@ -118,6 +126,31 @@ class MongoStore:
         update = {"$set": {"chunkState": state}} if state else {"$unset": {"chunkState": ""}}
         self.db["candidates"].update_one({"atsId": {"$eq": ats_id}}, update)
 
+    # --- submission audits (TS-E7-04) ---
+    _AUDIT_FIELDS = ["atsId", "externalRef", "requirementRef", "sourceHash", "atsCreatedAt", "submittedBy",
+                     "currentTitle", "totalExperienceYears", "noticeDays", "servingNotice", "lastWorkingDay",
+                     "expectedCtcLpa", "currentCtcLpa", "location", "preferredLocations", "cv",
+                     "cvParse.status", "cvParse.reason", "cvParse.fileSha256", "auditState"]  # fmt: skip
+
+    def submissions_for_audit(self) -> list[dict[str, Any]]:
+        """Submissions (candidates linked to a requirement), without contact details or CV text."""
+        projection = {f: 1 for f in self._AUDIT_FIELDS} | {"_id": 0}
+        query = {"source": "ats", "requirementRef": {"$type": "string"}}
+        return list(self.db["candidates"].find(query, projection))
+
+    def requirement(self, ref: str) -> dict[str, Any] | None:
+        projection = {"_id": 0, "externalRef": 1, "sourceHash": 1, "constraints": 1, "constraintsVersion": 1,
+                      "analysis.constraints": 1}  # fmt: skip
+        return self.db["requirements"].find_one({"externalRef": {"$eq": ref}}, projection)
+
+    def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None:
+        audits = self.db["submission_audits"]
+        last = audits.find_one({"submissionRef": {"$eq": record["submissionRef"]}}, {"version": 1},
+                               sort=[("version", -1)])  # fmt: skip
+        audits.insert_one({**record, "version": (last or {}).get("version", 0) + 1})
+        # auditState is TalentScout-owned: the connector's $set of synced fields never overwrites it.
+        self.db["candidates"].update_one({"atsId": {"$eq": ats_id}}, {"$set": {"auditState": state}})
+
     def save_run(self, stats: dict[str, Any]) -> None:
         self.db["connector_runs"].insert_one({**stats, "at": _now()})
         self.db["connector_state"].update_one(
@@ -130,6 +163,7 @@ class MemoryStore:
         self.docs: dict[str, dict[int, dict[str, Any]]] = {t: {} for t in COLLECTION}
         self.chunks: dict[str, dict[str, dict[str, Any]]] = {}  # candidateRef -> chunkKey -> chunk
         self.runs: list[dict[str, Any]] = []
+        self.audits: list[dict[str, Any]] = []
 
     def hashes(self, table: str) -> dict[int, str]:
         return {i: d["sourceHash"] for i, d in self.docs[table].items()}
@@ -143,6 +177,7 @@ class MemoryStore:
             removed += self.docs[table].pop(i, None) is not None
             if table == "candidates":
                 self.chunks.pop(f"ats:{i}", None)
+                self.audits = [a for a in self.audits if a["submissionRef"] != f"ats:{i}"]
         return removed
 
     def save_run(self, stats: dict[str, Any]) -> None:
@@ -180,3 +215,16 @@ class MemoryStore:
             doc["chunkState"] = state
         else:
             doc.pop("chunkState", None)
+
+    def submissions_for_audit(self) -> list[dict[str, Any]]:
+        return [dict(d) for d in self.docs["candidates"].values() if d.get("requirementRef")]
+
+    def requirement(self, ref: str) -> dict[str, Any] | None:
+        return next(
+            (dict(d) for d in self.docs["requirements"].values() if d.get("externalRef") == ref), None
+        )
+
+    def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None:
+        version = 1 + sum(1 for a in self.audits if a["submissionRef"] == record["submissionRef"])
+        self.audits.append({**record, "version": version})
+        self.docs["candidates"][ats_id]["auditState"] = state

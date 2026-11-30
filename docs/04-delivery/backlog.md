@@ -786,7 +786,7 @@ Acceptance criteria:
 - Given a field the CV does not mention, then the result is not_in_cv, not mismatch
 - Given real CV text, then extraction runs only on the local model (pii=true)
 
-### TS-E7-02: Constraint fit, completeness and quality score  (3 pts, Sprint 4, In progress, Jira TS-78)
+### TS-E7-02: Constraint fit, completeness and quality score  (3 pts, Sprint 4, Done, Jira TS-78)
 
 *As a delivery lead I want each submission scored 0-100 with every deduction explained so that I can prioritise reviews.*
 
@@ -808,7 +808,7 @@ Acceptance criteria:
 - Given two submissions with the same email or phone, then they are linked as duplicates
 - Given different contact details but same name, company and a CV similarity above the threshold, then they are flagged as possible duplicates for review
 
-### TS-E7-04: Audit records and automatic audit on sync  (3 pts, Sprint 4, To do, Jira TS-80)
+### TS-E7-04: Audit records and automatic audit on sync  (3 pts, Sprint 4, In progress, Jira TS-80)
 
 *As a delivery lead I want every new or changed submission audited automatically so that nothing slips through.*
 

@@ -521,6 +521,12 @@ You should see `cv-embed {"pending": …, "candidates": …, "embedded": …}`; 
    docker compose --profile connector up -d ats-connector
    ```
 
+**M6. Submission audit (TS-E7-04).** After every sync, the connector audits new or changed submissions (candidates linked to a requirement) with rules only; no model, nothing written to the ATS. Results are in TalentScout's `submission_audits` collection. The log shows counts only:
+```bash
+docker compose logs --tail 20 ats-connector | grep " audit "
+```
+For example `audit {"submissions": …, "audited": …, "unchanged": …, "statuses": {"invalid_no_cv": …, "clean": …}}`. The first run audits the whole backlog (up to 2,000 per cycle); later cycles only what changed. Settings (in `docker-compose.yml`, connector `environment`): `AUDIT_REVIEW_BELOW` (default 60), `AUDIT_CV_LOST_BEFORE` (default 2026-11-27), `AGENTS_CONNECTOR_AUDIT_LIMIT` (0 turns it off).
+
 ## N. Synthetic data in a development ATS database (TS-E2-01)
 2,000 fictional candidates for development and demos: the UC-001 "AWS Cloud Architect" funnel (500 → 80 → 25 → 12 → 2, plus candidates a replan finds) and 55 labelled audit submissions for UC-002. Everything is fictional (`@example.com`, phones `9000…`, invented companies).
 
