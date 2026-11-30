@@ -1,0 +1,72 @@
+"""Run state for the supervisor graph (TS-E3-01; LLD section 4, FR-AGT-1/2/4a).
+
+The hiring constraints are frozen at run start (BR-2): every node gets them read-only, and the
+graph checks after each node that they are unchanged.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any, Literal, TypedDict
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Agent = Literal["requirement", "sourcing", "screening", "quality"]
+RunStatus = Literal["running", "awaiting_approval", "escalated", "completed", "failed", "stopped_limit"]
+MAX_REPLANS = 3  # UC-001 step 6: at most 3 replans, then escalate (FR-AGT-5)
+MAX_ITERATIONS = 20  # hard stop for a run that does not converge
+
+
+class FrozenConstraints(BaseModel):
+    """What the recruiter entered (TS-E1-01). Immutable for the whole run (BR-2, FR-AGT-4a)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    min_experience_years: float | None = None
+    max_experience_years: float | None = None
+    locations: tuple[str, ...] = ()
+    work_mode: str | None = None
+    budget_max_lpa: float | None = None
+    notice_max_days: int | None = None
+    mandatory_skills: tuple[str, ...] = ()
+
+    @classmethod
+    def from_requirement(cls, req: dict[str, Any]) -> FrozenConstraints:
+        c = req.get("constraints") or {}
+        return cls(
+            min_experience_years=c.get("minExperienceYears"),
+            max_experience_years=c.get("maxExperienceYears"),
+            locations=tuple(c.get("locations") or ()),
+            work_mode=c.get("workMode"),
+            budget_max_lpa=c.get("budgetMaxLpa"),
+            notice_max_days=c.get("noticeMaxDays"),
+            mandatory_skills=tuple(c.get("mandatorySkills") or ()),
+        )
+
+    def fingerprint(self) -> str:
+        return hashlib.sha256(json.dumps(self.model_dump(), sort_keys=True).encode()).hexdigest()[:16]
+
+
+class PlanStep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    step: int = Field(ge=1)
+    agent: Agent
+    goal: str
+    success_criterion: str
+
+
+class RunState(TypedDict, total=False):
+    run_id: str
+    requirement_ref: str
+    constraints: dict[str, Any]  # FrozenConstraints.model_dump(); checked by fingerprint after every node
+    constraints_fingerprint: str
+    target_shortlist: int
+    plan: list[dict[str, Any]]
+    step_index: int
+    observations: list[dict[str, Any]]  # what each worker reported (counts and verdicts, never CV text)
+    qualified: int  # candidates that meet every mandatory constraint so far
+    bottleneck: str | None
+    replans: int
+    iterations: int
+    status: RunStatus
+    escalation: str | None

@@ -971,7 +971,7 @@
         "Given a requirement, when a run starts, then a plan with steps and success criteria is stored",
         "Given the graph, when visualised, then nodes and conditional edges match the LLD"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-42"
     },

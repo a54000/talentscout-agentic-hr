@@ -491,7 +491,7 @@ Acceptance criteria:
 
 LangGraph supervisor, bottleneck diagnosis, replanning with frozen constraints, escalation, evidence-based matching, approval gate.
 
-### TS-E3-01: LangGraph supervisor graph and state  (5 pts, Sprint 4, To do, Jira TS-42)
+### TS-E3-01: LangGraph supervisor graph and state  (5 pts, Sprint 4, In progress, Jira TS-42)
 
 *As a recruiter I want one goal to trigger a coordinated team of agents so that I do not orchestrate steps myself.*
 

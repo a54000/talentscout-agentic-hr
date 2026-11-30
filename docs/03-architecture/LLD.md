@@ -248,7 +248,9 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | POST | `/v1/runs/{runId}/resume` | Resume after an interrupt with decisions |
 | GET | `/v1/runs/{runId}/events` | SSE stream |
 
-### Graph state (LangGraph, Sprint 3)
+### Graph state (LangGraph, built in Sprint 4: TS-E3-01, `services/agents/app/agents/supervisor/`)
+The drawn graph is generated from the code: [supervisor-graph.md](supervisor-graph.md) (`scripts/draw_supervisor_graph.py`; a test fails if it drifts). Built so far: `RunState` (a subset of the fields below), `FrozenConstraints` (pydantic `frozen=True`; a fingerprint is checked after every worker node, and a worker that returns changed constraints escalates the run), `make_plan` (4 steps, each with agent, goal and success criterion; stored in `runs` as soon as the supervisor makes it), `route_next`, at most 3 replans and 20 iterations, run and thread ids with a checkpointer (in memory; persistent with TS-E3-06). Workers are injected, so each later story replaces one: sourcing and bottleneck strategies (TS-E3-02), screening (TS-E3-03 checks), quality (TS-E3-04), approval with `interrupt()` (TS-E3-06). LangChain's LangSmith cloud tracing is forced off (BR-4).
+
 ```python
 class RunState(TypedDict):
     run_id: str
