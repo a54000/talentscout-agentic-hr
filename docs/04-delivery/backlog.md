@@ -798,7 +798,7 @@ Acceptance criteria:
 - Given a submission with no CV file (no reference, or the file is not on the uploads volume), then the status is invalid_no_cv, no score is computed and no LLM call is made (BR-13)
 - Given a submission whose CV is attached but unreadable (needs_review), then it is valid, the CV-based checks are unknown and the recruiter gets a 'readable CV needed' action
 
-### TS-E7-03: Duplicate detection across recruiters  (3 pts, Sprint 4, In progress, Jira TS-79)
+### TS-E7-03: Duplicate detection across recruiters  (3 pts, Sprint 4, Done, Jira TS-79)
 
 *As a delivery lead I want the same candidate submitted by different recruiters linked so that duplicates are not counted twice or sent twice to a client.*
 
@@ -819,7 +819,7 @@ Acceptance criteria:
 - Given an audit, then no row in the ATS database changes
 - Given the same unchanged submission synced twice, then it is audited once (idempotent)
 
-### TS-E7-05: Lead review queue and recruiter scorecard  (5 pts, Sprint 4, To do, Jira TS-81)
+### TS-E7-05: Lead review queue and recruiter scorecard  (5 pts, Sprint 4, In progress, Jira TS-81)
 
 *As a delivery lead I want a queue of flagged submissions and a scorecard per recruiter so that I can coach recruiters with evidence.*
 

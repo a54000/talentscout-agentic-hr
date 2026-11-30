@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
-AUDIT_VERSION = "audit@0.1"
+AUDIT_VERSION = "audit@0.2"  # 0.2: submittedAt (TS-E7-05)
 
 # FR-AUD-6 default weights; configurable per deployment.
 DEFAULT_WEIGHTS = {
@@ -205,6 +205,7 @@ def audit_submission(
         "auditVersion": AUDIT_VERSION,
         "submissionRef": sub.get("externalRef"),
         "requirementRef": sub.get("requirementRef"),
+        "submittedAt": sub.get("atsCreatedAt"),  # scorecards count by submission date (TS-E7-05)
         "recruiterEmail": (sub.get("submittedBy") or {}).get("recruiterEmail", ""),
         "cvFileSha256": (sub.get("cvParse") or {}).get("fileSha256"),
     }

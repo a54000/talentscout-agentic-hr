@@ -97,9 +97,9 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E3-03 | Evidence-based matching per mandatory skill | 5 | Done |
 | TS-E7-01 | Detail-accuracy check: recruiter entries vs CV | 5 | Done |
 | TS-E7-02 | Constraint fit, completeness and quality score | 3 | Done |
-| TS-E7-03 | Duplicate detection across recruiters | 3 | In progress |
+| TS-E7-03 | Duplicate detection across recruiters | 3 | Done |
 | TS-E7-04 | Audit records and automatic audit on sync | 3 | Done |
-| TS-E7-05 | Lead review queue and recruiter scorecard | 5 | To do |
+| TS-E7-05 | Lead review queue and recruiter scorecard | 5 | In progress |
 
 ## Sprint 5 - Audit quality and verification groundwork
 

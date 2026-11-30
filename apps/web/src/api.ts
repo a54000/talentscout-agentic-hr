@@ -56,6 +56,59 @@ export interface RequirementDetail extends Omit<RequirementRow, "hasConstraints"
   analysisStale: boolean;
 }
 
+/** TS-E7-05: submission audits. */
+export interface AuditRow {
+  id: number;
+  status: "invalid_no_cv" | "incomplete" | "flagged" | "clean";
+  score: number | null;
+  flags: string[];
+  openFlags: number;
+  recruiterEmail: string;
+  submittedAt: string | null;
+  candidateName: string;
+  currentTitle: string;
+  requirementTitle: string;
+  client: string;
+}
+export interface FieldResult {
+  result: "consistent" | "mismatch" | "not_in_cv" | "not_entered";
+  entered?: string | number;
+  cv?: string | number;
+  quote?: string;
+  notInCv?: string[];
+}
+export interface AuditDecision {
+  flag: string;
+  decision: "accept" | "override";
+  reason: string;
+  by: string;
+  at: string;
+}
+export interface AuditDetail extends Omit<AuditRow, "openFlags"> {
+  version: number;
+  cv: { result: string; reason?: string; fileLost?: boolean; action?: string };
+  actions?: string[];
+  deductions?: { check: string; points: number; why: string }[];
+  pendingChecks?: string[];
+  checks?: {
+    detail_accuracy?: { fields: Record<string, FieldResult> };
+    must_have?: { skills: { skill: string; verdict: "met" | "not_met" | "unknown"; quote: string }[] };
+    constraint_fit?: { items: Record<string, { result: string; entered?: unknown; limit?: unknown; why?: string }> };
+    duplicates?: { result: string; duplicateOf?: string; possibleDuplicateOf?: string };
+  };
+  decisions: AuditDecision[];
+}
+export interface ScoreRow {
+  recruiterEmail: string;
+  period: string;
+  submissions: number;
+  averageScore: number | null;
+  mismatchRate: number;
+  duplicateRate: number;
+  missingCvRate: number;
+  confirmedFlags: number;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -132,6 +185,21 @@ export class Api {
     this.user = null;
   }
 
+  auditQueue(state: "open" | "decided" | "all", page = 1) {
+    return this.call<{ items: AuditRow[]; total: number; pageSize: number }>(`/audits/queue?state=${state}&page=${page}`);
+  }
+  getAudit(id: number) {
+    return this.call<AuditDetail>(`/audits/${id}`);
+  }
+  decide(id: number, body: { flag: string; decision: "accept" | "override"; reason: string }) {
+    return this.call<AuditDecision[]>(`/audits/${id}/decisions`, { method: "POST", body: JSON.stringify(body) });
+  }
+  scorecard(by: "week" | "month") {
+    return this.call<{ by: string; rows: ScoreRow[] }>(`/audits/scorecard?by=${by}`);
+  }
+  cleanup() {
+    return this.call<{ total: number; byRecruiter: Record<string, number> }>(`/audits/cleanup`);
+  }
   listRequirements(params: { q?: string; status?: string; page?: number }) {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
     return this.call<{ items: RequirementRow[]; total: number; page: number; pageSize: number }>(`/requirements?${qs}`);

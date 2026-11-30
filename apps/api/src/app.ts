@@ -7,7 +7,9 @@ import type { AuthRepo } from "./auth/repo.js";
 import { AuthService } from "./auth/service.js";
 import type { Config } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import type { AuditRepo } from "./audits/repo.js";
 import { adminRouter } from "./routes/admin.js";
+import { auditsRouter } from "./routes/audits.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 import { requirementsRouter } from "./routes/requirements.js";
@@ -18,6 +20,7 @@ export interface Deps {
   repo: AuthRepo;
   requirements: RequirementRepo;
   agents: AgentClient;
+  audits: AuditRepo;
   now?: () => Date;
 }
 
@@ -42,6 +45,7 @@ export function createApp(config: Config, deps: Deps) {
   app.use("/api/v1/auth", authRouter(auth, { secureCookies: config.NODE_ENV === "production", origins }));
   app.use("/api/v1/admin", adminRouter(auth, deps.repo));
   app.use("/api/v1/requirements", requirementsRouter(auth, deps.requirements, deps.agents));
+  app.use("/api/v1/audits", auditsRouter(auth, deps.audits));
 
   app.use(notFound);
   app.use(errorHandler);
