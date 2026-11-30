@@ -131,3 +131,34 @@ def test_sync_picks_up_new_changed_and_deleted_rows(owner, store):
         # Nothing changed: nothing rewritten.
         stats = sync_once(source, store)
         assert stats["candidates"]["created"] == stats["candidates"]["updated"] == 0
+
+
+def _table_checksums(conn):
+    """md5 over every row of the tables TalentScout reads: any write shows up as a change."""
+    out = {}
+    for table in ("candidates", "requirements"):
+        out[table] = conn.execute(
+            f"SELECT count(*), md5(coalesce(string_agg(t::text, '|' ORDER BY t.id), '')) FROM {table} t"  # noqa: S608 - constant names
+        ).fetchone()
+    return out
+
+
+def test_sync_and_audit_change_no_row_in_the_ats(owner, store):
+    """TS-E7-04 / FR-AUD-7: audits live in TalentScout only."""
+    from app.audit.pipeline import audit_submissions
+    from app.connector.source import AtsSource
+    from app.connector.sync import sync_once
+
+    conn, marker = owner
+    req_id = conn.execute(
+        "INSERT INTO requirements (title, client_name, description, created_by)"
+        " VALUES ('Java Developer','Fictional Bank','5-8 years, Pune',%s) RETURNING id",
+        (marker,),
+    ).fetchone()[0]
+    _insert_candidate(conn, marker, req_id, f"c.{marker}@example.com")  # no CV: invalid_no_cv
+    before = _table_checksums(conn)
+    with AtsSource(READER) as source:
+        assert sync_once(source, store)["ok"]
+    out = audit_submissions(store, limit=10_000)
+    assert out["audited"] >= 1
+    assert _table_checksums(conn) == before

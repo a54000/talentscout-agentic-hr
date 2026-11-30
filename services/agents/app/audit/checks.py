@@ -206,7 +206,6 @@ def audit_submission(
         "submissionRef": sub.get("externalRef"),
         "requirementRef": sub.get("requirementRef"),
         "recruiterEmail": (sub.get("submittedBy") or {}).get("recruiterEmail", ""),
-        "sourceHash": sub.get("sourceHash"),
         "cvFileSha256": (sub.get("cvParse") or {}).get("fileSha256"),
     }
     cv = cv_check(sub, cfg)
