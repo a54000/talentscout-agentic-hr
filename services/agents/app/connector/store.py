@@ -31,6 +31,7 @@ class Store(Protocol):
     def requirement(self, ref: str) -> dict[str, Any] | None: ...
     def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None: ...
     def cv_sections(self, ats_id: int) -> list[dict[str, Any]]: ...
+    def submission_contacts(self) -> list[dict[str, Any]]: ...
 
 
 def _now() -> datetime:
@@ -144,6 +145,14 @@ class MongoStore:
                       "analysis.constraints": 1, "analysis.must_have": 1}  # fmt: skip
         return self.db["requirements"].find_one({"externalRef": {"$eq": ref}}, projection)
 
+    def submission_contacts(self) -> list[dict[str, Any]]:
+        """For duplicate detection only (TS-E7-03): hashed in memory, never stored or logged."""
+        projection = {"_id": 0, "atsId": 1, "externalRef": 1, "requirementRef": 1, "atsCreatedAt": 1,
+                      "currentCompany": 1, "pii.email": 1, "pii.phone": 1, "pii.name": 1}  # fmt: skip
+        return list(
+            self.db["candidates"].find({"source": "ats", "requirementRef": {"$type": "string"}}, projection)
+        )
+
     def cv_sections(self, ats_id: int) -> list[dict[str, Any]]:
         """Masked CV sections (TS-E2-07); the raw CV text is never stored."""
         doc = self.db["candidates"].find_one({"atsId": {"$eq": ats_id}}, {"_id": 0, "cvParse.sections": 1})
@@ -237,3 +246,6 @@ class MemoryStore:
 
     def cv_sections(self, ats_id: int) -> list[dict[str, Any]]:
         return ((self.docs["candidates"].get(ats_id) or {}).get("cvParse") or {}).get("sections") or []
+
+    def submission_contacts(self) -> list[dict[str, Any]]:
+        return [dict(d) for d in self.docs["candidates"].values() if d.get("requirementRef")]

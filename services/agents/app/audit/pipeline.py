@@ -34,11 +34,13 @@ def config_from_env() -> AuditConfig:
     )
 
 
-def audit_key(sub: dict[str, Any], req: dict[str, Any], detail: bool = False) -> str:
+def audit_key(sub: dict[str, Any], req: dict[str, Any], detail: bool = False, dup: dict | None = None) -> str:
     """`detail`: the detail-accuracy check (local model) is part of this audit (TS-E7-01)."""
     cv = sub.get("cvParse") or {}
     parts = [AUDIT_VERSION, sub.get("sourceHash"), cv.get("fileSha256"), cv.get("status"),
              req.get("sourceHash"), req.get("constraintsVersion")]  # fmt: skip
+    if dup:  # TS-E7-03: becoming (or no longer being) a duplicate re-audits
+        parts.append([dup.get("result"), dup.get("duplicateOf"), dup.get("possibleDuplicateOf")])
     if detail:  # the model checks: detail accuracy (TS-E7-01) and must-have evidence (TS-E3-03)
         from app.audit.detail import PROMPT_VERSION as DETAIL
         from app.audit.musthave import PROMPT_VERSION as MUST
@@ -71,6 +73,11 @@ def audit_submissions(
     statuses: dict[str, int] = {}
     requirements: dict[str, dict[str, Any] | None] = {}
     todo = []
+    from app.audit.detail import cv_text
+    from app.audit.duplicates import duplicate_check, find_duplicates
+
+    # Duplicates need every submission at once; contact details are hashed in memory only.
+    dups = find_duplicates(store.submission_contacts(), lambda s: cv_text(store.cv_sections(s["atsId"])))
     for sub in store.submissions_for_audit():
         counts["submissions"] += 1
         ref = sub["requirementRef"]
@@ -81,13 +88,14 @@ def audit_submissions(
             counts["no_requirement"] += 1
             continue
         wants_detail = router is not None and (sub.get("cvParse") or {}).get("status") == "parsed"
-        key = audit_key(sub, req, wants_detail)
+        dup = dups.get(sub["externalRef"])
+        key = audit_key(sub, req, wants_detail, dup)
         if (sub.get("auditState") or {}).get("key") == key:
             counts["unchanged"] += 1
             continue
-        todo.append((sub, req, key, wants_detail))
+        todo.append((sub, req, key, wants_detail, dup))
     llm_down = False
-    for sub, req, key, wants_detail in todo[:limit]:
+    for sub, req, key, wants_detail, dup in todo[:limit]:
         extra, saved_key = {}, key
         if wants_detail and not llm_down:
             if counts["detail"] >= llm_limit:
@@ -105,10 +113,12 @@ def audit_submissions(
                 extra = {}
                 llm_down = True  # Ollama not reachable: rules only now, the model check later
         if wants_detail and "detail_accuracy" not in extra:
-            saved_key = audit_key(sub, req, detail=False)
+            saved_key = audit_key(sub, req, detail=False, dup=dup)
             if (sub.get("auditState") or {}).get("key") == saved_key:
                 counts["unchanged"] += 1  # rules result already saved; no new version until the model runs
                 continue
+        if dup:
+            extra["duplicates"] = duplicate_check(dup)
         result = audit_submission(sub, req, as_of, cfg, extra_checks=extra)
         if result["status"] == "pending":
             counts["pending"] += 1

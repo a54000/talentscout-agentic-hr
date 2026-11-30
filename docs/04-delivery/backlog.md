@@ -513,7 +513,7 @@ Acceptance criteria:
 - Given any replan, then the mandatory constraints in run state equal the original requirement (budget, skills, experience, location, notice)
 - Given fewer than 5 qualify after 3 replans, then the run ends escalated with the funnel, strategies tried and decision options, not failed
 
-### TS-E3-03: Evidence-based matching per mandatory skill  (5 pts, Sprint 4, In progress, Jira TS-44)
+### TS-E3-03: Evidence-based matching per mandatory skill  (5 pts, Sprint 4, Done, Jira TS-44)
 
 *As a recruiter I want each requirement judged with quotes from the resume so that I can trust the score.*
 
@@ -798,7 +798,7 @@ Acceptance criteria:
 - Given a submission with no CV file (no reference, or the file is not on the uploads volume), then the status is invalid_no_cv, no score is computed and no LLM call is made (BR-13)
 - Given a submission whose CV is attached but unreadable (needs_review), then it is valid, the CV-based checks are unknown and the recruiter gets a 'readable CV needed' action
 
-### TS-E7-03: Duplicate detection across recruiters  (3 pts, Sprint 4, To do, Jira TS-79)
+### TS-E7-03: Duplicate detection across recruiters  (3 pts, Sprint 4, In progress, Jira TS-79)
 
 *As a delivery lead I want the same candidate submitted by different recruiters linked so that duplicates are not counted twice or sent twice to a client.*
 

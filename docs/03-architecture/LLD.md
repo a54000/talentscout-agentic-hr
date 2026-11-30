@@ -188,6 +188,12 @@ The result carries `auditVersion` and `cvFileSha256`; TS-E7-04 adds an `auditKey
 - `met` is kept only if the quote is in the CV **and** names the skill (ATS aliases via `mentions`, plus `EXTRA_ALIASES`, e.g. EKS → Kubernetes, VPC → Networking, failover → Disaster Recovery); otherwise `unknown` for a human. A skill the CV does not show is never `met` (BR-7). Credit met 1 / unknown 0.5 / not_met 0, weight 40; `not_met` skills are flagged.
 - Retrieval: the whole masked CV fits the prompt (≤ 12,000 characters), so `resume_chunks` vector search is not needed here yet; it serves UC-001 candidate search.
 
+**Duplicates (TS-E7-03, `app/audit/duplicates.py`).** Rules only, every cycle over all submissions:
+- Within one requirement, the same email or the same phone (last 10 digits) as an earlier submission → `duplicate`, linked to the earliest (ATS `created_at`, then id) via `duplicateOf`; credit 0, flag `duplicate`.
+- Different contacts but the same name and company and masked-CV word-shingle overlap ≥ 0.6 → `possible_duplicate` (credit 0.5, for review).
+- The same person submitted to another requirement is listed in `otherRequirements`, not flagged.
+- Contact details are hashed in memory for the run (`submission_contacts`); audit records hold only refs. The duplicate outcome is part of `auditKey`, so a submission is re-audited when it becomes or stops being a duplicate (e.g. the original is deleted).
+
 ### feedback_memory (long-term memory, Sprint 4)
 `{ roleFamily, text, embedding, sourceApprovalId, createdAt }`
 
