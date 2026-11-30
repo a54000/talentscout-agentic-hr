@@ -152,6 +152,36 @@ jobs:
           "$RUNNER_TEMP/agents-venv/bin/pip" install -q -r ../../services/agents/requirements-dev.txt
           cd ../../services/agents && "$RUNNER_TEMP/agents-venv/bin/pytest" -q tests/test_connector_contract.py tests/test_synthetic.py -rs
 
+  stack:
+    name: local stack (docker compose up, TS-E0-05)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: CI-only secrets in .env (git-ignored, never real values)
+        run: |
+          {
+            echo "ATS_DB_PASSWORD=ci-only-ats-password"
+            echo "MONGO_ROOT_PASSWORD=ci-only-root-password-0001"
+            echo "MONGO_APP_PASSWORD=ci-only-app-password-00001"
+            echo "JWT_SECRET=ci-only-jwt-secret-000000000000000000000000"
+            echo "AGENTS_SERVICE_TOKEN=ci-only-service-token-0000000000"
+          } > .env
+      - name: Stand-in for Ollama on the host (the Mac runs the real one)
+        run: |
+          nohup python3 ops/dev/fake_ollama.py > "$RUNNER_TEMP/ollama.log" 2>&1 &
+      - name: One command starts the stack, each service waiting for the previous one to be healthy
+        run: docker compose up -d --build --wait --wait-timeout 300 web
+      - name: Stack check - every service healthy, agents reach Ollama via host.docker.internal
+        run: ops/dev/stack_check.sh
+      - name: Logs on failure (only CI values, no real secrets)
+        if: failure()
+        run: |
+          docker compose ps -a && docker compose logs --tail 80
+          docker compose run --rm --no-deps --entrypoint sh mongo-setup -c 'id; pwd; ls -la /app /app/app /app/app/db; python -c "import sys, app, app.db; print(sys.path, app.__path__, app.db.__path__)"' || true
+
   docs:
     name: backlog docs and shell scripts
     runs-on: ubuntu-24.04

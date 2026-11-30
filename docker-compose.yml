@@ -1,4 +1,6 @@
 # Local stack. Ollama runs NATIVELY on macOS (Metal GPU) - not in Docker.
+# TalentScout (TS-E0-05):  docker compose up -d --build web   (starts mongo, redis, agents, api, web
+# in order, each waiting for the previous one to be healthy), then  ops/dev/stack_check.sh
 # HR Guru ATS (live system for recruiters): `docker compose up -d ats-db ats`
 # See docs/runbooks/ats-local-restore.md before first start.
 #   brew install ollama && ollama serve
@@ -134,6 +136,10 @@ services:
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:6379:6379"]   # no password: this Mac only
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 10
 
   agents:
     build: ./services/agents
@@ -147,7 +153,7 @@ services:
     ports: ["127.0.0.1:8000:8000"]   # internal service: this Mac only
     depends_on:
       mongo-setup: { condition: service_completed_successfully }
-      redis: { condition: service_started }
+      redis: { condition: service_healthy }
 
   # TS-EA-08: reads the ATS through the SELECT-only talentscout_reader role and syncs into MongoDB
   # every 5 minutes. Create the role first (runbook section J), then:
@@ -190,13 +196,14 @@ services:
       # JWT_SECRET comes from .env (required when NODE_ENV=production)
     ports: ["127.0.0.1:4000:4000"]
     depends_on:
-      agents: { condition: service_started }
+      agents: { condition: service_healthy }
       mongo-setup: { condition: service_completed_successfully }
 
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
     ports: ["127.0.0.1:8080:8080"]
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   mongo-data-auth:

@@ -22,7 +22,8 @@ RUN apk upgrade --no-cache \
  && ln -sf /dev/stderr /var/log/nginx/error.log
 # Readable by the nginx user whatever the modes were on the build machine.
 COPY --chmod=a=rX,u+w apps/web/nginx.conf /etc/nginx/http.d/default.conf
-COPY --from=build --chmod=a=rX,u+w /repo/apps/web/dist /usr/share/nginx/html
+COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
+RUN chmod -R u=rwX,go=rX /usr/share/nginx/html   # not COPY --chmod=a=rX: see services/agents/Dockerfile
 USER nginx
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1

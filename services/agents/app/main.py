@@ -59,6 +59,50 @@ def health() -> dict[str, str]:
     }
 
 
+def _check_ollama(url: str, wanted: list[str]) -> dict[str, Any]:
+    import httpx
+
+    try:
+        res = httpx.get(f"{url.rstrip('/')}/api/tags", timeout=3)
+        res.raise_for_status()
+        have = {m.get("name", "") for m in res.json().get("models", [])}
+    except (httpx.HTTPError, ValueError) as exc:
+        return {"ok": False, "url": url, "error": type(exc).__name__}
+    models = {m: any(h == m or h == f"{m}:latest" for h in have) for m in wanted}
+    return {"ok": all(models.values()), "url": url, "models": models}
+
+
+def _check_mongo(uri: str) -> dict[str, Any]:
+    if not uri:
+        return {"ok": False, "error": "AGENTS_MONGODB_URI is not set"}
+    from pymongo import MongoClient
+    from pymongo.errors import PyMongoError
+
+    client = MongoClient(uri, serverSelectionTimeoutMS=2000)
+    try:
+        client.admin.command("ping")
+        return {"ok": True}
+    except PyMongoError as exc:
+        return {"ok": False, "error": type(exc).__name__}  # never the URI (it holds the password)
+    finally:
+        client.close()
+
+
+@app.get("/ready")
+def ready() -> Any:
+    """TS-E0-05: can this service do its work? Ollama on the Mac with both models, and MongoDB.
+    /health stays a cheap liveness check for Docker; this one is for people and the stack check."""
+    from fastapi.responses import JSONResponse
+
+    s = get_settings()
+    checks = {"ollama": _check_ollama(s.ollama_url, [s.local_model, s.embedding_model]),
+              "mongo": _check_mongo(s.mongodb_uri)}  # fmt: skip
+    ok = all(c["ok"] for c in checks.values())
+    return JSONResponse(
+        {"status": "ok" if ok else "degraded", "checks": checks}, status_code=200 if ok else 503
+    )
+
+
 @app.post("/v1/requirements/analyse", dependencies=[Depends(require_service_token)])
 def analyse_requirement(body: AnalyseBody) -> dict[str, Any]:
     try:
