@@ -819,7 +819,7 @@ Acceptance criteria:
 - Given an audit, then no row in the ATS database changes
 - Given the same unchanged submission synced twice, then it is audited once (idempotent)
 
-### TS-E7-05: Lead review queue and recruiter scorecard  (5 pts, Sprint 4, In progress, Jira TS-81)
+### TS-E7-05: Lead review queue and recruiter scorecard  (5 pts, Sprint 4, Done, Jira TS-81)
 
 *As a delivery lead I want a queue of flagged submissions and a scorecard per recruiter so that I can coach recruiters with evidence.*
 
@@ -832,7 +832,7 @@ Acceptance criteria:
 - Given invalid_no_cv submissions, then they appear in the lead queue and in the recruiter's missing-CV rate
 - Given a submission created before AUDIT_CV_LOST_BEFORE whose CV file is missing, then it is marked file lost, listed once in the lead's clean-up report and excluded from the scorecard
 
-### TS-E7-06: Golden audit dataset and precision evaluation  (3 pts, Sprint 5, To do, Jira TS-82)
+### TS-E7-06: Golden audit dataset and precision evaluation  (3 pts, Sprint 5, In progress, Jira TS-82)
 
 *As a QA owner I want audit precision measured on labelled submissions so that flag quality is known before leads rely on it.*
 
