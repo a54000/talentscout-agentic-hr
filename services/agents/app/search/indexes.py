@@ -78,6 +78,23 @@ def _same(current: dict[str, Any], wanted: dict[str, Any]) -> bool:
     return _covers(current.get("latestDefinition") or current.get("definition") or {}, wanted)
 
 
+SEARCH_STARTING = 125  # CommandFailed: "Error connecting to Search Index Management service"
+
+
+def _existing_when_ready(
+    coll: Collection, timeout_s: int, sleep: Any = time.sleep
+) -> dict[str, dict[str, Any]]:
+    """The search service (mongot) can start after mongod answers: wait for it instead of failing."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            return _existing(coll)
+        except OperationFailure as exc:
+            if exc.code != SEARCH_STARTING or time.monotonic() > deadline:
+                raise
+            time.sleep(2)
+
+
 def ensure(db: Any, wait: bool = False, timeout_s: int = 180) -> dict[str, str]:
     """Create missing indexes, update changed ones, leave the rest. Returns name -> action."""
     try:
@@ -85,7 +102,7 @@ def ensure(db: Any, wait: bool = False, timeout_s: int = 180) -> dict[str, str]:
     except CollectionInvalid:
         pass
     coll = db[COLLECTION]
-    have, done = _existing(coll), {}
+    have, done = _existing_when_ready(coll, timeout_s), {}
     for name, spec in INDEXES.items():
         if name not in have:
             model = SearchIndexModel(definition=spec["definition"], name=name, type=spec["type"])

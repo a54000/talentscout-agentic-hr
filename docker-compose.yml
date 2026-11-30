@@ -19,9 +19,14 @@ services:
     # is on. Left unnamed, Compose reuses the old container's anonymous volume and MongoDB exits with
     # "error writing key file: permission denied".
     volumes: ["mongo-data-auth:/data/db", "mongo-config-auth:/data/configdb"]
+    # The image's own check: healthy only once the search service (mongot) is up too, not just
+    # mongod. A plain ping let mongo-setup create search indexes too early ("Error connecting to
+    # Search Index Management service").
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "/usr/local/bin/runner", "healthcheck"]
       interval: 10s
+      timeout: 60s
+      start_period: 60s
       retries: 10
 
   # One-shot: creates the talentscout_app role and user (idempotent). The other services wait for it.

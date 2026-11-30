@@ -52,6 +52,36 @@ def test_setup_creates_both_indexes_then_changes_nothing():
     assert [c[0] for c in db.coll.calls] == ["create", "create"]
 
 
+def test_setup_waits_while_the_search_service_is_still_starting(monkeypatch):
+    from pymongo.errors import OperationFailure
+
+    db = FakeDb()
+    real, calls = db.coll.list_search_indexes, []
+
+    def starting():
+        calls.append(1)
+        if len(calls) < 3:
+            raise OperationFailure("Error connecting to Search Index Management service.", code=125)
+        return real()
+
+    db.coll.list_search_indexes = starting
+    monkeypatch.setattr(ix.time, "sleep", lambda s: None)
+    assert ix.ensure(db) == {"vector_index": "created", "text_index": "created"} and len(calls) >= 3
+
+
+def test_other_errors_are_not_retried(monkeypatch):
+    from pymongo.errors import OperationFailure
+
+    db = FakeDb()
+
+    def denied():
+        raise OperationFailure("not authorized", code=13)
+
+    db.coll.list_search_indexes = denied
+    with pytest.raises(OperationFailure):
+        ix.ensure(db)
+
+
 def test_a_changed_definition_is_updated_in_place(monkeypatch):
     db = FakeDb()
     ix.ensure(db)
