@@ -280,9 +280,10 @@ class Generator:
         for scenario, kw in [("incomplete:no_cv", {"no_cv": True, "missing": "CV"}),
                              ("incomplete:no_notice", {"entered_notice": "", "missing": "notice_period"}),
                              ("incomplete:no_experience", {"entered_years": "", "missing": "experience_years"})]:  # fmt: skip
-            for _ in range(2):
+            for _ in range(2):  # BR-13: no CV file is invalid, not just incomplete
+                status = "invalid_no_cv" if kw.get("no_cv") else "incomplete"
                 self.audit_submission(
-                    "REQ-JAVA", scenario, status="incomplete", flags=[f"missing: {kw['missing']}"], **kw
+                    "REQ-JAVA", scenario, status=status, flags=[f"missing: {kw['missing']}"], **kw
                 )
 
     # --- general pool --------------------------------------------------------------------------

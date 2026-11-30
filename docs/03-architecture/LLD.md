@@ -165,6 +165,15 @@ Setup is idempotent: a missing index is created, a changed definition is updated
   "data": {}, "traceId": "string" }
 ```
 
+### Submission audit (UC-002, Sprint 4; `services/agents/app/audit/checks.py`)
+A submission is a `candidates` document with a `requirementRef`. Deterministic checks (TS-E7-02, no model):
+1. **CV (BR-13):** no CV reference, or `cvParse.status = not_available` → `invalid_no_cv`; nothing else runs, no score, `toReview: true`. If the record was created before `cv_lost_before` (default 2026-11-27) and its file is missing, `fileLost: true` and `countsForRecruiter: false`. CV not parsed yet → `pending`. `needs_review` → valid, action `readable_cv_needed`.
+2. **Completeness:** `experience_years`, `notice_period`, `expected_ctc`, `current_location`, `current_role`; any missing → `incomplete` (still scored).
+3. **Constraint fit:** expected CTC vs `budgetMaxLpa`, notice (days, or serving notice by last working day) vs `noticeMaxDays`, location (incl. preferred locations, city aliases; remote roles always fit) vs `locations` → `within` / `outside` / `unknown` (credit 1 / 0 / 0.5). Recruiter-entered constraints win over the JD analysis field by field (BR-2).
+4. **Score:** default weights must-have 40, detail accuracy 25, constraint fit 20, duplicates 10, completeness 5, normalised over the checks that have a result; checks not built yet are listed in `pendingChecks`. Each deduction: `{check, points, why}`. Status: `invalid_no_cv` > `incomplete` > `flagged` (any flag or score < `review_below`, default 60) > `clean`.
+
+The result carries `auditVersion`, `sourceHash` and `cvFileSha256`, so TS-E7-04 can audit each submission version once.
+
 ### feedback_memory (long-term memory, Sprint 4)
 `{ roleFamily, text, embedding, sourceApprovalId, createdAt }`
 
