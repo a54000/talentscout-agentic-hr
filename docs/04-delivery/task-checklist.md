@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 36 | 3 | 0 | 48 | 1 | 88 |
+| 37 | 3 | 0 | 47 | 1 | 88 |
 
 ## Your actions (outside the backlog)
 
@@ -72,8 +72,8 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 4 - Submission quality audit (UC-002) (2027-02-01 → 2027-02-12)
 
 - [ ] **TS-E3-01 LangGraph supervisor graph and state**: One goal to trigger a coordinated team of agents, so that I do not orchestrate steps myself. _(5 pts, owner: Claude, Jira TS-42)_
-- [ ] **TS-E3-03 Evidence-based matching per mandatory skill**: Each requirement judged with quotes from the resume, so that I can trust the score. _(5 pts, owner: Claude, Jira TS-44)_
-- [ ] **TS-E7-01 Detail-accuracy check: recruiter entries vs CV** **[In progress]**: What the recruiter typed compared with the CV, so that wrong experience, company, role, location or skills are caught before the client sees them. _(5 pts, owner: Claude, Jira TS-77)_
+- [ ] **TS-E3-03 Evidence-based matching per mandatory skill** **[In progress]**: Each requirement judged with quotes from the resume, so that I can trust the score. _(5 pts, owner: Claude, Jira TS-44)_
+- [x] **TS-E7-01 Detail-accuracy check: recruiter entries vs CV**: What the recruiter typed compared with the CV, so that wrong experience, company, role, location or skills are caught before the client sees them. _(5 pts, owner: Claude, Jira TS-77)_
 - [x] **TS-E7-02 Constraint fit, completeness and quality score**: Each submission scored 0-100 with every deduction explained, so that I can prioritise reviews. _(3 pts, owner: Claude, Jira TS-78)_
 - [ ] **TS-E7-03 Duplicate detection across recruiters**: The same candidate submitted by different recruiters linked, so that duplicates are not counted twice or sent twice to a client. _(3 pts, owner: Claude, Jira TS-79)_
 - [x] **TS-E7-04 Audit records and automatic audit on sync**: Every new or changed submission audited automatically, so that nothing slips through. _(3 pts, owner: Claude, Jira TS-80)_

@@ -39,10 +39,12 @@ def audit_key(sub: dict[str, Any], req: dict[str, Any], detail: bool = False) ->
     cv = sub.get("cvParse") or {}
     parts = [AUDIT_VERSION, sub.get("sourceHash"), cv.get("fileSha256"), cv.get("status"),
              req.get("sourceHash"), req.get("constraintsVersion")]  # fmt: skip
-    if detail:
-        from app.audit.detail import PROMPT_VERSION
+    if detail:  # the model checks: detail accuracy (TS-E7-01) and must-have evidence (TS-E3-03)
+        from app.audit.detail import PROMPT_VERSION as DETAIL
+        from app.audit.musthave import PROMPT_VERSION as MUST
+        from app.audit.musthave import mandatory_skills
 
-        parts.append(PROMPT_VERSION)
+        parts += [DETAIL, MUST, mandatory_skills(req)]
     return hashlib.sha256(json.dumps(parts, default=str).encode()).hexdigest()[:32]
 
 
@@ -59,6 +61,7 @@ def audit_submissions(
     at most `llm_limit` per cycle (the rest wait for the next cycle)."""
     from app.audit.detail import detail_accuracy
     from app.audit.events import Audit, new_run_id
+    from app.audit.musthave import must_have
     from app.llm.router import AllRoutesFailed
 
     as_of = as_of or datetime.now(UTC).date()
@@ -92,11 +95,14 @@ def audit_submissions(
                 continue
             audit = Audit(audit_sink, new_run_id(), "agent:audit") if audit_sink else None
             try:
-                extra["detail_accuracy"] = detail_accuracy(
-                    sub, store.cv_sections(sub["atsId"]), router, audit
-                )
+                cv = store.cv_sections(sub["atsId"])
+                extra["detail_accuracy"] = detail_accuracy(sub, cv, router, audit)
+                must = must_have(req, cv, router, audit)
+                if must is not None:  # no mandatory skills on the requirement yet: nothing to check
+                    extra["must_have"] = must
                 counts["detail"] += 1
             except AllRoutesFailed:
+                extra = {}
                 llm_down = True  # Ollama not reachable: rules only now, the model check later
         if wants_detail and "detail_accuracy" not in extra:
             saved_key = audit_key(sub, req, detail=False)
