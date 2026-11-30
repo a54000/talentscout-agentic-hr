@@ -21,6 +21,20 @@ AGENTS_LOCAL_MODEL=llama3.1:8b .venv/bin/python scripts/eval_audit.py --record -
 ```
 This saves the real replies (`tests/data/audit_eval_replies.json`) and the baseline (`tests/data/audit_eval_baseline.json`). Commit both; CI then replays the replies through the current code (`test_audit_golden.py`) and fails when status accuracy, or the precision or recall of any flag kind, drops more than 10 points below the baseline, or false `not_met` rises by more than 10 points.
 
-## Results
+## Results (2026-11-30, `llama3.1:8b` on the MacBook M2, live ATS running)
 
-_Pending the first real-model run on the Mac._
+| | Run 1: model decides every skill | After the fix: CV lines first (`audit-musthave@1.1.0`) |
+|---|---|---|
+| Status accuracy | 80% (11 of 55 wrong) | **100%** |
+| Experience, CTC, notice, location mismatch | precision 100%, recall 100% | 100% / 100% |
+| Duplicates; missing field or CV | 100% / 100% | 100% / 100% |
+| Must-have `met` | 58% (171 of 296 skills) | **100%** |
+| Must-have `unknown` | 35% (104) | 0% |
+| Must-have false `not_met` | **7% (21)**: every ✗ row | **0%** |
+| Seconds per submission | 19–49 (2 model calls) | fewer model calls (must-have only for skills the CV does not name) |
+
+**What went wrong in run 1.** The recruiter-vs-CV checks, duplicates and completeness were perfect. Every error came from the must-have check: `llama3.1:8b` called skills `not_met` or `unknown` although the CV lists them, which would have flagged clean submissions and cost recruiters points.
+
+**The fix (code, not prompt).** A CV line that names the skill (or a common alias such as EKS for Kubernetes) makes it `met`, with that line as the quote; lines that describe work are preferred over the skills list, and the section is shown to the lead. Only skills the CV does not name go to the model. The numbers above come from replaying the run-1 replies through the fixed code (no second model run needed); they are the committed baseline.
+
+**Limit of this set.** Every synthetic CV names all of its mandatory skills, so after the fix the model is not needed for must-have on this set: the 100% measures the lexical step, not the model. Next (follow-up): labelled cases where a skill appears only in other words, or is truly absent, so the model's part is measured too.

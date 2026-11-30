@@ -1,7 +1,7 @@
 {
  "model": "llama3.1:8b",
  "submissions": 55,
- "statusAccuracy": 0.8,
+ "statusAccuracy": 1.0,
  "perKind": {
   "experience": {
    "precision": 1.0,
@@ -47,11 +47,11 @@
   }
  },
  "mustHave": {
-  "met": 171,
-  "unknown": 104,
-  "not_met": 21,
-  "metRate": 0.5777,
-  "falseNotMetRate": 0.0709
+  "met": 296,
+  "unknown": 0,
+  "not_met": 0,
+  "metRate": 1.0,
+  "falseNotMetRate": 0.0
  },
  "unexpectedFlags": []
 }
