@@ -1,6 +1,6 @@
 # How We Build TalentScout
 
-A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-11-30**: Sprints 0–3 are complete, and Sprint 4 has delivered the **submission quality audit (UC-002)** end to end: from the live ATS through the connector, CV parsing and the audit checks to a lead review queue and recruiter scorecards. The project runs about 8 weeks ahead of the plan.
+A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-11-30** (end of day): Sprints 0–4 are complete. The **submission quality audit (UC-002)** runs live on the Mac from the ATS through the connector, CV parsing and the audit checks to a lead review queue and recruiter scorecards, measured on labelled data with the real local model. The UC-001 agent graph skeleton is built. 42 of 89 stories (147 of 326 points) are done, about 9 weeks ahead of the plan.
 
 Contents:
 1. [What we are building](#1-what-we-are-building)
@@ -143,7 +143,7 @@ Bulk upload used to parse every CV inside one web request, about 1 s per CV, and
 A script simulates **25 recruiters** on a copy with 10,000 synthetic candidates, first on their own and then while a 100-CV bulk upload runs. Every target was met: worst p95 **92 ms** (target 1 s), requests **no slower** during an upload (1.0×), and an upload accepted in **0.03 s** instead of 32 s before. The slowest endpoint (the requirement list, which returns all 1,667 requirements) is noted for paging later. Details: [ATS performance baseline](../05-quality/ats-performance-baseline.md). The test is never run against the live ATS.
 
 ### 4.7 Scheduled WhatsApp reports (Sprint 1, PR #23)
-The old EC2 host sent six daily and weekly WhatsApp reports to the team group through systemd timers, and they stopped with the host. They now run as two Docker services: **`ats-scheduler`** (the six jobs at their old India times, sent at most once a day, with a 60-minute grace period if the Mac was asleep) and **`whatsapp-relay`** (the WhatsApp Web session, refusing to start without a token). `--list`, `--run-now` and `--dry-run` make them easy to check. Only internal team messages go through this relay.
+**On hold since 2026-11-30 (PO: not in use); the services stay off and can be started again with runbook I.** The old EC2 host sent six daily and weekly WhatsApp reports to the team group through systemd timers, and they stopped with the host. They now run as two Docker services: **`ats-scheduler`** (the six jobs at their old India times, sent at most once a day, with a 60-minute grace period if the Mac was asleep) and **`whatsapp-relay`** (the WhatsApp Web session, refusing to start without a token). `--list`, `--run-now` and `--dry-run` make them easy to check. Only internal team messages go through this relay.
 
 ### 4.8 Preparing the model choice and the baseline (Sprint 1, PR #24)
 Two kits the PO runs on the Mac, because they need the real hardware or real data:
@@ -216,17 +216,30 @@ After every connector cycle, each new or changed submission is audited once (an 
 | Must-have skills (40) | One verdict per mandatory skill; `met` only if the quote is in the CV and names the skill, otherwise `unknown` | TS-E3-03 |
 | Duplicates (10) | Same email or phone within a requirement = duplicate of the earliest; same name, company and similar CV = possible duplicate. Contacts compared as hashes in memory only | TS-E7-03 |
 
-Leads see the results in a **review queue**: each flag with its evidence (the recruiter's entry next to the CV fact and quote), accepted or overridden with a reason. **Recruiter scorecards** show, per week or month, submissions, average score, mismatch, duplicate and no-CV rates and confirmed flags, for coaching only (BR-9). Recruiters see only their own; leads their clients; a clean-up note lists the CVs lost with EC2. A golden audit evaluation (TS-E7-06) runs the whole audit on the 55 labelled submissions; the real-model run on the Mac is next.
+Leads see the results in a **review queue**: each flag with its evidence (the recruiter's entry next to the CV fact and quote), accepted or overridden with a reason. **Recruiter scorecards** show, per week or month, submissions, average score, mismatch, duplicate and no-CV rates and confirmed flags, for coaching only (BR-9). Recruiters see only their own; leads their clients; a clean-up note lists the CVs lost with EC2. How well it works is measured, not assumed (4.21).
+
+### 4.21 Measuring the audit on the real model (Sprint 4, PRs #64, #66)
+The golden audit evaluation (TS-E7-06) runs the whole audit on the 55 labelled synthetic submissions and scores status accuracy, precision and recall per flag kind, and must-have verdicts. The PO ran it once on the Mac with `llama3.1:8b` and recorded the replies (about 30 minutes):
+- every recruiter-vs-CV mismatch, duplicate and missing field was found, with no false flags (100% precision and recall);
+- but the model marked **7% of listed skills `not_met` and 35% `unknown`**, so status accuracy was only **80%**.
+
+The fix was code, not prompt tuning: a CV line that names the skill (or a known alias such as EKS for Kubernetes) makes it `met` with that line as the quote, preferring lines that describe work over the skills list; only the skills the CV doesn't name go to the model. Replaying the recorded replies through the fixed code gave **100% status accuracy** and 0% false `not_met`, without a second model run. The replies and baseline are committed, and CI replays them on every PR. Every synthetic CV names all its skills, so the model's own part of the must-have check is measured next (TS-E7-07).
+
+### 4.22 The audit go-live date (Sprint 4, PR #67)
+The first live audit marked 9,983 of 9,985 submissions `invalid_no_cv`: 1,090 whose CV file was lost with EC2 and **8,898 historical records that never had a CV attached**. They would have buried every real flag and made recruiter scorecards meaningless. The PO set a go-live date (`AUDIT_LIVE_FROM`, 2026-12-01): earlier submissions are still audited but marked `historical`, kept out of the queue and scorecards, and the ones without a CV are listed once in a clean-up report ("file lost" or "never attached"). From the go-live date, BR-13 applies in full.
+
+### 4.23 The UC-001 agent graph (Sprint 4, PR #68)
+A LangGraph supervisor hands work to requirement, sourcing, screening and quality nodes, which report back; one function, `route_next`, decides the next step, approval, a replan (at most 3) or an escalation, with a 20-step hard stop. A run stores its plan (4 steps, each with a goal and a measurable success criterion) before any worker acts. The hiring constraints are frozen: after every node a fingerprint proves no worker changed them, and a test where a worker raises the budget shows the run stopping and escalating. The diagram in the docs is generated from the code, and CI fails if it drifts. LangChain's cloud tracing (LangSmith) is forced off, so run data stays on the Mac. The workers are stubs for now; sourcing, the bottleneck diagnosis and the approval gate are the next stories.
 
 ## 5. Testing
 
 | Layer | What | Where it runs |
 |---|---|---|
-| Unit and component tests | Agents service 127 (router policy, Requirement agent, connector, CV ingest, embeddings, audit checks), API 46 (auth, requirements, audits), web 11 (requirement and audit screens), ATS helpers, the no-cloud-AI guard | Every PR |
+| Unit and component tests | Agents service 138 (router policy, Requirement agent, connector, CV ingest, embeddings, audit checks, supervisor graph), API 46 (auth, requirements, audits), web 11 (requirement and audit screens), ATS helpers, the no-cloud-AI guard | Every PR |
 | ATS smoke and crash tests | Real ATS on SQLite, PostgreSQL and gunicorn × 3: health, login, pages, retired routes return 410, a bulk upload end to end, and a worker killed mid-job that resumes without duplicates | Every PR |
 | Contract tests on real PostgreSQL | The reader role cannot write or read private tables; new, changed and deleted rows sync; **ATS table checksums are unchanged after a sync and audit** | Every PR |
 | MongoDB tests | Auth storage and parallel refreshes; append-only audit events (an update must be refused); vector and text search on atlas-local; audit repository | Every PR |
-| Agent quality gates | Parser quality floor; **golden JD gate** (recorded `llama3.1:8b` replies replayed, recall drop > 10 points fails); **golden audit evaluation** on 55 labelled submissions (precision and recall per flag kind; recorded replies to come) | Every PR |
+| Agent quality gates | Parser quality floor; **golden JD gate** (recorded `llama3.1:8b` replies replayed, recall drop > 10 points fails); **golden audit evaluation** on 55 labelled submissions (recorded `llama3.1:8b` replies replayed; status accuracy, precision and recall per flag kind; a drop of more than 10 points fails); the supervisor graph diagram must match the code | Every PR |
 | Privacy tests | Personal data never routed to a cloud model, even by a plan or env override; no email, phone or name in prompts, audit records, events or logs; prompt injection inside a CV cannot create evidence | Every PR, release-blocking |
 | Local stack | `docker compose up --wait` of the whole TalentScout stack and `stack_check.sh` | Every PR |
 | Security | CodeQL (security-extended), Semgrep, gitleaks, npm audit, pip-audit, Trivy (files and images) | Every PR; images (amd64 and arm64) also on merge |
@@ -255,7 +268,7 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 - **TalentScout:** `mongo` (atlas-local with logins and a fixed hostname), `mongo-setup`, `redis`, `agents`, `api`, `web` (http://localhost:8080, this Mac only) and `ats-connector` (sync, CV parse, audit and embeddings every 5 minutes). Ollama runs natively for the Metal GPU.
 - **Safety nets:** nightly backups at 21:00, UptimeRobot alerts, deploy log and automatic rollback, and every published port bound to `127.0.0.1`. Day-to-day steps are in the [runbook](../runbooks/ats-local-restore.md).
 
-**Known gaps:** no staging copy (the CI contract and stack tests are the safety net); TalentScout is reachable only on the Mac until the pilot; the EC2 CV files are gone unless an old snapshot turns up.
+**Known gaps:** no staging copy (the CI contract and stack tests are the safety net); TalentScout is reachable only on the Mac until the pilot; the EC2 CV files are lost (PO decision 2026-11-30); no free-tier cloud accounts yet, so JD analysis also runs on the local model.
 
 ## 7. Main issues faced and how we solved them
 
@@ -290,6 +303,9 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 | 27 | **MongoDB exited after being recreated** ("RSGhost", exit 2) | The connector stopped syncing on the Mac | The image names its replica set after the container's hostname, which was random. Reproduced and fixed here: a fixed hostname, and the original one in `.env` for existing data |
 | 28 | **The Mac's `.env` still named `qwen3:8b`** from before the model decision | The agents service was set up for a model that wasn't pulled | The new `/ready` check caught it on the first run |
 | 29 | **CodeQL flagged NoSQL injection** in the new audit decisions | Request values reached a MongoDB update | The stored decision is now built field by field from typed values |
+| 30 | **The model marked listed skills as missing.** In the first real audit evaluation `llama3.1:8b` called 7% of skills a CV lists `not_met` and 35% `unknown` | Clean submissions would have been flagged; status accuracy 80% | CV lines that name the skill decide first, the model only the rest; replaying the recorded replies proved 100% (4.21) |
+| 31 | **8,898 historical submissions never had a CV** | The review queue and scorecards would have been unusable | The audit go-live date: history is audited but not queued or scored (4.22) |
+| 32 | **A rebuilt container still ran old code.** `git pull` updates files, not the running image | The fix seemed not to work on the Mac | Rebuild the service after every pull; the connector log line (`audited`, `detail`) shows which code ran |
 
 ## 8. Where we are and what is next
 
@@ -298,12 +314,11 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 - **Sprint 1:** ATS security hardening (0 CodeQL alerts), AI screening removed, background bulk upload, load test and scheduled reports.
 - **Sprint 2:** parser reuse (ADR-0009), read-only connector, logins and roles, model router, Requirement agent (10/10 valid, 100% recall on `llama3.1:8b`), requirement screens, ATS from scanned images.
 - **Sprint 3:** safe deploys with rollback, golden JD gate, append-only audit trail, clarification questions, synthetic data with labels, CV parsing, masking and embedding, search indexes, one-command local stack.
-- **Sprint 4 (so far):** the full submission audit (UC-002) with the CV rule (BR-13), review queue and scorecards, live on the Mac; the golden audit evaluation is built.
+- **Sprint 4:** the full submission audit (UC-002) with the CV rule and go-live date, review queue and scorecards, live on the Mac; the golden audit evaluation on the real model (80% → 100% after a fix); the UC-001 supervisor graph skeleton.
 
 **Next:**
-- **On the Mac:** the real-model audit evaluation (`scripts/eval_audit.py --record --write-baseline`), then commit the replies so CI checks every change.
-- **Sprint 4:** LangGraph supervisor graph for UC-001 (TS-E3-01).
-- **Sprints 5–10:** audit quality and verification groundwork → verification (UC-003) → pitches (UC-004) → dashboard, performance and pilot (ending 2027-05-07).
+- **Sprint 5 (audit quality and verification groundwork):** must-have test cases for skills in other words or missing (TS-E7-07), privacy enforcement across all agents, the Quality agent's evidence check, the approval gate with persistent checkpoints, open-question reminders, the WhatsApp relay and the opt-out registry.
+- **Sprints 6–10:** MCP tools, memory and durable runs → candidate verification (UC-003) → pool search and UC-001 replanning → client pitches (UC-004) → dashboard, performance and the recruiter pilot (ending 2027-05-07).
 
 The live view of every task is the [task checklist](../04-delivery/task-checklist.md) and the [sprint plan](../04-delivery/sprint-plan.md).
 
@@ -323,3 +338,5 @@ The live view of every task is the [task checklist](../04-delivery/task-checklis
 12. **A check you run on every PR finds problems on the first day.** The local-stack job caught an engine-specific build bug and a start-up race that the Mac never showed; the `/ready` check caught a stale model setting on its first run.
 13. **Evidence or `unknown`.** Model output is accepted only with a quote that is really in the CV and names what it claims. Tests with over-claiming, inventing and instruction-following models prove a skill the CV doesn't show can never be marked met.
 14. **Keep the human decision explicit.** Flags are suggestions with evidence; a lead accepts or overrides each one with a reason, and scorecards are for coaching only.
+15. **One real-model run is worth a hundred mocked tests.** Every unit test passed with stand-in models; only the recorded `llama3.1:8b` run showed the must-have check would flag clean submissions. Recording the replies made the fix verifiable in seconds and turned it into a permanent gate.
+16. **Look at the live counts before switching a rule on.** The CV rule was right, but applied to historical data it would have flooded the queue; a go-live date kept the rule strict and the screen usable.
