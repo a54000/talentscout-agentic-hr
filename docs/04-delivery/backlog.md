@@ -63,7 +63,7 @@ Acceptance criteria:
 - Given a critical vulnerability in an image, when Trivy scans it, then the image is not pushed
 - Given demo secrets are absent, when CD runs, then deploy is skipped with a notice instead of failing
 
-### TS-E0-05: Docker Compose local stack  (2 pts, Sprint 0, In progress, Jira TS-22)
+### TS-E0-05: Docker Compose local stack  (2 pts, Sprint 0, Done, Jira TS-22)
 
 *As a developer I want one command to start the stack so that I can work offline on my Mac.*
 

@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 33 | 3 | 0 | 51 | 1 | 88 |
+| 34 | 2 | 0 | 51 | 1 | 88 |
 
 ## Your actions (outside the backlog)
 
@@ -34,7 +34,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E0-02 CI pipeline: lint, test, build**: Every PR linted, tested and built, so that broken code never reaches main. _(3 pts, owner: Claude, Jira TS-19)_
 - [x] **TS-E0-03 Security scanning pipeline**: SAST, SCA, secret and container scans on every PR, so that vulnerabilities are caught early. _(3 pts, owner: Claude, Jira TS-20)_
 - [x] **TS-E0-04 CD pipeline to GHCR and demo host**: Images built, scanned and published on merge, so that every main commit is deployable. _(3 pts, owner: Claude, Jira TS-21)_
-- [ ] **TS-E0-05 Docker Compose local stack** **[In progress]**: One command to start the stack, so that I can work offline on my Mac. _(2 pts, owner: Claude, Jira TS-22)_
+- [x] **TS-E0-05 Docker Compose local stack**: One command to start the stack, so that I can work offline on my Mac. _(2 pts, owner: Claude, Jira TS-22)_
 - [ ] **TS-E0-07 Free-tier accounts and secrets handling**: Free-tier accounts set up and secrets kept out of git, so that we spend $0 and leak nothing. _(2 pts, owner: You, Jira TS-24)_
 - [x] **TS-E0-09 Agile artefacts in Jira**: Epics, stories and sprints in Jira, so that delivery is tracked transparently. _(3 pts, owner: Claude, Jira TS-26)_
 
