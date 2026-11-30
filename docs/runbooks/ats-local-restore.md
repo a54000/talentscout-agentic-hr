@@ -524,5 +524,23 @@ You should see `cv-embed {"pending": …, "candidates": …, "embedded": …}`; 
 
 Labels with the expected audit results are in `synthetic-out/labels/audit.json`; the UC-001 funnel per strategy in `synthetic-out/labels/uc001.json`.
 
+## O. TalentScout local stack in one command (TS-E0-05)
+Needs Docker Desktop, the Ollama app running with `llama3.1:8b` and `nomic-embed-text` pulled, and the MongoDB passwords in `.env` (section M1).
+```bash
+docker compose up -d --build --wait web
+```
+This starts MongoDB → `mongo-setup` (users and search indexes) → Redis → agents → API → web, each waiting until the previous one is healthy; `--wait` returns when all are healthy. The ATS and the connector are separate (sections D, J) and are not restarted by this. Then:
+```bash
+ops/dev/stack_check.sh
+```
+It prints each service's health, whether the agents service reaches Ollama on this Mac with both models and MongoDB (`/ready`), and whether the web app reaches the API. The last line is `Stack OK` or `Stack NOT OK`. Open TalentScout at http://localhost:8080.
+
+| `stack_check.sh` says | Fix |
+|---|---|
+| `ready NOT ready … "ollama": {"ok": false, "error": "ConnectError"}` | Start the Ollama app |
+| `"models": {"nomic-embed-text": false}` | `ollama pull nomic-embed-text` |
+| `"mongo": {"ok": false}` | `docker compose logs mongo mongo-setup`; passwords in `.env` (section M1) |
+| a service `unhealthy` or `not running` | `docker compose logs --tail 50 <service>` |
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.
