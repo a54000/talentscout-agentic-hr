@@ -786,7 +786,7 @@ Acceptance criteria:
 - Given a field the CV does not mention, then the result is not_in_cv, not mismatch
 - Given real CV text, then extraction runs only on the local model (pii=true)
 
-### TS-E7-02: Constraint fit, completeness and quality score  (3 pts, Sprint 4, To do, Jira TS-78)
+### TS-E7-02: Constraint fit, completeness and quality score  (3 pts, Sprint 4, In progress, Jira TS-78)
 
 *As a delivery lead I want each submission scored 0-100 with every deduction explained so that I can prioritise reviews.*
 
