@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 38 | 3 | 0 | 46 | 1 | 88 |
+| 39 | 3 | 0 | 45 | 1 | 88 |
 
 ## Your actions (outside the backlog)
 
@@ -75,9 +75,9 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E3-03 Evidence-based matching per mandatory skill**: Each requirement judged with quotes from the resume, so that I can trust the score. _(5 pts, owner: Claude, Jira TS-44)_
 - [x] **TS-E7-01 Detail-accuracy check: recruiter entries vs CV**: What the recruiter typed compared with the CV, so that wrong experience, company, role, location or skills are caught before the client sees them. _(5 pts, owner: Claude, Jira TS-77)_
 - [x] **TS-E7-02 Constraint fit, completeness and quality score**: Each submission scored 0-100 with every deduction explained, so that I can prioritise reviews. _(3 pts, owner: Claude, Jira TS-78)_
-- [ ] **TS-E7-03 Duplicate detection across recruiters** **[In progress]**: The same candidate submitted by different recruiters linked, so that duplicates are not counted twice or sent twice to a client. _(3 pts, owner: Claude, Jira TS-79)_
+- [x] **TS-E7-03 Duplicate detection across recruiters**: The same candidate submitted by different recruiters linked, so that duplicates are not counted twice or sent twice to a client. _(3 pts, owner: Claude, Jira TS-79)_
 - [x] **TS-E7-04 Audit records and automatic audit on sync**: Every new or changed submission audited automatically, so that nothing slips through. _(3 pts, owner: Claude, Jira TS-80)_
-- [ ] **TS-E7-05 Lead review queue and recruiter scorecard**: A queue of flagged submissions and a scorecard per recruiter, so that I can coach recruiters with evidence. _(5 pts, owner: Claude, Jira TS-81)_
+- [ ] **TS-E7-05 Lead review queue and recruiter scorecard** **[In progress]**: A queue of flagged submissions and a scorecard per recruiter, so that I can coach recruiters with evidence. _(5 pts, owner: Claude, Jira TS-81)_
 
 ## Sprint 5 - Audit quality and verification groundwork (2027-02-15 → 2027-02-26)
 

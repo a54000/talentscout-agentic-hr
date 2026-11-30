@@ -58,3 +58,11 @@ textarea { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px sol
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 fieldset.questions { border: none; padding: 0; margin: 0; min-width: 0; }
 fieldset.questions:disabled { opacity: 0.55; }
+
+/* TS-E7-05: section tabs, audit evidence */
+.tabs { display: flex; gap: 0.5rem; margin: 0 0 1rem; }
+.tab { background: none; border: 1px solid #ccd; border-radius: 6px; padding: 0.35rem 0.8rem; cursor: pointer; }
+.tab.active { background: #1f3a5f; color: #fff; border-color: #1f3a5f; }
+tr.bad td { background: #fff1f0; }
+.decision { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
+.decision input { flex: 1 1 16rem; }
