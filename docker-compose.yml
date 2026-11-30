@@ -9,6 +9,11 @@ name: talentscout
 services:
   mongo:
     image: mongodb/mongodb-atlas-local:8.0   # $vectorSearch + $search locally, no cost
+    # The image names its one-member replica set after the container's hostname on first start and
+    # keeps that name in the data volume. Without a fixed hostname every recreated container gets a
+    # new random one and MongoDB no longer recognises itself ("RSGhost", exit 2). New installs: mongo.
+    # A volume created before this fix: set MONGO_HOSTNAME in .env to its original name (runbook M5).
+    hostname: ${MONGO_HOSTNAME:-mongo}
     # TS-E1-06: login required. The root user only creates roles (mongo-setup); the services use
     # the talentscout_app user, which cannot change or delete audit events.
     environment:

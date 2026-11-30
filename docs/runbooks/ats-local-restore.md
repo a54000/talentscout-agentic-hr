@@ -504,6 +504,23 @@ docker compose logs --tail 20 ats-connector | grep cv-embed
 ```
 You should see `cv-embed {"pending": …, "candidates": …, "embedded": …}`; `pending` falls each cycle. `cv-embed skipped: Ollama not reachable` means `ollama serve` is not running: start the Ollama app and it continues next cycle. To pause embedding (for example during a busy day), set `AGENTS_CONNECTOR_EMBED_LIMIT: "0"` in `docker-compose.yml` and run the first command again.
 
+**M5. MongoDB exits with code 2 after being recreated ("RSGhost", "No primary exists").** The MongoDB image names its replica set after the container's hostname the first time it starts, and stores that name in the data volume. Before the fixed `hostname` in `docker-compose.yml`, every new container got a random hostname, so a recreated container no longer recognised its own data. The data is intact. One-time fix for a volume created before then:
+1. Find the original hostname (12 letters and digits) in the failed container's log:
+   ```bash
+   docker compose logs mongo | grep -o 'Could not find address for [a-f0-9]*' | head -1 | awk '{print $NF}'
+   ```
+2. Keep it in `.env` (replace `<name>` with the value from step 1):
+   ```bash
+   echo "MONGO_HOSTNAME=<name>" >> .env
+   ```
+3. Start again; MongoDB keeps that hostname from now on, however often it is recreated:
+   ```bash
+   docker compose up -d --build --wait web
+   ```
+   ```bash
+   docker compose --profile connector up -d ats-connector
+   ```
+
 ## N. Synthetic data in a development ATS database (TS-E2-01)
 2,000 fictional candidates for development and demos: the UC-001 "AWS Cloud Architect" funnel (500 → 80 → 25 → 12 → 2, plus candidates a replan finds) and 55 labelled audit submissions for UC-002. Everything is fictional (`@example.com`, phones `9000…`, invented companies).
 
