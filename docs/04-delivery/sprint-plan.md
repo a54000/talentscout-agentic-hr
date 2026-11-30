@@ -83,7 +83,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E1-07 | Golden JD dataset and test | 3 | Done |
 | TS-E2-01 | Synthetic candidate generator incl. UC-001 scenario set | 5 | Done |
 | TS-E2-07 | Resume parsing of ATS CVs | 3 | Done |
-| TS-E2-02 | Chunking, masking and embedding pipeline | 5 | In progress |
+| TS-E2-02 | Chunking, masking and embedding pipeline | 5 | Done |
 | TS-E2-03 | Atlas vector and text indexes | 2 | Done |
 
 ## Sprint 4 - Submission quality audit (UC-002)

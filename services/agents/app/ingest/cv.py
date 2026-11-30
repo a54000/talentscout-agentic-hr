@@ -29,7 +29,8 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_DOCX_XML_BYTES = 20 * 1024 * 1024  # guards against zip bombs
 MAX_PDF_PAGES = 20
 MIN_TEXT_CHARS = 80  # less than this from a PDF means a scanned image, not a text CV
-INGEST_VERSION = f"cv-ingest@1.0/{PARSER_VERSION}"
+# 1.1: CVs are found by their ATS path (cv_url), not only by name in the top folder.
+INGEST_VERSION = f"cv-ingest@1.1/{PARSER_VERSION}"
 
 SECTION_HEADINGS = {
     "summary": ("summary", "profile", "professional summary", "career objective", "objective", "about me"),
@@ -148,19 +149,39 @@ def sections(text: str) -> list[dict[str, str]]:
     return [{"name": k, "text": "\n".join(v)} for k, v in merged.items()]
 
 
+# --- where the CV file is ---------------------------------------------------------------------------
+def locate(cv: dict[str, Any], uploads_dir: str | None) -> tuple[str | None, str]:
+    """(path, reason). The ATS saves CVs in subfolders and records the path in cv_url
+    ("/uploads/recruiters/<owner>/candidates/bulk/<batch>/<file>"); older rows only have a name in
+    the top folder. CVs kept in Google Drive ("/api/drive_file/<id>") are not on the volume."""
+    url, filename = (cv.get("url") or "").strip(), (cv.get("filename") or "").strip()
+    if not uploads_dir or not (url or filename):
+        return None, "no_cv_file"
+    if url.startswith("/api/drive_file/"):
+        return None, "in_google_drive"
+    root = os.path.realpath(uploads_dir)
+    tries = []
+    if url.startswith("/uploads/"):
+        tries.append(url[len("/uploads/") :])
+    if filename:
+        tries.append(os.path.basename(filename))
+    for rel in tries:
+        path = os.path.realpath(os.path.join(root, rel))
+        if path.startswith(root + os.sep) and os.path.isfile(path):  # never outside the volume
+            return path, ""
+    return None, "file_missing"
+
+
 # --- one candidate --------------------------------------------------------------------------------
 def parse_candidate(doc: dict[str, Any], uploads_dir: str | None) -> dict[str, Any]:
     now = datetime.now(UTC)
     cv = doc.get("cv") or {}
     filename = cv.get("filename") or ""
-    base = {"ingestVersion": INGEST_VERSION, "filename": filename, "parsedAt": now,
-            "cvAvailable": bool(cv.get("available"))}  # fmt: skip
-    if not filename or not uploads_dir:
-        return {**base, "status": "not_available", "reason": "no_cv_file"}
-    root = os.path.realpath(uploads_dir)
-    path = os.path.realpath(os.path.join(root, os.path.basename(filename)))
-    if not path.startswith(root + os.sep) or not os.path.isfile(path):
-        return {**base, "status": "not_available", "reason": "file_missing"}
+    base = {"ingestVersion": INGEST_VERSION, "filename": filename, "url": cv.get("url") or "",
+            "parsedAt": now, "cvAvailable": bool(cv.get("available"))}  # fmt: skip
+    path, reason = locate(cv, uploads_dir)
+    if path is None:
+        return {**base, "status": "not_available", "reason": reason}
     pii = doc.get("pii") or {}
     names = tuple(n for n in [pii.get("name", "")] if n)
     try:
@@ -193,6 +214,8 @@ def needs_parse(doc: dict[str, Any]) -> bool:
     if not done:
         return True
     if done.get("ingestVersion") != INGEST_VERSION or done.get("filename") != (cv.get("filename") or ""):
+        return True
+    if done.get("url", "") != (cv.get("url") or ""):  # the ATS replaced the file
         return True
     # A missing file is tried again only once the connector has seen it appear (no retry loop).
     return done.get("status") == "not_available" and bool(cv.get("available")) and not done.get("cvAvailable")

@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 
 from app.connector.store import MemoryStore
+from app.connector.sync import cv_available as sync_cv_available
 from app.connector.sync import parse_cvs
 from app.ingest import cv as ingest
 from app.synthetic.generate import Generator, docx_bytes
@@ -176,3 +177,30 @@ def test_a_missing_file_is_not_retried_every_cycle(uploads):
     store.upsert("candidates", candidate(1, "never-there.pdf", available=True))  # ATS says yes, file is gone
     assert parse_cvs(store, str(uploads), limit=10)["not_available"] == 1
     assert parse_cvs(store, str(uploads), limit=10)["pending"] == 0
+
+
+def test_cvs_are_found_by_their_ats_path_in_subfolders(tmp_path):
+    """The ATS saves CVs as uploads/recruiters/<owner>/candidates/bulk/<batch>/<batch>_<name> and
+    records that path in cv_url; cv_filename is only the original name."""
+    folder = tmp_path / "recruiters" / "rec1" / "candidates" / "bulk" / "b7"
+    folder.mkdir(parents=True)
+    (folder / "b7_Aarav_CV.docx").write_bytes(docx_bytes("\n".join(CV_LINES)))
+    doc = candidate(1, "Aarav_CV.docx")
+    doc["cv"]["url"] = "/uploads/recruiters/rec1/candidates/bulk/b7/b7_Aarav_CV.docx"
+    out = ingest.parse_candidate(doc, str(tmp_path))
+    assert out["status"] == "parsed", out.get("reason")
+    assert sync_cv_available(doc["cv"], str(tmp_path)) is True
+    # Parsed once; the same URL is not parsed again, a replaced file is.
+    assert not ingest.needs_parse({**doc, "cvParse": out})
+    doc2 = {**doc, "cv": {**doc["cv"], "url": doc["cv"]["url"].replace("b7_", "b8_")}}
+    assert ingest.needs_parse({**doc2, "cvParse": out})
+
+
+def test_drive_cvs_and_path_tricks_in_the_url_are_not_read(tmp_path):
+    drive = candidate(1, "x.pdf")
+    drive["cv"]["url"] = "/api/drive_file/1AbC"
+    assert ingest.parse_candidate(drive, str(tmp_path))["reason"] == "in_google_drive"
+    (tmp_path.parent / "outside.docx").write_bytes(docx_bytes("\n".join(CV_LINES)))
+    trick = candidate(2, "outside.docx")
+    trick["cv"]["url"] = "/uploads/../outside.docx"
+    assert ingest.parse_candidate(trick, str(tmp_path))["reason"] == "file_missing"

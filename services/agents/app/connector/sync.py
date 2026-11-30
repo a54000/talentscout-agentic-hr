@@ -34,13 +34,13 @@ class MassDeleteRefused(RuntimeError):
     pass
 
 
-def cv_available(filename: str, uploads_dir: str | None) -> bool | None:
+def cv_available(cv: dict[str, Any], uploads_dir: str | None) -> bool | None:
     """Whether the CV file is on the ATS uploads volume (mounted read-only). None if not mounted."""
-    if not uploads_dir or not filename:
+    from app.ingest.cv import locate
+
+    if not uploads_dir:
         return None
-    base = os.path.realpath(uploads_dir)
-    path = os.path.realpath(os.path.join(base, os.path.basename(filename)))
-    return path.startswith(base + os.sep) and os.path.isfile(path)
+    return locate(cv, uploads_dir)[0] is not None
 
 
 def sync_table(
@@ -59,7 +59,7 @@ def sync_table(
     for row in source.fetch(table, changed):
         doc = MAPPERS[table](row, row.pop("_hash"))
         if table == "candidates" and doc["cv"]:
-            doc["cv"]["available"] = cv_available(doc["cv"]["filename"], uploads_dir)
+            doc["cv"]["available"] = cv_available(doc["cv"], uploads_dir)
         store.upsert(table, doc)
     deleted = store.delete(table, gone)
     return {

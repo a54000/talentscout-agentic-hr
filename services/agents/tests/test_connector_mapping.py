@@ -161,10 +161,10 @@ def test_sync_refuses_to_wipe_talentscout_when_the_ats_looks_empty():
 
 def test_cv_lookup_stays_inside_the_uploads_folder(tmp_path):
     (tmp_path / "cv_42.pdf").write_bytes(b"%PDF")
-    assert cv_available("cv_42.pdf", str(tmp_path)) is True
-    assert cv_available("../../etc/passwd", str(tmp_path)) is False
-    assert cv_available("missing.pdf", str(tmp_path)) is False
-    assert cv_available("cv_42.pdf", None) is None
+    assert cv_available({"filename": "cv_42.pdf"}, str(tmp_path)) is True
+    assert cv_available({"filename": "../../etc/passwd"}, str(tmp_path)) is False
+    assert cv_available({"filename": "missing.pdf"}, str(tmp_path)) is False
+    assert cv_available({"filename": "cv_42.pdf"}, None) is None
 
 
 def test_healthcheck_follows_the_heartbeat(tmp_path):

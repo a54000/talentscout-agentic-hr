@@ -118,6 +118,7 @@ The funnel (`funnel.py`) uses the connector's own parsing, and the generator che
     "sections": [{ "name": "header | summary | experience | skills | projects | education | certifications", "text": "masked" }],
     "parsedAt": "Date", "cvAvailable": true }
   ```
+- **Finding the file:** the ATS saves CVs in subfolders (`uploads/recruiters/<owner>/candidates/bulk/<batch>/<batch>_<name>`) and records that path in `cv_url`; `cv_filename` is only the original name. The file is looked up by `cv_url` first, then by name in the top folder (older rows); never outside the read-only volume. CVs kept in Google Drive (`/api/drive_file/<id>`) are `not_available` with reason `in_google_drive`.
 - **Privacy:** the raw CV text is never stored. Section text is masked (`[email]`, `[phone]`, `[link]`, `[name]`) before saving. Logs record counts and reasons only. No model is involved.
 
 ### resume_chunks
