@@ -345,7 +345,7 @@ TalentScout reads candidates and requirements from the ATS database through a **
 **J1. One-time setup**
 1. Add a long random value to the root `.env` (never commit it, never paste it in chat):
    ```bash
-   echo "TALENTSCOUT_READER_PASSWORD=$(openssl rand -hex 24)" >> .env
+   ops/dev/env_add.sh TALENTSCOUT_READER_PASSWORD --random 24
    ```
 2. Create the role (safe to run again; it resets the password and the grants):
    ```bash
@@ -379,7 +379,7 @@ TalentScout has its own logins (separate from the ATS). Roles: `recruiter`, `del
 
 1. Add a signing key to the root `.env` (once; changing it signs everyone out):
    ```bash
-   echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+   ops/dev/env_add.sh JWT_SECRET --random 32
    ```
 2. Start MongoDB and the API:
    ```bash
@@ -455,7 +455,7 @@ All TalentScout ports, and the ATS's port 5001, now listen only on this Mac (`12
 **M1. One-time switch-over** (about 2 minutes; the ATS keeps running)
 1. Add two different random passwords to the root `.env`. Never commit them or paste them in chat:
    ```bash
-   echo "MONGO_ROOT_PASSWORD=$(openssl rand -hex 24)" >> .env && echo "MONGO_APP_PASSWORD=$(openssl rand -hex 24)" >> .env
+   ops/dev/env_add.sh MONGO_ROOT_PASSWORD --random 24 && ops/dev/env_add.sh MONGO_APP_PASSWORD --random 24
    ```
 2. Start the new MongoDB (a fresh volume, `mongo-data-auth`), create the users, and restart the connector:
    ```bash
@@ -511,7 +511,7 @@ You should see `cv-embed {"pending": …, "candidates": …, "embedded": …}`; 
    ```
 2. Keep it in `.env` (replace `<name>` with the value from step 1):
    ```bash
-   echo "MONGO_HOSTNAME=<name>" >> .env
+   ops/dev/env_add.sh MONGO_HOSTNAME <name>
    ```
 3. Start again; MongoDB keeps that hostname from now on, however often it is recreated:
    ```bash
@@ -546,6 +546,8 @@ For example `audit {"submissions": …, "audited": …, "unchanged": …, "statu
    It prints `UC-001 first search: 500 -> 80 -> 25 -> 12 -> 2 …`. To reload after a change, add `--reset` (it replaces only earlier synthetic rows).
 
 Labels with the expected audit results are in `synthetic-out/labels/audit.json`; the UC-001 funnel per strategy in `synthetic-out/labels/uc001.json`.
+
+**Adding settings to `.env`.** Always use `ops/dev/env_add.sh NAME VALUE` (or `NAME --random BYTES` for a secret): it starts on a new line, refuses a name that is already set, and never prints the value. Never `echo … >> .env`: on 2026-12-01 a line appended to a file without a final newline was glued onto the tunnel token and took https://ats.hrgp.in offline (RAID I-04). `ops/dev/stack_check.sh` now checks `.env` first (names only): glued lines, names set twice, a missing final newline and an unreadable tunnel token.
 
 ## O. TalentScout local stack in one command (TS-E0-05)
 Needs Docker Desktop, the Ollama app running with `llama3.1:8b` and `nomic-embed-text` pulled, and the MongoDB passwords in `.env` (section M1).

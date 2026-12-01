@@ -43,6 +43,7 @@ Scale: Probability and Impact are rated 1 (low) to 5 (high). Score = P × I.
 
 | ID | Issue | Raised | Action | Status |
 |---|---|---|---|---|
+| I-04 | **ats.hrgp.in offline (Cloudflare error 1033)** on 2026-12-01: the tunnel token in `.env` was invalid. Cause: `TALENTSCOUT_READER_PASSWORD` had been appended with `echo … >> .env` to a file without a final newline, so it was glued onto the token line; the tunnel kept its old copy until it restarted. The ATS itself stayed up (local health 200) | 2026-12-01 | Token line split (names-only checks, no secret shown), duplicate removed, tunnel recreated: 4 connections registered. Prevention: `ops/dev/env_add.sh` replaces every `echo >> .env` in the runbook; `stack_check.sh` checks `.env` (glued lines, duplicates, final newline, token readable) | Closed |
 | I-03 | The live ATS is down (EC2 torn down) | 2026-11-27 | Restore locally (TS-EA-01…06) | In progress |
 | I-01 | Jira project must be created manually (the tooling cannot create projects) | 2026-11-27 | Owner created project TS; 8 epics, 60 stories and 8 sprints imported | Closed |
 | I-02 | Discovery questions partly answered by the business brief (team size, problems, scope, KPIs, UC-001) | 2026-11-27 | Volumes, DB size and baselines still open (A-01…A-03, TS-E0-08) | Open |
