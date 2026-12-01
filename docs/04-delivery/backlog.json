@@ -1030,7 +1030,7 @@
         "Given a screening with a fabricated quote, when verified, then it is flagged unsupported and removed from facts",
         "Given a clean screening, then no flags are raised"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-45"
     },

@@ -523,7 +523,7 @@ Acceptance criteria:
 - Given a candidate, when screened, then each of the 7 UC-001 mandatory skills has a verdict with an evidence quote, or the verdict unknown
 - Given a resume without the skill, then the verdict is not_met or unknown, never met
 
-### TS-E3-04: Quality agent evidence verification  (5 pts, Sprint 5, To do, Jira TS-45)
+### TS-E3-04: Quality agent evidence verification  (5 pts, Sprint 5, In progress, Jira TS-45)
 
 *As a delivery lead I want unsupported claims caught before recruiters see them so that clients get accurate submissions.*
 
