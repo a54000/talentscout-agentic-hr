@@ -61,7 +61,7 @@ export function AuditQueue({ api, open }: { api: Api; open: (id: number) => void
             {lost.total} older submissions without a CV, from before the audit went live (not in this queue or the scorecards):{" "}
             {lost.byReason.file_lost} lost with the old server, {lost.byReason.never_attached} never attached
           </summary>
-          <ul>{Object.entries(lost.byRecruiter).map(([r, n]) => <li key={r}>{r}: {n}</li>)}</ul>
+          <ul>{Object.entries(lost.byRecruiter).sort((a, b) => b[1] - a[1]).map(([r, n]) => <li key={r}>{r}: {n}</li>)}</ul>
         </details>
       )}
     </section>

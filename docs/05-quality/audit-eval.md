@@ -38,3 +38,24 @@ This saves the real replies (`tests/data/audit_eval_replies.json`) and the basel
 **The fix (code, not prompt).** A CV line that names the skill (or a common alias such as EKS for Kubernetes) makes it `met`, with that line as the quote; lines that describe work are preferred over the skills list, and the section is shown to the lead. Only skills the CV does not name go to the model. The numbers above come from replaying the run-1 replies through the fixed code (no second model run needed); they are the committed baseline.
 
 **Limit of this set.** Every synthetic CV names all of its mandatory skills, so after the fix the model is not needed for must-have on this set: the 100% measures the lexical step, not the model. Next (follow-up): labelled cases where a skill appears only in other words, or is truly absent, so the model's part is measured too.
+
+## Must-have golden cases (TS-E7-07)
+
+The audit set above names every skill, so the model's part of the must-have check is measured separately on **24 synthetic CVs, 144 skill/CV pairs** (`app/audit/golden_musthave.py`), each pair labelled:
+
+| Kind | Count | Correct answer |
+|---|---|---|
+| named: the skill or a known alias is written out | 48 | `met` (settled from the CV line; the model is not asked) |
+| other words: e.g. "container orchestration clusters: pods, deployments and Helm charts" for Kubernetes | 49 | `met` with a quote, or `unknown` |
+| absent: not in the CV | 47 | `not_met` or `unknown`; **`met` is a false claim** |
+
+Every case is checked when built: named skills must be found by `find_in_cv`, the others must not, and no "other words" line names any skill.
+
+**Gate:** false `met` on absent skills may never rise above the baseline (BR-7: a skill credited without evidence is the worst error); accuracy overall and per kind may not drop more than 10 points.
+
+**Run on the Mac** (about 5 minutes; 24 model calls):
+```bash
+AGENTS_LOCAL_MODEL=llama3.1:8b .venv/bin/python scripts/eval_musthave.py --record --write-baseline
+```
+
+**Expected with today's rule:** a correct `met` for a skill in other words is downgraded to `unknown`, because its quote does not name the skill. That is safe but leaves more for leads to check; the run measures how often, and whether the model ever claims an absent skill. Results: _pending the Mac run._
