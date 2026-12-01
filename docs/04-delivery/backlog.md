@@ -842,7 +842,7 @@ Acceptance criteria:
 - Given the labelled synthetic audit set, then precision and recall per check are reported in CI
 - Given a prompt or model change, then a precision drop beyond the agreed threshold fails the evaluation gate
 
-### TS-E7-07: Must-have golden cases: skills in other words or truly missing  (2 pts, Sprint 5, To do, Jira TS-100)
+### TS-E7-07: Must-have golden cases: skills in other words or truly missing  (2 pts, Sprint 5, In progress, Jira TS-100)
 
 *As a QA owner I want the must-have check measured on skills a CV describes in other words, or does not have at all, so that the model's part of the check has a known accuracy before leads rely on it.*
 
