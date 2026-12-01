@@ -112,7 +112,7 @@ def test_no_candidate_email_phone_or_name_in_any_cloud_bound_request(store):
     embed_cvs(st, r, "nomic-embed-text", limit=10)
 
     hosts = {req.url.host for req in net.requests}
-    assert "api.groq.com" in hosts and "127.0.0.1" in hosts  # both kinds of route were exercised
+    assert {"api.groq.com", "127.0.0.1"} <= hosts  # both kinds of route were exercised (exact host names)
     cloud = net.cloud_text()
     for row in store:
         for secret in (row["email_addr"], row["phone"], row["candidate_name"]):
