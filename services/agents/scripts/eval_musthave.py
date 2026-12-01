@@ -45,11 +45,13 @@ def main() -> int:
     s = gm.summary(results)
     print(f"\nModel {model} · {s['pairs']} skill/CV pairs · accuracy {s['accuracy']:.0%}")
     for kind, k in s["perKind"].items():
-        counts = f"met {k['met']}, unknown {k['unknown']}, not_met {k['not_met']}"
+        nf = k.get("notFound", 0)
+        counts = f"met {k['met']}, unknown {k['unknown']} (not found {nf}), not_met {k['not_met']}"
         print(f"  {kind:7} accuracy {k['accuracy']:.0%}  ({counts})")
     print(
         f"  false 'met' on absent skills {s['falseMetRate']:.0%} (must stay 0)   "
-        f"other words: met {s['otherMetRate']:.0%}, unknown {s['otherUnknownRate']:.0%}"
+        f"other words: met {s['otherMetRate']:.0%}, unknown {s['otherUnknownRate']:.0%}\n"
+        f"  'not found, please check' flags that were right: {s.get('notFoundPrecision', 0):.0%}"
     )
 
     if args.record and not args.replay:

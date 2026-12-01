@@ -119,6 +119,7 @@ def run(router: Any, only: list[str] | None = None) -> list[dict[str, Any]]:
                     "skill": skill,
                     "kind": kind,
                     "verdict": v["verdict"],
+                    "notFound": bool(v.get("notFound")),
                     "source": v.get("source"),
                     "ok": v["verdict"] in ACCEPT[kind],
                 }
@@ -129,8 +130,11 @@ def run(router: Any, only: list[str] | None = None) -> list[dict[str, Any]]:
 def summary(results: list[dict[str, Any]]) -> dict[str, Any]:
     by: dict[str, dict[str, int]] = {}
     for r in results:
-        k = by.setdefault(r["kind"], {"met": 0, "unknown": 0, "not_met": 0, "ok": 0, "total": 0})
+        k = by.setdefault(
+            r["kind"], {"met": 0, "unknown": 0, "not_met": 0, "notFound": 0, "ok": 0, "total": 0}
+        )
         k[r["verdict"]] += 1
+        k["notFound"] += r.get("notFound", False)
         k["ok"] += r["ok"]
         k["total"] += 1
     rate = lambda n, d: round(n / d, 4) if d else 0.0  # noqa: E731
@@ -142,6 +146,10 @@ def summary(results: list[dict[str, Any]]) -> dict[str, Any]:
         "falseMetRate": rate(absent.get("met", 0), absent.get("total", 0)),  # BR-7: the worst error
         "otherMetRate": rate(other.get("met", 0), other.get("total", 0)),
         "otherUnknownRate": rate(other.get("unknown", 0), other.get("total", 0)),
+        # "Not found, please check" flags sent to the lead: right on absent skills, wrong on other words.
+        "notFoundPrecision": rate(
+            absent.get("notFound", 0), absent.get("notFound", 0) + other.get("notFound", 0)
+        ),
     }
 
 
