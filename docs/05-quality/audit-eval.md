@@ -58,4 +58,20 @@ Every case is checked when built: named skills must be found by `find_in_cv`, th
 AGENTS_LOCAL_MODEL=llama3.1:8b .venv/bin/python scripts/eval_musthave.py --record --write-baseline
 ```
 
-**Expected with today's rule:** a correct `met` for a skill in other words is downgraded to `unknown`, because its quote does not name the skill. That is safe but leaves more for leads to check; the run measures how often, and whether the model ever claims an absent skill. Results: _pending the Mac run._
+**Expected with today's rule:** a correct `met` for a skill in other words is downgraded to `unknown`, because its quote does not name the skill. That is safe but leaves more for leads to check; the run measures how often, and whether the model ever claims an absent skill.
+
+### Results (2026-12-01, `llama3.1:8b` on the Mac)
+
+| | Run (`audit-musthave@1.1.0`) | After the fix (`@1.2.0`, replayed) |
+|---|---|---|
+| False `met` on absent skills | **0%** | **0%** |
+| Absent skills (47) | 27 not_met, 20 unknown: all acceptable | 47 unknown, 27 of them "not found, please check" |
+| Skills in other words (49) | 0 met, 38 unknown, **11 not_met (wrong)** | 49 unknown, 11 of them "not found, please check" |
+| Accuracy | 92% | 100% |
+
+**What the raw replies showed.** Before the quote rule, the model said `met` with a correct CV quote for **37 of 49** skills in other words, and `met` for **none** of the 47 absent skills. The rule "a `met` quote must name the skill" turned all 37 into `unknown`. Its 11 wrong `not_met` were on Terraform (HCL), Spring Boot, Spark (Databricks), Snowflake and Airflow (DAGs).
+
+**The fix (`@1.2.0`).** A `not_met` from the model alone was right only 27 of 38 times (71%): too unreliable to count against a recruiter. It now becomes `unknown` with `notFound` ("not found in the CV, please check"): half credit, and a `must_have: not found` flag that sends the submission to the lead, who confirms or overrides it. No aliases were added for these test phrasings (that would tune to the test).
+
+**Measured, not built: a looser quote rule.** Accepting the model's `met` when its quote is in the CV but does not name the skill would recognise **76%** of skills in other words (0% today), with false `met` still **0%** on this set. It is a PO decision: the set's absent skills never tempted the model, and real CVs may. If adopted, such verdicts would be marked "met (inferred)" and shown with the quote, and the golden gate keeps false `met` at its baseline.
+

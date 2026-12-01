@@ -1,12 +1,13 @@
 {
  "model": "llama3.1:8b",
  "pairs": 144,
- "accuracy": 0.9236,
+ "accuracy": 1.0,
  "perKind": {
   "absent": {
    "met": 0,
-   "unknown": 20,
-   "not_met": 27,
+   "unknown": 47,
+   "not_met": 0,
+   "notFound": 27,
    "ok": 47,
    "total": 47,
    "accuracy": 1.0
@@ -15,20 +16,23 @@
    "met": 48,
    "unknown": 0,
    "not_met": 0,
+   "notFound": 0,
    "ok": 48,
    "total": 48,
    "accuracy": 1.0
   },
   "other": {
    "met": 0,
-   "unknown": 38,
-   "not_met": 11,
-   "ok": 38,
+   "unknown": 49,
+   "not_met": 0,
+   "notFound": 11,
+   "ok": 49,
    "total": 49,
-   "accuracy": 0.7755
+   "accuracy": 1.0
   }
  },
  "falseMetRate": 0.0,
  "otherMetRate": 0.0,
- "otherUnknownRate": 0.7755
+ "otherUnknownRate": 1.0,
+ "notFoundPrecision": 0.7105
 }

@@ -154,7 +154,10 @@ def test_not_met_lowers_the_score_and_is_flagged_and_the_recruiters_list_wins():
     assert mh.mandatory_skills({"analysis": {"must_have": [{"name": "Java"}, {"name": "java"}]}}) == ["Java"]
     assert mh.must_have({"constraints": {}}, CV, router(FakeOllama())) is None  # nothing to check yet
     must = mh.must_have(req, CV, router(FakeOllama(strict)))
-    assert must["flags"] == ["must_have: not met: Golang"] and must["credit"] == 0.5
+    # The model alone says Golang is missing: "not found, please check" for the lead, half credit (TS-E7-07).
+    assert must["flags"] == ["must_have: not found: Golang"] and must["credit"] == 0.75
+    golang = next(v for v in must["skills"] if v["skill"] == "Golang")
+    assert golang["verdict"] == "unknown" and golang["notFound"] and "please check" in golang["why"]
     sub = {
         "externalRef": "ats:1",
         "cv": {"filename": "a"},
@@ -166,7 +169,7 @@ def test_not_met_lowers_the_score_and_is_flagged_and_the_recruiters_list_wins():
         "currentTitle": "Cloud Architect",
     }
     out = audit_submission(sub, req, date(2026, 11, 30), extra_checks={"must_have": must})
-    assert out["status"] == "flagged" and "must_have: not met: Golang" in out["flags"]
+    assert out["status"] == "flagged" and "must_have: not found: Golang" in out["flags"]
     assert any(d["check"] == "must_have" and "Golang" in d["why"] for d in out["deductions"])
 
 
@@ -209,7 +212,7 @@ def test_the_model_only_gets_the_skills_the_cv_does_not_name_and_cannot_unmeet_a
     )
     assert asked == ["Security"]  # the only one the CV does not name
     got = {v["skill"]: v["verdict"] for v in out["skills"]}
-    assert got["Security"] == "not_met" and all(
+    assert got["Security"] == "unknown" and all(
         got[s] == "met" for s in UC001["mandatory"] if s != "Security"
     )
-    assert out["flags"] == ["must_have: not met: Security"]
+    assert out["flags"] == ["must_have: not found: Security"]

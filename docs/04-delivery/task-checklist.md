@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 42 | 2 | 0 | 43 | 2 | 89 |
+| 43 | 1 | 0 | 43 | 2 | 89 |
 
 ## Your actions (outside the backlog)
 
@@ -90,7 +90,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [ ] **TS-E3-06 Human approval gate for shortlist and escalation**: To approve or reject each shortlisted candidate with a reason, so that I remain accountable. _(6 pts, owner: Claude, Jira TS-47)_
 - [ ] **TS-E5-02 PII masking and local-only routing enforcement**: PII masked and kept local, so that we comply with DPDP and provider terms. _(3 pts, owner: Claude, Jira TS-54)_
 - [x] **TS-E7-06 Golden audit dataset and precision evaluation**: Audit precision measured on labelled submissions, so that flag quality is known before leads rely on it. _(3 pts, owner: Claude, Jira TS-82)_
-- [ ] **TS-E7-07 Must-have golden cases: skills in other words or truly missing** **[In progress]**: The must-have check measured on skills a CV describes in other words, or does not have at all,, so that the model's part of the check has a known accuracy before leads rely on it. _(2 pts, owner: Claude, Jira TS-100)_
+- [x] **TS-E7-07 Must-have golden cases: skills in other words or truly missing**: The must-have check measured on skills a CV describes in other words, or does not have at all,, so that the model's part of the check has a known accuracy before leads rely on it. _(2 pts, owner: Claude, Jira TS-100)_
 - [ ] **TS-E8-01 Harden the WhatsApp relay and add inbound messages**: The ATS WhatsApp relay secured and able to report replies, so that verification can use it safely. _(5 pts, owner: Claude, Jira TS-83)_
 - [ ] **TS-E8-02 Opt-out and contact-consent registry**: STOP to end all messages, so that I am not contacted again. _(3 pts, owner: Claude, Jira TS-84)_
 

@@ -25,7 +25,9 @@ from app.llm.router import LLMRequest
 from app.tools.parsers import mentions
 
 TASK = "audit.evidence"
-PROMPT_VERSION = "audit-musthave@1.1.0"  # 1.1: CV lines that name a skill first; model only for the rest
+PROMPT_VERSION = (
+    "audit-musthave@1.2.0"  # 1.1: CV lines first; 1.2: a model-only not_met is "not found, please check"
+)
 PROMPT = (Path(__file__).parent / "prompts" / "musthave.v1.md").read_text()
 CREDIT = {"met": 1.0, "unknown": 0.5, "not_met": 0.0}
 MAX_SKILLS = 15
@@ -102,6 +104,20 @@ def find_in_cv(sections: list[dict[str, Any]], skill: str) -> dict[str, str] | N
     return None
 
 
+def _not_found_if_model_says_missing(verdict: dict[str, Any]) -> dict[str, Any]:
+    """TS-E7-07: on skills described in other words, llama3.1:8b said not_met for 11 of 49 (a model-only
+    not_met was right 27 of 38 times, 71%). Too unreliable to count against a recruiter: it becomes
+    `unknown` (half credit) with `notFound`, flagged for the lead to check."""
+    if verdict["verdict"] != "not_met":
+        return verdict
+    return {
+        **verdict,
+        "verdict": "unknown",
+        "notFound": True,
+        "why": "not found in the CV by the model; please check",
+    }
+
+
 def must_have(
     req: dict[str, Any], sections: list[dict[str, Any]], router: Any, audit: Any = None
 ) -> dict | None:
@@ -143,7 +159,7 @@ def must_have(
         except ValueError:
             reply = {}
         model_verdicts = {
-            v["skill"]: {**v, "source": "model"}
+            v["skill"]: _not_found_if_model_says_missing({**v, "source": "model"})
             for v in ground(reply if isinstance(reply, dict) else {}, rest, text)
         }
     verdicts = [
@@ -169,13 +185,18 @@ def must_have(
             promptVersion=PROMPT_VERSION,
         )
     missing = [x["skill"] for x in verdicts if x["verdict"] == "not_met"]
-    unsure = [x["skill"] for x in verdicts if x["verdict"] == "unknown"]
+    not_found = [x["skill"] for x in verdicts if x.get("notFound")]
+    unsure = [x["skill"] for x in verdicts if x["verdict"] == "unknown" and not x.get("notFound")]
     return {
         "credit": sum(CREDIT[x["verdict"]] for x in verdicts) / len(verdicts),
         "skills": verdicts,
-        "flags": [f"must_have: not met: {s}" for s in missing],
+        # A "not found" flag sends the submission to the lead; it becomes a confirmed gap only when the
+        # lead accepts it (TS-E7-05), never on the model's word alone.
+        "flags": [f"must_have: not met: {s}" for s in missing]
+        + [f"must_have: not found: {s}" for s in not_found],
         "why": "; ".join(
             ([f"not met: {', '.join(missing)}"] if missing else [])
+            + ([f"not found in CV, please check: {', '.join(not_found)}"] if not_found else [])
             + ([f"unknown: {', '.join(unsure)}"] if unsure else [])
         ),
         "promptVersion": PROMPT_VERSION,
