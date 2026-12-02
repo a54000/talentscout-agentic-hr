@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 43 | 2 | 0 | 42 | 2 | 89 |
+| 43 | 3 | 0 | 41 | 2 | 89 |
 
 ## Your actions (outside the backlog)
 
