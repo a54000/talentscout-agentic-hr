@@ -7,8 +7,29 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-SERVICES=(mongo redis agents api web)
 fail=0
+# .env sanity (names only, never values): one setting per line, no name twice, tunnel token readable.
+if [ -f .env ]; then
+  env_ok=1
+  # A second NAME= inside a line, where NAME looks like a setting (underscore + a known ending).
+  glued=$(grep -nE '^[A-Z][A-Z0-9_]*=.*[A-Z][A-Z0-9]*_[A-Z0-9_]*(PASSWORD|TOKEN|SECRET|KEY|URL|URI|HOSTNAME|MODEL|ID|DB|EMAIL|FROM|BELOW|LIMIT)=' .env \
+    | cut -d: -f1 | tr '\n' ' ' || true)
+  if [ -n "$glued" ]; then echo ".env     two settings glued on one line: line(s) $glued"; env_ok=0; fi
+  dupes=$(grep -oE '^[A-Z][A-Z0-9_]*=' .env | sort | uniq -d | tr -d '=' | tr '\n' ' ')
+  if [ -n "$dupes" ]; then echo ".env     set more than once: $dupes"; env_ok=0; fi
+  if [ -s .env ] && [ "$(tail -c1 .env | od -An -c | tr -d ' ')" != '\n' ]; then
+    echo ".env     does not end with a newline (the next appended line would be glued on)"; env_ok=0
+  fi
+  if grep -q '^CLOUDFLARE_TUNNEL_TOKEN=' .env; then
+    if ! grep '^CLOUDFLARE_TUNNEL_TOKEN=' .env | cut -d= -f2- | base64 -d 2>/dev/null \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if {"a","s","t"} <= set(d) else 1)' 2>/dev/null; then
+      echo ".env     CLOUDFLARE_TUNNEL_TOKEN is not a valid tunnel token"; env_ok=0
+    fi
+  fi
+  if [ "$env_ok" -eq 1 ]; then echo ".env     ok"; else fail=1; fi
+fi
+
+SERVICES=(mongo redis agents api web)
 for svc in "${SERVICES[@]}"; do
   id=$(docker compose ps -q "$svc" 2>/dev/null || true)
   if [ -z "$id" ]; then
