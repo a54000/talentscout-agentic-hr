@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 45 | 2 | 0 | 40 | 2 | 89 |
+| 46 | 2 | 0 | 40 | 2 | 90 |
 
 ## Your actions (outside the backlog)
 
@@ -84,7 +84,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 ## Sprint 5 - Audit quality and verification groundwork (2027-02-15 → 2027-02-26)
 
-- [ ] **TS-E1-09 Reminders for open clarification questions**: To see which requirements still have unanswered client questions, so that briefs do not stay vague without anyone noticing. _(2 pts, owner: Claude, Jira TS-99)_
+- [x] **TS-E1-09 Reminders for open clarification questions**: To see which requirements still have unanswered client questions, so that briefs do not stay vague without anyone noticing. _(2 pts, owner: Claude, Jira TS-99)_
 - [x] **TS-E3-04 Quality agent evidence verification**: Unsupported claims caught before recruiters see them, so that clients get accurate submissions. _(5 pts, owner: Claude, Jira TS-45)_
 - [ ] **TS-E3-05 Live run view over SSE (dashboard part 1)**: To watch the agents plan, act and replan, so that I understand what they are doing. _(3 pts, owner: Claude, Jira TS-46)_
 - [ ] **TS-E3-06 Human approval gate for shortlist and escalation** **[In progress]**: To approve or reject each shortlisted candidate with a reason, so that I remain accountable. _(6 pts, owner: Claude, Jira TS-47)_
@@ -96,6 +96,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 ## Sprint 6 - MCP, memory, durable execution and approval controls (2027-03-01 → 2027-03-12)
 
+- [ ] **TS-E1-10 Checks that depend on an open question show 'unknown' with that question**: A check that depends on an unanswered client question to say so, so that a vague brief is not mistaken for a weak candidate. _(3 pts, owner: Claude, Jira TS-101)_
 - [ ] **TS-E4-01 MCP server with recruitment tools**: Recruitment capabilities exposed as MCP tools, so that any compliant agent can use them through one contract. _(5 pts, owner: Claude, Jira TS-48)_
 - [ ] **TS-E4-02 Agents consume tools via MCP client**: Agents to discover tools at runtime, so that adding a tool needs no agent code change. _(3 pts, owner: Claude, Jira TS-49)_
 - [ ] **TS-E4-03 Per-agent tool scopes**: Each agent limited to its tools, so that a compromised agent cannot act beyond its role. _(3 pts, owner: Claude, Jira TS-50)_

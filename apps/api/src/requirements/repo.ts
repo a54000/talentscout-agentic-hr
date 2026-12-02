@@ -5,6 +5,7 @@ export interface ListQuery {
   scope: Record<string, unknown>; // from requirementScope(user)
   status?: string;
   q?: string;
+  openQuestions?: boolean; // TS-E1-09: only requirements with unanswered client questions
   page: number;
   pageSize: number;
 }
@@ -15,13 +16,15 @@ export interface RequirementRepo {
   candidateCounts(refs: string[]): Promise<Map<string, number>>;
   /** Sets only TalentScout-owned fields; synced ATS fields are never written here. */
   update(atsId: number, fields: Partial<RequirementDoc>): Promise<void>;
+  /** TS-E1-09: requirements in scope with open questions raised before `before`, oldest first. */
+  reminders(scope: Record<string, unknown>, before: Date): Promise<RequirementDoc[]>;
 }
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Only TalentScout-owned fields may be written by the API (the ATS stays the source of truth). */
 const OWNED = ["status", "constraints", "constraintsVersion", "constraintsUpdatedBy", "constraintsUpdatedAt",
-  "analysis", "parser", "analysisMeta", "version", "clarifications"] as const; // prettier-ignore
+  "analysis", "parser", "analysisMeta", "version", "clarifications", "openQuestions", "openQuestionsSince"] as const; // prettier-ignore
 
 export function ownedOnly(fields: Partial<RequirementDoc>): Partial<RequirementDoc> {
   const out: Record<string, unknown> = {};
@@ -41,8 +44,9 @@ export class MongoRequirementRepo implements RequirementRepo {
     return this.db.collection<RequirementDoc & Document>("requirements");
   }
 
-  async list({ scope, status, q, page, pageSize }: ListQuery) {
+  async list({ scope, status, q, openQuestions, page, pageSize }: ListQuery) {
     const parts: Filter<Document>[] = [scope as Filter<Document>, { source: { $eq: "ats" } }, statusFilter(status)];
+    if (openQuestions) parts.push({ openQuestions: { $gt: 0 } });
     if (q) {
       // Escaped to a literal and matched inside MongoDB: no regex is built in this process.
       const contains = { $regex: escapeRegex(q), $options: "i" };
@@ -55,6 +59,13 @@ export class MongoRequirementRepo implements RequirementRepo {
       this.col.countDocuments(filter),
     ]);
     return { items: items as RequirementDoc[], total };
+  }
+
+  async reminders(scope: Record<string, unknown>, before: Date) {
+    const filter = { $and: [scope as Filter<Document>, { openQuestions: { $gt: 0 } }, { openQuestionsSince: { $lt: before } }] };
+    const rows = await this.col.find(filter, { projection: { _id: 0, jdText: 0, analysis: 0, parser: 0, clarifications: 0 } })
+      .sort({ openQuestionsSince: 1 }).limit(100).toArray(); // prettier-ignore
+    return rows as RequirementDoc[];
   }
 
   async get(atsId: number, scope: Record<string, unknown>) {
@@ -93,9 +104,10 @@ export class MemoryRequirementRepo implements RequirementRepo {
     return false; // { _id: { $in: [] } }: nothing
   }
 
-  async list({ scope, status, q, page, pageSize }: ListQuery) {
+  async list({ scope, status, q, openQuestions, page, pageSize }: ListQuery) {
     const all = [...this.docs.values()]
       .filter((d) => this.inScope(d, scope))
+      .filter((d) => !openQuestions || (d.openQuestions ?? 0) > 0)
       .filter((d) => !status || (d.status ?? "draft") === status)
       .filter((d) => !q || `${d.title} ${d.client}`.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => b.atsId - a.atsId);
@@ -104,6 +116,12 @@ export class MemoryRequirementRepo implements RequirementRepo {
   async get(atsId: number, scope: Record<string, unknown>) {
     const d = this.docs.get(atsId);
     return d && this.inScope(d, scope) ? structuredClone(d) : null;
+  }
+  async reminders(scope: Record<string, unknown>, before: Date) {
+    return [...this.docs.values()]
+      .filter((d) => this.inScope(d, scope) && (d.openQuestions ?? 0) > 0 && d.openQuestionsSince && d.openQuestionsSince < before)
+      .sort((a, b) => a.openQuestionsSince!.getTime() - b.openQuestionsSince!.getTime())
+      .map((d) => structuredClone(d));
   }
   async candidateCounts(refs: string[]) {
     const m = new Map<string, number>();
