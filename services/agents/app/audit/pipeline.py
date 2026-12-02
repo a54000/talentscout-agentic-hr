@@ -64,12 +64,14 @@ def audit_submissions(
     from app.audit.detail import detail_accuracy
     from app.audit.events import Audit, new_run_id
     from app.audit.musthave import must_have
+    from app.audit.quality import verify
     from app.llm.router import AllRoutesFailed
 
     as_of = as_of or datetime.now(UTC).date()
     cfg = cfg or config_from_env()
     counts = {"submissions": 0, "audited": 0, "unchanged": 0, "pending": 0, "no_requirement": 0,
-              "detail": 0, "deferred": 0}  # fmt: skip
+              "detail": 0,
+        "qualityRemoved": 0, "deferred": 0}  # fmt: skip
     statuses: dict[str, int] = {}
     requirements: dict[str, dict[str, Any] | None] = {}
     todo = []
@@ -108,6 +110,11 @@ def audit_submissions(
                 must = must_have(req, cv, router, audit)
                 if must is not None:  # no mandatory skills on the requirement yet: nothing to check
                     extra["must_have"] = must
+                # TS-E3-04: the Quality agent re-checks every quote against the CV before a lead sees it.
+                extra, problems = verify(extra, cv)
+                counts["qualityRemoved"] += len(problems)
+                if audit and problems:  # counts only, never the quotes
+                    audit.event("observation", kind="quality", unsupported=len(problems))
                 counts["detail"] += 1
             except AllRoutesFailed:
                 extra = {}

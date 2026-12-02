@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 43 | 2 | 0 | 42 | 2 | 89 |
+| 43 | 3 | 0 | 41 | 2 | 89 |
 
 ## Your actions (outside the backlog)
 
@@ -85,7 +85,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 5 - Audit quality and verification groundwork (2027-02-15 → 2027-02-26)
 
 - [ ] **TS-E1-09 Reminders for open clarification questions**: To see which requirements still have unanswered client questions, so that briefs do not stay vague without anyone noticing. _(2 pts, owner: Claude, Jira TS-99)_
-- [ ] **TS-E3-04 Quality agent evidence verification**: Unsupported claims caught before recruiters see them, so that clients get accurate submissions. _(5 pts, owner: Claude, Jira TS-45)_
+- [ ] **TS-E3-04 Quality agent evidence verification** **[In progress]**: Unsupported claims caught before recruiters see them, so that clients get accurate submissions. _(5 pts, owner: Claude, Jira TS-45)_
 - [ ] **TS-E3-05 Live run view over SSE (dashboard part 1)**: To watch the agents plan, act and replan, so that I understand what they are doing. _(3 pts, owner: Claude, Jira TS-46)_
 - [ ] **TS-E3-06 Human approval gate for shortlist and escalation**: To approve or reject each shortlisted candidate with a reason, so that I remain accountable. _(6 pts, owner: Claude, Jira TS-47)_
 - [ ] **TS-E5-02 PII masking and local-only routing enforcement** **[In progress]**: PII masked and kept local, so that we comply with DPDP and provider terms. _(3 pts, owner: Claude, Jira TS-54)_

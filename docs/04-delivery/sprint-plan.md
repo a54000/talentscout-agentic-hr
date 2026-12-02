@@ -109,7 +109,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-E1-09 | Reminders for open clarification questions | 2 | To do |
-| TS-E3-04 | Quality agent evidence verification | 5 | To do |
+| TS-E3-04 | Quality agent evidence verification | 5 | In progress |
 | TS-E3-05 | Live run view over SSE (dashboard part 1) | 3 | To do |
 | TS-E3-06 | Human approval gate for shortlist and escalation | 6 | To do |
 | TS-E5-02 | PII masking and local-only routing enforcement | 3 | In progress |
