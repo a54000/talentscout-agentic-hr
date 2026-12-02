@@ -16,7 +16,9 @@ WORKDIR /app
 COPY --chmod=a=rX,u+w package.json package-lock.json ./
 COPY --chmod=a=rX,u+w apps/api/package.json apps/api/
 COPY --chmod=a=rX,u+w apps/web/package.json apps/web/
-RUN npm ci -w @talentscout/api --omit=dev --no-audit --no-fund && npm cache clean --force
+# npm is only needed to install; removing it drops its bundled packages (e.g. cross-spawn CVE-2026-137199).
+RUN npm ci -w @talentscout/api --omit=dev --no-audit --no-fund && npm cache clean --force \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /repo/apps/api/dist apps/api/dist
 RUN chmod -R u=rwX,go=rX apps/api/dist   # not COPY --chmod=a=rX: see services/agents/Dockerfile
 USER node

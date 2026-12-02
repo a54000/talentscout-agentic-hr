@@ -1030,7 +1030,7 @@
         "Given a screening with a fabricated quote, when verified, then it is flagged unsupported and removed from facts",
         "Given a clean screening, then no flags are raised"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-45"
     },
@@ -1069,7 +1069,7 @@
         "Given my decisions, when submitted, then the run resumes and an approval record with user and time is stored",
         "Given a delivery_lead token, when submitting decisions, then 403"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-47"
     },
@@ -1193,7 +1193,7 @@
         "Given any cloud-bound prompt, when inspected in tests, then no email, phone or name from the candidate store appears",
         "Given pii=true, then only the local route is ever used"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-54"
     },

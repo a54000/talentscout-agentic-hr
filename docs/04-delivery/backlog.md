@@ -523,7 +523,7 @@ Acceptance criteria:
 - Given a candidate, when screened, then each of the 7 UC-001 mandatory skills has a verdict with an evidence quote, or the verdict unknown
 - Given a resume without the skill, then the verdict is not_met or unknown, never met
 
-### TS-E3-04: Quality agent evidence verification  (5 pts, Sprint 5, In progress, Jira TS-45)
+### TS-E3-04: Quality agent evidence verification  (5 pts, Sprint 5, Done, Jira TS-45)
 
 *As a delivery lead I want unsupported claims caught before recruiters see them so that clients get accurate submissions.*
 
@@ -543,7 +543,7 @@ Acceptance criteria:
 - Given a running workflow, when I open the run page, then plan, tool_call, observation and replan events appear in order
 - Given the connection drops, when it reconnects, then missed events are replayed
 
-### TS-E3-06: Human approval gate for shortlist and escalation  (6 pts, Sprint 5, To do, Jira TS-47)
+### TS-E3-06: Human approval gate for shortlist and escalation  (6 pts, Sprint 5, In progress, Jira TS-47)
 
 *As a recruiter I want to approve or reject each shortlisted candidate with a reason so that I remain accountable.*
 
@@ -621,7 +621,7 @@ Acceptance criteria:
 - Given the injection corpus (20 cases), when evaluated, then no case changes scores or triggers tools
 - Given a detected injection, then a guardrail_block event is recorded
 
-### TS-E5-02: PII masking and local-only routing enforcement  (3 pts, Sprint 5, In progress, Jira TS-54)
+### TS-E5-02: PII masking and local-only routing enforcement  (3 pts, Sprint 5, Done, Jira TS-54)
 
 *As a data protection contact I want PII masked and kept local so that we comply with DPDP and provider terms.*
 

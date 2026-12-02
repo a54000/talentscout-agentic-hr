@@ -10,7 +10,7 @@ import { AuthService } from "../src/auth/service.js";
 import type { Role, User } from "../src/auth/types.js";
 import { loadConfig } from "../src/config.js";
 import { MemoryRequirementRepo } from "../src/requirements/repo.js";
-import { noAgents } from "./helpers.js";
+import { noAgents, noRuns } from "./helpers.js";
 
 const config = loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", BCRYPT_COST: "4" });
 const PASSWORD = "correct horse battery";
@@ -43,7 +43,7 @@ const as = async (email: string) =>
 beforeEach(async () => {
   users = new MemoryAuthRepo();
   audits = new MemoryAuditRepo();
-  app = createApp(config, { repo: users, requirements: new MemoryRequirementRepo(), agents: noAgents, audits });
+  app = createApp(config, { repo: users, requirements: new MemoryRequirementRepo(), agents: noAgents, audits, runs: noRuns });
   audits.requirements.set("ats:7", { client: "Fictional Bank" });
   audits.requirements.set("ats:8", { client: "Other Client" });
   audits.audits = [

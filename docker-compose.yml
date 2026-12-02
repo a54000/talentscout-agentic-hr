@@ -160,6 +160,8 @@ services:
       AGENTS_OLLAMA_URL: http://host.docker.internal:11434
       AGENTS_MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin   # audit events (TS-E1-06)
     extra_hosts: ["host.docker.internal:host-gateway"]
+    # TS-E3-06: run checkpoints (SQLite) on a volume, so a run waiting for a recruiter survives restarts.
+    volumes: ["agents-checkpoints:/data/checkpoints"]
     ports: ["127.0.0.1:8000:8000"]   # internal service: this Mac only
     depends_on:
       mongo-setup: { condition: service_completed_successfully }
@@ -216,6 +218,7 @@ services:
       api: { condition: service_healthy }
 
 volumes:
+  agents-checkpoints:
   mongo-data-auth:
   mongo-config-auth:
   ats-pgdata:
