@@ -1,7 +1,9 @@
 """The TalentScout MCP server (TS-E4-01): the recruitment tool catalogue over the Model Context
 Protocol, so agents use tools only through it (per-agent scopes follow in TS-E4-03).
 
-  python -m app.mcp.server      # stdio transport, reads the TalentScout MongoDB (AGENTS_MONGODB_URI)
+  python -m app.mcp.server          # stdio transport, reads the TalentScout MongoDB (AGENTS_MONGODB_URI)
+  python -m app.mcp.server --http   # streamable HTTP on :8100/mcp for the agent service (TS-E4-02);
+                                    # every request needs X-Service-Token (AGENTS_SERVICE_TOKEN)
 
 `build_server(backend)` is used by the agent service and the tests (in-memory transport).
 Results are JSON in `structuredContent` (and as text for clients that only read text). Errors are
@@ -104,9 +106,41 @@ class MemoryBackend:
         return out
 
 
-def main() -> None:  # pragma: no cover - process entry point
+def http_app(server: Server, token: str):
+    """Streamable HTTP (stateless, JSON responses) at /mcp, plus /healthz. Requests without the
+    service token are refused before they reach MCP (compared in constant time)."""
+    import contextlib
+    import hmac
+
+    from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+    from starlette.applications import Starlette
+    from starlette.responses import JSONResponse
+    from starlette.routing import Mount, Route
+
+    manager = StreamableHTTPSessionManager(app=server, stateless=True, json_response=True)
+
+    async def mcp_endpoint(scope, receive, send) -> None:
+        given = dict(scope.get("headers") or []).get(b"x-service-token", b"")
+        if not hmac.compare_digest(given, token.encode()):
+            await JSONResponse({"error": "unauthorized"}, status_code=401)(scope, receive, send)
+            return
+        await manager.handle_request(scope, receive, send)
+
+    async def healthz(_request) -> JSONResponse:
+        return JSONResponse({"ok": True, "tools": len(CATALOGUE)})
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        async with manager.run():
+            yield
+
+    return Starlette(routes=[Route("/healthz", healthz), Mount("/mcp", app=mcp_endpoint)], lifespan=lifespan)
+
+
+def main(argv: list[str] | None = None) -> None:  # pragma: no cover - process entry point
+    import sys
+
     import anyio
-    from mcp.server.stdio import stdio_server
     from pymongo import MongoClient
 
     from app.config import get_settings
@@ -114,6 +148,12 @@ def main() -> None:  # pragma: no cover - process entry point
     settings = get_settings()
     db = MongoClient(settings.mongodb_uri, tz_aware=True)[settings.app_db]
     server = build_server(MongoBackend(db))
+    if "--http" in (argv if argv is not None else sys.argv[1:]):
+        import uvicorn
+
+        uvicorn.run(http_app(server, settings.service_token), host="0.0.0.0", port=8100, log_level="warning")  # noqa: S104 - container port; compose keeps it internal
+        return
+    from mcp.server.stdio import stdio_server
 
     async def run() -> None:
         async with stdio_server() as (read, write):

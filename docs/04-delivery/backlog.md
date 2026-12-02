@@ -602,7 +602,7 @@ Acceptance criteria:
 - Given the MCP server, when a client lists tools, then the catalogue in the LLD is returned with JSON Schemas
 - Given invalid tool arguments, then a structured error is returned and nothing is written
 
-### TS-E4-02: Agents consume tools via MCP client  (3 pts, Sprint 6, To do, Jira TS-49)
+### TS-E4-02: Agents consume tools via MCP client  (3 pts, Sprint 6, In progress, Jira TS-49)
 
 *As a developer I want agents to discover tools at runtime so that adding a tool needs no agent code change.*
 
