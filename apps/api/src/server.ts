@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { MongoAtsDirectory } from "./admin/directory.js";
 import { MongoAuditRepo } from "./audits/repo.js";
 import { HttpRunClient } from "./runs/client.js";
 import { MongoAuthRepo } from "./auth/repo.js";
@@ -13,6 +14,7 @@ const app = createApp(config, {
   requirements: new MongoRequirementRepo(repo.database),
   agents: new HttpAgentClient(config.AGENTS_URL, config.AGENTS_SERVICE_TOKEN),
   audits: new MongoAuditRepo(repo.database),
+  directory: new MongoAtsDirectory(repo.database),
   runs: new HttpRunClient(config.AGENTS_URL, config.AGENTS_SERVICE_TOKEN),
 });
 

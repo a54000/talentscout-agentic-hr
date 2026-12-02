@@ -1,3 +1,4 @@
+import { MemoryAtsDirectory } from "../src/admin/directory.js";
 import { MemoryAuditRepo } from "../src/audits/repo.js";
 import { MemoryAuthRepo } from "../src/auth/repo.js";
 import type { AgentClient } from "../src/requirements/agent-client.js";
@@ -16,6 +17,6 @@ export const noRuns: RunClient = {
   events: async () => null,
 };
 
-export function memoryDeps(extra: { now?: () => Date; repo?: MemoryAuthRepo } = {}) {
-  return { repo: extra.repo ?? new MemoryAuthRepo(), requirements: new MemoryRequirementRepo(), agents: noAgents, audits: new MemoryAuditRepo(), runs: noRuns, now: extra.now };
+export function memoryDeps(extra: { now?: () => Date; repo?: MemoryAuthRepo; directory?: MemoryAtsDirectory } = {}) {
+  return { directory: extra.directory, repo: extra.repo ?? new MemoryAuthRepo(), requirements: new MemoryRequirementRepo(), agents: noAgents, audits: new MemoryAuditRepo(), runs: noRuns, now: extra.now };
 }

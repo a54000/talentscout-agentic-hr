@@ -14,11 +14,13 @@ import { runsRouter } from "./routes/runs.js";
 import type { RunClient } from "./runs/client.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { type AtsDirectory, MemoryAtsDirectory } from "./admin/directory.js";
 import { requirementsRouter } from "./routes/requirements.js";
 import type { AgentClient } from "./requirements/agent-client.js";
 import type { RequirementRepo } from "./requirements/repo.js";
 
 export interface Deps {
+  directory?: AtsDirectory; // TS-E1-11: team members and clients for the admin screen
   repo: AuthRepo;
   requirements: RequirementRepo;
   agents: AgentClient;
@@ -46,7 +48,7 @@ export function createApp(config: Config, deps: Deps) {
 
   app.use("/api/v1/health", healthRouter);
   app.use("/api/v1/auth", authRouter(auth, { secureCookies: config.NODE_ENV === "production", origins }));
-  app.use("/api/v1/admin", adminRouter(auth, deps.repo));
+  app.use("/api/v1/admin", adminRouter(auth, deps.repo, deps.directory ?? new MemoryAtsDirectory()));
   app.use("/api/v1/requirements", requirementsRouter(auth, deps.requirements, deps.agents));
   app.use("/api/v1/audits", auditsRouter(auth, deps.audits));
   app.use("/api/v1/runs", runsRouter(auth, deps.requirements, deps.runs));

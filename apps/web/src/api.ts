@@ -7,6 +7,13 @@ export interface User {
   role: "recruiter" | "delivery_lead" | "admin";
 }
 export type Status = "draft" | "analysed" | "needs_human";
+/** TS-E1-11: a TalentScout login as the admin screen sees it. */
+export interface ManagedUser extends User {
+  clientIds: string[];
+  atsTeamMemberId: number | null;
+  disabled: boolean;
+}
+export type UserChanges = Partial<Pick<ManagedUser, "role" | "clientIds" | "atsTeamMemberId" | "disabled">> & { password?: string };
 export interface RequirementRow {
   id: number;
   title: string;
@@ -242,6 +249,23 @@ export class Api {
   startRun(requirementId: number) {
     return this.call<RunView>("/runs", { method: "POST", body: JSON.stringify({ requirementId }) });
   }
+  /** TS-E1-11: user management (admin only). */
+  users() {
+    return this.call<{ users: ManagedUser[] }>("/admin/users");
+  }
+  atsTeam() {
+    return this.call<{ members: { id: number; name: string; role: string }[] }>("/admin/ats-team");
+  }
+  clients() {
+    return this.call<{ clients: string[] }>("/admin/clients");
+  }
+  createUser(body: { email: string; password: string; role: User["role"]; clientIds: string[]; atsTeamMemberId: number | null }) {
+    return this.call<{ user: ManagedUser }>("/admin/users", { method: "POST", body: JSON.stringify(body) });
+  }
+  updateUser(id: string, changes: UserChanges) {
+    return this.call<{ user: ManagedUser }>(`/admin/users/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(changes) });
+  }
+
   /** TS-E3-07: runs waiting for a decision in my scope, oldest first. */
   waitingRuns() {
     return this.call<{ items: (RunView & { requirement: { title: string; client: string } })[] }>("/runs?status=awaiting_approval");

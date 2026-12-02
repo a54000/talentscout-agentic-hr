@@ -861,7 +861,7 @@
         "Given an existing user, when I change their role or scope, reset their password or disable them, then they are signed out everywhere and the change is audited",
         "Given a non-admin, then the screen is not shown and the API returns 403"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-105",
       "note": "Requested by the PO on 2026-12-02. Until then: ops/dev/ats_team_list.sh and create-user (runbook K)."
