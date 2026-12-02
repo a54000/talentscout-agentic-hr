@@ -621,7 +621,7 @@ Acceptance criteria:
 - Given the injection corpus (20 cases), when evaluated, then no case changes scores or triggers tools
 - Given a detected injection, then a guardrail_block event is recorded
 
-### TS-E5-02: PII masking and local-only routing enforcement  (3 pts, Sprint 5, To do, Jira TS-54)
+### TS-E5-02: PII masking and local-only routing enforcement  (3 pts, Sprint 5, In progress, Jira TS-54)
 
 *As a data protection contact I want PII masked and kept local so that we comply with DPDP and provider terms.*
 
