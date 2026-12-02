@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 48 | 2 | 0 | 40 | 4 | 94 |
+| 50 | 1 | 0 | 39 | 4 | 94 |
 
 ## Your actions (outside the backlog)
 
@@ -104,8 +104,8 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [ ] **TS-E5-04 Loop, time and token limits**: Hard limits, so that runaway agents cannot burn quota or time. _(3 pts, owner: Claude, Jira TS-56)_
 - [ ] **TS-E5-05 Approval-token gate on side-effecting tools**: Side-effecting tools to be impossible to run without approval, so that there are zero unauthorised actions. _(3 pts, owner: Claude, Jira TS-57)_
 - [ ] **TS-E5-06 Step-up re-authentication for approvals**: Recent authentication before approvals, so that a stolen session cannot approve a shortlist or constraint relaxation. _(3 pts, owner: Claude, Jira TS-58)_
-- [ ] **TS-E7-08 Must-have: skills in other words count as 'met (inferred)'** **[In progress]**: A skill the CV describes in other words to count as met, clearly marked as inferred with its quote,, so that good candidates are not flagged for wording alone. _(2 pts, owner: Claude, Jira TS-103)_
-- [ ] **TS-E7-09 Audits and scorecards count against the sourcer, not the uploader**: Each submission's audit to count against the recruiter who sourced it,, so that scorecards are fair when someone else (often the admin account) uploaded it. _(3 pts, owner: Claude, Jira TS-104)_
+- [x] **TS-E7-08 Must-have: skills in other words count as 'met (inferred)'**: A skill the CV describes in other words to count as met, clearly marked as inferred with its quote,, so that good candidates are not flagged for wording alone. _(2 pts, owner: Claude, Jira TS-103)_
+- [x] **TS-E7-09 Audits and scorecards count against the sourcer, not the uploader**: Each submission's audit to count against the recruiter who sourced it,, so that scorecards are fair when someone else (often the admin account) uploaded it. _(3 pts, owner: Claude, Jira TS-104)_
 
 ## Sprint 7 - Candidate verification (UC-003) (2027-03-15 → 2027-03-26)
 

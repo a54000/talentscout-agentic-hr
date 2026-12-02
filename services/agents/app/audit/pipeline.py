@@ -22,6 +22,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from app.audit.checks import AUDIT_VERSION, AuditConfig, audit_submission
+from app.audit.owner import owner_of
 
 
 def config_from_env() -> AuditConfig:
@@ -71,7 +72,7 @@ def audit_submissions(
     cfg = cfg or config_from_env()
     counts = {"submissions": 0, "audited": 0, "unchanged": 0, "pending": 0, "no_requirement": 0,
               "detail": 0,
-        "qualityRemoved": 0, "deferred": 0}  # fmt: skip
+        "qualityRemoved": 0, "deferred": 0, "reattributed": 0}  # fmt: skip
     statuses: dict[str, int] = {}
     requirements: dict[str, dict[str, Any] | None] = {}
     todo = []
@@ -80,8 +81,19 @@ def audit_submissions(
 
     # Duplicates need every submission at once; contact details are hashed in memory only.
     dups = find_duplicates(store.submission_contacts(), lambda s: cv_text(store.cv_sections(s["atsId"])))
+    team = store.team_names()  # TS-E7-09: names of sourcers (ATS team), empty until the grant is applied
     for sub in store.submissions_for_audit():
         counts["submissions"] += 1
+        owner = owner_of(sub, team)
+        state = sub.get("auditState") or {}
+        if state.get("key") and (state.get("owner"), state.get("ownerName")) != (
+            owner["ownerKey"],
+            owner["ownerName"],
+        ):
+            store.set_owner(
+                sub["atsId"], sub["externalRef"], owner
+            )  # same audit, counted against the sourcer
+            counts["reattributed"] += 1
         ref = sub["requirementRef"]
         if ref not in requirements:
             requirements[ref] = store.requirement(ref)
@@ -95,9 +107,9 @@ def audit_submissions(
         if (sub.get("auditState") or {}).get("key") == key:
             counts["unchanged"] += 1
             continue
-        todo.append((sub, req, key, wants_detail, dup))
+        todo.append((sub, req, key, wants_detail, dup, owner))
     llm_down = False
-    for sub, req, key, wants_detail, dup in todo[:limit]:
+    for sub, req, key, wants_detail, dup, owner in todo[:limit]:
         extra, saved_key = {}, key
         if wants_detail and not llm_down:
             if counts["detail"] >= llm_limit:
@@ -131,9 +143,10 @@ def audit_submissions(
             counts["pending"] += 1
             continue
         now = datetime.now(UTC)
-        store.save_audit(sub["atsId"], {**result, "auditKey": saved_key, "auditedAt": now},
+        store.save_audit(sub["atsId"], {**result, **owner, "auditKey": saved_key, "auditedAt": now},
                          {"key": saved_key, "status": result["status"], "score": result.get("score"),
-                          "toReview": result.get("toReview"), "at": now})  # fmt: skip
+                          "toReview": result.get("toReview"), "at": now,
+                          "owner": owner["ownerKey"], "ownerName": owner["ownerName"]})  # fmt: skip
         counts["audited"] += 1
         statuses[result["status"]] = statuses.get(result["status"], 0) + 1
     counts["remaining"] = max(0, len(todo) - limit)

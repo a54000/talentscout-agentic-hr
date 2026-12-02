@@ -15,9 +15,13 @@ import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from app.connector.mapping import CANDIDATE_COLUMNS, REQUIREMENT_COLUMNS
+from app.connector.mapping import CANDIDATE_COLUMNS, REQUIREMENT_COLUMNS, TEAM_MEMBER_COLUMNS
 
-TABLES = {"candidates": CANDIDATE_COLUMNS, "requirements": REQUIREMENT_COLUMNS}
+TABLES = {
+    "candidates": CANDIDATE_COLUMNS,
+    "requirements": REQUIREMENT_COLUMNS,
+    "team_members": TEAM_MEMBER_COLUMNS,
+}
 BATCH = 500
 
 

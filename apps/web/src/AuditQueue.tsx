@@ -46,7 +46,7 @@ export function AuditQueue({ api, open }: { api: Api; open: (id: number) => void
               <tr key={r.id}>
                 <td><button type="button" className="link" onClick={() => open(r.id)}>{r.candidateName || `Submission ${r.id}`}</button></td>
                 <td>{r.requirementTitle}<span className="hint"> · {r.client}</span></td>
-                <td>{r.recruiterEmail}</td>
+                <td>{r.recruiter}{r.attributedTo === "uploader" && <span className="hint"> (uploader: no sourcer in the ATS)</span>}</td>
                 <td>{STATUS[r.status]}</td>
                 <td className="num">{r.score ?? "–"}</td>
                 <td>{r.flags.join(", ")}{r.openFlags > 0 && <span className="hint"> · {r.openFlags} to decide</span>}</td>

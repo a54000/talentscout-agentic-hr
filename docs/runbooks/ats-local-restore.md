@@ -359,6 +359,8 @@ TalentScout reads candidates and requirements from the ATS database through a **
    docker compose --profile connector up -d --build mongo ats-connector
    ```
 
+**J1a. After an update that changes the reader's grants** (for example TS-E7-09, which lets it read the team's id, name and role, never emails or phones): run step 2 again. It is safe to repeat. Until then the connector logs `team_members: skipped` and audits name sourcers by id ("Team member 12").
+
 **J2. Check it**
 ```bash
 docker compose logs --tail 5 ats-connector

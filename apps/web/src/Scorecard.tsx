@@ -31,8 +31,8 @@ export function Scorecard({ api }: { api: Api }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={`${r.recruiterEmail}-${r.period}`}>
-                <td>{r.recruiterEmail}</td><td>{r.period}</td><td className="num">{r.submissions}</td>
+              <tr key={`${r.recruiterKey}-${r.period}`}>
+                <td>{r.recruiter}{r.attributedTo === "uploader" && <span className="hint"> (uploads with no sourcer)</span>}</td><td>{r.period}</td><td className="num">{r.submissions}</td>
                 <td className="num">{r.averageScore ?? "–"}</td><td className="num">{pct(r.mismatchRate)}</td>
                 <td className="num">{pct(r.duplicateRate)}</td><td className="num">{pct(r.missingCvRate)}</td>
                 <td className="num">{r.confirmedFlags}</td>

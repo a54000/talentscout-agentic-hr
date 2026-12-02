@@ -21,6 +21,9 @@ describe.skipIf(!uri)("MongoAuditRepo", () => {
       { ...base, submissionRef: "ats:1", version: 1, score: 50 },
       { ...base, submissionRef: "ats:1", version: 2, score: 71 },
       { ...base, submissionRef: "ats:2", version: 1, score: 90, requirementRef: "ats:8", recruiterEmail: "other@example.com" },
+      // TS-E7-09: uploaded by the admin; one sourced by team member 12, one with no sourcer.
+      { ...base, submissionRef: "ats:3", version: 1, score: 80, requirementRef: "ats:9", recruiterEmail: "admin@example.com", sourcerId: 12 },
+      { ...base, submissionRef: "ats:4", version: 1, score: 80, requirementRef: "ats:9", recruiterEmail: "admin@example.com", sourcerId: null },
     ]);
     await db.collection("requirements").insertMany([
       { externalRef: "ats:7", title: "Java Developer", client: "Fictional Bank" },
@@ -37,12 +40,19 @@ describe.skipIf(!uri)("MongoAuditRepo", () => {
 
   it("returns the latest version per submission, scoped, without internal keys", async () => {
     const all = await repo.latest({});
-    expect(all.map((a) => [a.submissionRef, a.version]).sort()).toEqual([["ats:1", 2], ["ats:2", 1]]);
+    expect(all.map((a) => [a.submissionRef, a.version]).sort()).toEqual([["ats:1", 2], ["ats:2", 1], ["ats:3", 1], ["ats:4", 1]]);
     expect(all[0]).not.toHaveProperty("auditKey");
     const lead = await repo.latest({ requirementRefs: await repo.requirementRefsForClients(["Fictional Bank"]) });
     expect(lead.map((a) => a.submissionRef)).toEqual(["ats:1"]);
     expect((await repo.latest({ recruiterEmail: "other@example.com" })).map((a) => a.submissionRef)).toEqual(["ats:2"]);
     expect(await repo.get("ats:2", { recruiterEmail: "rec@example.com" })).toBeNull();
+  });
+
+  it("a recruiter with a team member id sees what they sourced plus what they uploaded with no sourcer (TS-E7-09)", async () => {
+    const sourcer = await repo.latest({ recruiterEmail: "s12@example.com", teamMemberId: 12 });
+    expect(sourcer.map((a) => a.submissionRef)).toEqual(["ats:3"]);
+    const admin = await repo.latest({ recruiterEmail: "admin@example.com", teamMemberId: 99 });
+    expect(admin.map((a) => a.submissionRef)).toEqual(["ats:4"]); // ats:3 belongs to its sourcer
   });
 
   it("stores one decision per flag and audit version, and joins names for authorised views", async () => {
