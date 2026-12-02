@@ -1,0 +1,352 @@
+"""The recruitment tool catalogue (TS-E4-01, LLD section 7): every tool an agent may call.
+
+Each tool declares its input as a Pydantic model (published as JSON Schema), the scope a session
+needs to call it (TS-E4-03), and whether it changes data (`side_effecting`: needs an `approvalId`
+from an approval record, TS-E5-05). Arguments are validated before a handler runs, so invalid
+arguments return a structured error and nothing is read or written.
+
+Candidate tools never return contact details: those stay in `candidates.pii` (BR-4); CV text is
+the masked sections only.
+
+Tools whose feature is built in a later story are listed (so agents and tests see the whole
+catalogue) but answer `not_available` with that story's id.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+REF = r"^ats:\d+$"
+
+
+class Backend(Protocol):
+    """What the tools read (MongoDB in the service, memory in tests). Never contact details."""
+
+    def requirement(self, ref: str) -> dict[str, Any] | None: ...
+    def candidate(self, ref: str) -> dict[str, Any] | None: ...
+    def funnel(self, requirement_ref: str) -> dict[str, int]: ...
+
+
+class ToolError(Exception):
+    """A structured tool error: `code` for programs, `message` for people, never document text."""
+
+    def __init__(self, code: str, message: str, fields: list[dict[str, str]] | None = None) -> None:
+        super().__init__(message)
+        self.code, self.message, self.fields = code, message, fields or []
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "error": {
+                "code": self.code,
+                "message": self.message,
+                **({"fields": self.fields} if self.fields else {}),
+            }
+        }
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# --- inputs ----------------------------------------------------------------------------------------
+class JdParseIn(Strict):
+    jdText: str = Field(min_length=1, max_length=20_000, description="The job description (untrusted text)")
+    atsTitle: str | None = Field(default=None, max_length=200)
+
+
+class AtsFields(Strict):
+    currentRole: str = Field(default="", max_length=200)
+    currentCompany: str = Field(default="", max_length=200)
+    experienceYears: str = Field(default="", max_length=50)
+    keySkills: str = Field(default="", max_length=2000)
+    location: str = Field(default="", max_length=200)
+    candidateName: str = Field(
+        default="", max_length=200, description="Used only to scrub the name from the output"
+    )
+
+
+class ResumeParseIn(Strict):
+    cvText: str = Field(
+        min_length=1, max_length=60_000, description="CV text (candidate PII; local use only)"
+    )
+    atsFields: AtsFields | None = None
+
+
+class RequirementRef(Strict):
+    requirementRef: str = Field(pattern=REF)
+
+
+class CandidateRef(Strict):
+    candidateRef: str = Field(pattern=REF)
+
+
+class ChunksIn(Strict):
+    candidateRef: str = Field(pattern=REF)
+    sections: list[str] | None = Field(
+        default=None, max_length=10, description="Only these CV sections, e.g. experience"
+    )
+
+
+class SearchIn(Strict):
+    requirementRef: str = Field(pattern=REF)
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=20, ge=1, le=100)
+
+
+class Claim(Strict):
+    quote: str = Field(min_length=1, max_length=500)
+
+
+class EvidenceIn(Strict):
+    candidateRef: str = Field(pattern=REF)
+    claims: list[Claim] = Field(min_length=1, max_length=30)
+
+
+class PolicyIn(Strict):
+    requirementRef: str = Field(pattern=REF)
+    candidateRef: str = Field(pattern=REF)
+
+
+class FeedbackSearchIn(Strict):
+    requirementRef: str = Field(pattern=REF)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class FeedbackSaveIn(Strict):
+    approvalId: str = Field(
+        min_length=1, max_length=64, description="The approval this feedback comes from (BR-5)"
+    )
+    requirementRef: str = Field(pattern=REF)
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class ShortlistIn(Strict):
+    approvalId: str = Field(
+        min_length=1, max_length=64, description="The recruiter's approval of this shortlist (BR-5)"
+    )
+    runId: str = Field(pattern=r"^run_\d{14}_[0-9a-f]{8}$")
+    candidateRefs: list[str] = Field(min_length=1, max_length=50)
+
+
+# --- handlers --------------------------------------------------------------------------------------
+def _jd_parse(_: Backend, a: JdParseIn) -> dict[str, Any]:
+    from app.tools.parsers import ParseError, jd_parse
+
+    try:
+        return jd_parse(a.jdText, a.atsTitle)
+    except ParseError as exc:
+        raise ToolError(exc.code, str(exc)) from None
+
+
+def _resume_parse(_: Backend, a: ResumeParseIn) -> dict[str, Any]:
+    from app.tools.parsers import ParseError, resume_parse
+
+    try:
+        return resume_parse(a.cvText, a.atsFields.model_dump() if a.atsFields else None)
+    except ParseError as exc:
+        raise ToolError(exc.code, str(exc)) from None
+
+
+def _requirement(b: Backend, ref: str) -> dict[str, Any]:
+    req = b.requirement(ref)
+    if req is None:
+        raise ToolError("not_found", f"requirement {ref} not found")
+    return req
+
+
+def _candidate(b: Backend, ref: str) -> dict[str, Any]:
+    cand = b.candidate(ref)
+    if cand is None:
+        raise ToolError("not_found", f"candidate {ref} not found")
+    return cand
+
+
+def _requirement_get(b: Backend, a: RequirementRef) -> dict[str, Any]:
+    r = _requirement(b, a.requirementRef)
+    keys = ("externalRef", "title", "client", "atsStatus", "constraints", "constraintsVersion", "status")
+    out = {k: r.get(k) for k in keys}
+    out["mustHave"] = [s.get("name") for s in ((r.get("analysis") or {}).get("must_have") or [])]
+    out["openQuestions"] = r.get("openQuestionList") or []
+    return out
+
+
+CANDIDATE_FIELDS = (
+    "externalRef", "requirementRef", "status", "currentTitle", "currentCompany", "totalExperienceYears",
+    "noticeDays", "servingNotice", "expectedCtcLpa", "currentCtcLpa", "location", "preferredLocations",
+    "skills",
+)  # fmt: skip
+
+
+def _candidates_get(b: Backend, a: CandidateRef) -> dict[str, Any]:
+    c = _candidate(b, a.candidateRef)
+    return {k: c.get(k) for k in CANDIDATE_FIELDS}
+
+
+def _chunks(b: Backend, a: ChunksIn) -> dict[str, Any]:
+    c = _candidate(b, a.candidateRef)
+    sections = ((c.get("cvParse") or {}).get("sections")) or []
+    if a.sections:
+        wanted = {s.lower() for s in a.sections}
+        sections = [s for s in sections if str(s.get("name", "")).lower() in wanted]
+    return {
+        "candidateRef": a.candidateRef,
+        "sections": [{"name": s.get("name"), "text": s.get("text")} for s in sections],
+    }
+
+
+def _funnel(b: Backend, a: RequirementRef) -> dict[str, Any]:
+    _requirement(b, a.requirementRef)
+    return {"requirementRef": a.requirementRef, "byStatus": b.funnel(a.requirementRef)}
+
+
+def _evidence_verify(b: Backend, a: EvidenceIn) -> dict[str, Any]:
+    from app.audit.detail import cv_text
+    from app.audit.musthave import _flat
+
+    c = _candidate(b, a.candidateRef)
+    text = _flat(cv_text(((c.get("cvParse") or {}).get("sections")) or []))
+    if not text:
+        raise ToolError("no_cv", f"candidate {a.candidateRef} has no parsed CV")
+    return {"results": [{"quote": cl.quote, "inCv": _flat(cl.quote) in text} for cl in a.claims]}
+
+
+def _policy_check(b: Backend, a: PolicyIn) -> dict[str, Any]:
+    from app.audit.checks import constraint_fit, requirement_constraints
+
+    r, c = _requirement(b, a.requirementRef), _candidate(b, a.candidateRef)
+    items = constraint_fit(c, requirement_constraints(r), datetime.now(UTC).date())
+    return {"items": items, "allWithin": all(v["result"] == "within" for v in items.values())}
+
+
+def _not_available(story: str) -> Callable[[Backend, Any], dict[str, Any]]:
+    def handler(_: Backend, __: Any) -> dict[str, Any]:
+        raise ToolError("not_available", f"this tool is built in {story}")
+
+    return handler
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    description: str
+    model: type[Strict]
+    scope: str
+    handler: Callable[[Backend, Any], dict[str, Any]]
+    side_effecting: bool = False
+
+    def input_schema(self) -> dict[str, Any]:
+        return self.model.model_json_schema()
+
+
+CATALOGUE: tuple[Tool, ...] = (
+    Tool(
+        "jd.parse",
+        "Parse a job description with the HR Guru parser (deterministic, local).",
+        JdParseIn,
+        "requirements:read",
+        _jd_parse,
+    ),
+    Tool(
+        "resume.parse",
+        "Parse a CV with the HR Guru parser; contact details are scrubbed from the output.",
+        ResumeParseIn,
+        "candidates:read",
+        _resume_parse,
+    ),
+    Tool(
+        "requirement.get",
+        "A requirement: title, client, mandatory constraints, must-have skills, open questions.",
+        RequirementRef,
+        "requirements:read",
+        _requirement_get,
+    ),
+    Tool(
+        "candidates.search_hybrid",
+        "Hybrid (keyword + vector) candidate search for a requirement.",
+        SearchIn,
+        "candidates:read",
+        _not_available("the sourcing agent stories (UC-001)"),
+    ),
+    Tool(
+        "candidates.funnel",
+        "Candidates linked to a requirement, counted by ATS status.",
+        RequirementRef,
+        "candidates:read",
+        _funnel,
+    ),
+    Tool(
+        "candidates.get",
+        "A candidate's profile fields (never contact details).",
+        CandidateRef,
+        "candidates:read",
+        _candidates_get,
+    ),
+    Tool(
+        "candidates.get_resume_chunks",
+        "The candidate's CV as masked sections (no contact details).",
+        ChunksIn,
+        "candidates:read",
+        _chunks,
+    ),
+    Tool(
+        "evidence.verify",
+        "Check that each quote appears in the candidate's CV.",
+        EvidenceIn,
+        "candidates:read",
+        _evidence_verify,
+    ),
+    Tool(
+        "policy.check",
+        "Check a candidate against the requirement's mandatory constraints (CTC, notice, location).",
+        PolicyIn,
+        "policy:check",
+        _policy_check,
+    ),
+    Tool(
+        "memory.search_feedback",
+        "Recruiter feedback from earlier, similar requirements.",
+        FeedbackSearchIn,
+        "memory:read",
+        _not_available("TS-E4-05"),
+    ),
+    Tool(
+        "memory.save_feedback",
+        "Save approved recruiter feedback (needs the approval id).",
+        FeedbackSaveIn,
+        "memory:write",
+        _not_available("TS-E4-05"),
+        side_effecting=True,
+    ),
+    Tool(
+        "shortlist.finalise",
+        "Finalise an approved shortlist (needs the recruiter's approval id).",
+        ShortlistIn,
+        "shortlist:write",
+        _not_available("the sourcing agent stories (UC-001)"),
+        side_effecting=True,
+    ),
+)
+BY_NAME = {t.name: t for t in CATALOGUE}
+
+
+def call(backend: Backend, name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
+    """Validate, then run. Raises ToolError (unknown tool, invalid arguments, not found, ...)."""
+    from pydantic import ValidationError
+
+    tool = BY_NAME.get(name)
+    if tool is None:
+        raise ToolError("unknown_tool", f"no tool named {name!r}")
+    try:
+        args = tool.model.model_validate(arguments or {})
+    except ValidationError as exc:
+        fields = [
+            {"field": ".".join(str(p) for p in e["loc"]) or "(arguments)", "message": e["msg"]}
+            for e in exc.errors()
+        ]
+        raise ToolError("invalid_arguments", f"invalid arguments for {name}", fields) from None
+    return tool.handler(backend, args)

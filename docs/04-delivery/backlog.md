@@ -592,7 +592,7 @@ Acceptance criteria:
 
 MCP tool server, scopes, durable execution, long-term memory, live run view.
 
-### TS-E4-01: MCP server with recruitment tools  (5 pts, Sprint 6, To do, Jira TS-48)
+### TS-E4-01: MCP server with recruitment tools  (5 pts, Sprint 6, In progress, Jira TS-48)
 
 *As an architect I want recruitment capabilities exposed as MCP tools so that any compliant agent can use them through one contract.*
 

@@ -126,7 +126,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | In progress |
 | TS-E1-11 | Admin screen for TalentScout users | 3 | Done |
 | TS-E3-07 | Approval screen for runs waiting at the gate | 3 | Done |
-| TS-E4-01 | MCP server with recruitment tools | 5 | To do |
+| TS-E4-01 | MCP server with recruitment tools | 5 | In progress |
 | TS-E4-02 | Agents consume tools via MCP client | 3 | To do |
 | TS-E4-03 | Per-agent tool scopes | 3 | To do |
 | TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | To do |

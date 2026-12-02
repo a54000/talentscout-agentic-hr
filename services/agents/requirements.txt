@@ -16,3 +16,6 @@ langgraph==1.2.24
 # Run checkpoints in a SQLite file (TS-E3-06), MIT. Chosen over the MongoDB saver, which pulls in
 # the whole LangChain stack and numpy for what is only state storage (ADR-0002 addendum).
 langgraph-checkpoint-sqlite==3.1.3
+# MCP server for the agent tools (TS-E4-01), MIT. Pinned to the last 1.x release: 2.x rewrote the
+# low-level server API and adds a separate types package; upgrade is a follow-up (ADR-0002 addendum).
+mcp==1.30.0

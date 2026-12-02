@@ -22,3 +22,11 @@ Runs pause at the approval gate with `interrupt()` and may wait hours for a recr
 - **`langgraph-checkpoint-sqlite`** (MIT; `aiosqlite`, `sqlite-vec`): a single file on the agents volume (`agents-checkpoints`, `AGENTS_CHECKPOINT_DB`).
 
 **Decision:** SQLite for checkpoints only. MongoDB stays the system of record for runs (`runs`), approvals (`approvals`) and audit events. Revisit if the agents service ever runs as more than one instance (a shared checkpoint store would then be needed).
+
+## Addendum (2026-12-02, TS-E4-01): the MCP SDK version
+
+**Context:** the tool catalogue is served over MCP with the official Python SDK (`mcp`, MIT). The current release is 2.3.0; the last 1.x is 1.30.0.
+
+**Options:** 2.3.0 rewrote the low-level server API (no `list_tools` / `call_tool` handlers, no in-memory test session) and adds a separate `mcp-types` package. 1.30.0 has the stable, documented API and needs nothing heavy that the agents service does not already ship (`pip-audit`: no known vulnerabilities).
+
+**Decision:** pin `mcp==1.30.0`. The server code is one small module (`app/mcp/server.py`) over a transport-free catalogue (`app/mcp/catalogue.py`), so moving to 2.x later touches only that module. Follow-up: revisit when 1.x stops receiving security fixes, or when a 2.x-only feature is needed.
