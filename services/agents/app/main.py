@@ -222,6 +222,15 @@ def supervisor_run_events(
     return {"runId": run_id, "status": run.get("status"), "items": items, "next": nxt}
 
 
+@app.get("/v1/runs", dependencies=[Depends(require_service_token)])
+def list_supervisor_runs(
+    status: str = Query(pattern=r"^(running|awaiting_approval|completed|failed)$"),
+    limit: int = Query(default=200, ge=1, le=500),
+) -> dict[str, Any]:
+    """TS-E3-07: runs with a status, oldest first (the API filters them to the caller's scope)."""
+    return {"items": [_public_run(r) for r in get_run_repo().list(status, limit)]}
+
+
 @app.get("/v1/runs/{run_id}", dependencies=[Depends(require_service_token)])
 def get_supervisor_run(run_id: str) -> dict[str, Any]:
     run = get_run_repo().get(run_id)

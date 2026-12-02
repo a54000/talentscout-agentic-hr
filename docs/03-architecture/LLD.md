@@ -247,6 +247,7 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | GET | `/audits/scorecard?by=week\|month` | scoped | FR-AUD-9: per recruiter and ISO week or month (by submission date): submissions, average score, mismatch, duplicate and missing-CV rates, confirmed (accepted) flags. CVs lost with EC2 are left out (BR-13). Coaching only (BR-9) |
 | GET | `/audits/cleanup` | delivery_lead, admin (scoped) | BR-13: submissions whose CV was lost with EC2, total and per recruiter, listed once for clean-up |
 | POST | `/runs` | recruiter, admin (scoped) | TS-E3-06: `{requirementId}`; the requirement needs its constraints (BR-2) → 400 otherwise. Starts a supervisor run on the agents service and returns at once with status `running` (TS-E3-05); the graph runs in the background until it ends or waits at the gate (`awaiting_approval`, `pendingApproval`: `shortlist` or `escalation`) |
+| GET | `/runs?status=awaiting_approval` | all (scoped via each run's requirement) | TS-E3-07: runs waiting at the gate, oldest first, each with `requirement: {title, client}`. Recruiters and admins decide on the run page (approve or reject, a rejection needs a reason); leads see them read-only |
 | GET | `/runs/:runId` | scoped (via the run's requirement) | The run: status, plan, what it waits for, decision. Out of scope = 404 |
 | GET | `/runs/:runId/events` | scoped (via the run's requirement) | TS-E3-05: **Server-Sent Events**, `text/event-stream`. Each message is one run event (`id` = its `seq`, `event` = its type, `data` = `{seq, type, at, data}`); `retry: 2000`. Resumes after `Last-Event-ID` (or `?after=`), so a reconnect replays exactly what was missed. Polls the agents service every 1 s (3 s while `awaiting_approval`), `: keep-alive` every 15 s, ends with `event: end` when the run is `completed` or `failed`, and after 5 minutes (the browser reconnects). Agent service down → `event: problem`, then the stream ends. The web reads it with `fetch` (the token goes in a header), not `EventSource` |
 | POST | `/runs/:runId/decisions` | recruiter, admin (scoped); **delivery_lead → 403** | `{decisions: [{item, decision: approve\|reject, reason}]}`; every rejection needs a reason (BR-1). `decidedBy` is the logged-in user. Resumes the run; an approval record (who, when, what) is stored. Not waiting → 409 |
@@ -264,6 +265,7 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | POST | `/v1/requirements/analyse` | `{requirementId, jdText, constraints}` → `RequirementAnalysis` |
 | POST | `/v1/runs` | Start graph; returns `{runId, threadId}` |
 | POST | `/v1/runs/{runId}/resume` | Resume after an interrupt with decisions |
+| GET | `/v1/runs?status=&limit=` | TS-E3-07: runs with a status, oldest first (`{items}`); the API filters to the caller's scope |
 | GET | `/v1/runs/{runId}/events?after=&limit=` | TS-E3-05: JSON page of run events after the cursor, in order: `{runId, status, items: [{seq, type, at, data}], next}`. The API turns it into SSE |
 
 ### Graph state (LangGraph, built in Sprint 4: TS-E3-01, `services/agents/app/agents/supervisor/`)

@@ -28,6 +28,8 @@ const RUN_ID = "run_20261202093000_0a1b2c3d";
 let users: MemoryAuthRepo;
 let reqs: MemoryRequirementRepo;
 let app: ReturnType<typeof createApp>;
+/** Waiting runs on other requirements (TS-E3-07 scope tests). */
+let otherRuns: RunView[] = [];
 let calls: { start: unknown[][]; decide: unknown[][]; events: number[] };
 /** The fake run's event log (TS-E3-05) and its status as the agents service would report it. */
 let log: { status: string; events: RunEvent[] };
@@ -46,6 +48,7 @@ function fakeRuns(): RunClient {
       return run;
     },
     get: async (id) => (run && id === run.runId ? run : null),
+    list: async (status) => [run, ...otherRuns].filter((r): r is RunView => !!r && r.status === status),
     events: async (id, after) => {
       calls.events.push(after);
       if (!run || id !== run.runId) return null;
@@ -95,6 +98,7 @@ beforeEach(async () => {
   users = new MemoryAuthRepo();
   reqs = new MemoryRequirementRepo();
   calls = { start: [], decide: [], events: [] };
+  otherRuns = [];
   log = { status: "completed", events: [] };
   app = createApp(config, {
     repo: users,
@@ -361,3 +365,23 @@ describe("live run view (TS-E3-05)", () => {
     expect(res.text).toContain("event: problem");
   });
 });
+
+describe("approval screen list (TS-E3-07)", () => {
+  const waiting = (runId: string, ref: string): RunView => ({ runId, requirementRef: ref, startedBy: "u", status: "awaiting_approval",
+    plan: [], pendingApproval: { kind: "escalation", escalation: "objective not met", qualified: 0 }, escalation: "objective not met",
+    decision: null, createdAt: "2026-12-02T08:00:00Z", endedAt: null }); // prettier-ignore
+
+  it("lists waiting runs in my scope, oldest first, with their requirement", async () => {
+    const rec = await as("rec@example.com");
+    await request(app).post("/api/v1/runs").set("Authorization", rec).send({ requirementId: 1 });
+    otherRuns = [waiting("run_20261202080000_00000003", "ats:3")]; // another recruiter's requirement
+    const res = await request(app).get("/api/v1/runs?status=awaiting_approval").set("Authorization", rec);
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((r: RunView) => r.runId)).toEqual([RUN_ID]);
+    expect(res.body.items[0].requirement).toEqual({ title: "Role 1", client: "Fictional Bank" });
+    const lead = await as("lead@example.com"); // Fictional Bank only: sees run 1, not 3
+    expect((await request(app).get("/api/v1/runs?status=awaiting_approval").set("Authorization", lead)).body.items).toHaveLength(1);
+    expect((await request(app).get("/api/v1/runs?status=completed").set("Authorization", rec)).status).toBe(400);
+  });
+});
+

@@ -138,8 +138,36 @@ def test_mongo_run_events_are_ordered_unique_and_paged():
         assert [e["seq"] for e in repo.events("run_a")] == [1, 2, 3]
         assert [e["seq"] for e in repo.events("run_a", after=1, limit=1)] == [2]
         assert "_id" not in repo.events("run_a")[0]
+        # TS-E3-07: waiting runs, oldest first.
+        from datetime import UTC, datetime, timedelta
+
+        t0 = datetime(2026, 12, 2, tzinfo=UTC)
+        for i, status in enumerate(["awaiting_approval", "completed", "awaiting_approval"]):
+            repo.save({"_id": f"run_{i}", "status": status, "createdAt": t0 - timedelta(minutes=i)})
+        assert [r["_id"] for r in repo.list("awaiting_approval")] == ["run_2", "run_0"]
         with pytest.raises(BulkWriteError) as dup:  # one writer per run; a repeated seq is a bug
             repo.add_events([{"runId": "run_a", "seq": 3, "type": "plan", "data": {}}])
         assert dup.value.details["writeErrors"][0]["code"] == 11000
     finally:
         client.drop_database(db_name)
+
+
+def test_runs_waiting_for_a_decision_are_listed_oldest_first(client):
+    """TS-E3-07: the approval screen lists waiting runs."""
+    c, _ = client
+    ids = [
+        c.post(
+            "/v1/runs", json={"requirementRef": f"ats:{n}", "constraints": UC, "startedBy": "r"}, headers=h()
+        ).json()["runId"]
+        for n in (7, 8)
+    ]
+    waiting = c.get("/v1/runs?status=awaiting_approval", headers=h()).json()["items"]
+    assert [r["runId"] for r in waiting] == ids
+    assert waiting[0]["pendingApproval"]["kind"] == "escalation"
+    body = {"decidedBy": "r", "decisions": [{"item": "escalation", "decision": "approve"}]}
+    c.post(f"/v1/runs/{ids[0]}/decisions", json=body, headers=h())
+    assert [
+        r["runId"] for r in c.get("/v1/runs?status=awaiting_approval", headers=h()).json()["items"]
+    ] == ids[1:]
+    assert c.get("/v1/runs?status=nonsense", headers=h()).status_code == 422
+    assert c.get("/v1/runs?status=completed").status_code == 401

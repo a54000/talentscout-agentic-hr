@@ -242,6 +242,13 @@ export class Api {
   startRun(requirementId: number) {
     return this.call<RunView>("/runs", { method: "POST", body: JSON.stringify({ requirementId }) });
   }
+  /** TS-E3-07: runs waiting for a decision in my scope, oldest first. */
+  waitingRuns() {
+    return this.call<{ items: (RunView & { requirement: { title: string; client: string } })[] }>("/runs?status=awaiting_approval");
+  }
+  decideRun(runId: string, decisions: { item: string; decision: "approve" | "reject"; reason: string }[]) {
+    return this.call<RunView>(`/runs/${encodeURIComponent(runId)}/decisions`, { method: "POST", body: JSON.stringify({ decisions }) });
+  }
   getRun(runId: string) {
     return this.call<RunView>(`/runs/${encodeURIComponent(runId)}`);
   }

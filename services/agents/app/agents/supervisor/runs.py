@@ -41,6 +41,7 @@ class InvalidDecisions(ValueError):
 class RunRepo(Protocol):
     def save(self, run: dict[str, Any]) -> None: ...
     def get(self, run_id: str) -> dict[str, Any] | None: ...
+    def list(self, status: str, limit: int = 200) -> list[dict[str, Any]]: ...
     def save_approval(self, approval: dict[str, Any]) -> None: ...
     def add_events(self, events: list[dict[str, Any]]) -> None: ...
     def events(self, run_id: str, after: int = 0, limit: int = 200) -> list[dict[str, Any]]: ...
@@ -58,6 +59,13 @@ class MemoryRunRepo:
     def get(self, run_id: str) -> dict[str, Any] | None:
         run = self.runs.get(run_id)
         return dict(run) if run else None
+
+    def list(self, status: str, limit: int = 200) -> list[dict[str, Any]]:
+        """TS-E3-07: runs with this status, oldest first."""
+        found = sorted(
+            (r for r in self.runs.values() if r.get("status") == status), key=lambda r: r["createdAt"]
+        )
+        return [dict(r) for r in found[:limit]]
 
     def save_approval(self, approval: dict[str, Any]) -> None:
         self.approvals.append(dict(approval))
@@ -82,6 +90,10 @@ class MongoRunRepo:
 
     def get(self, run_id: str) -> dict[str, Any] | None:
         return self.col.find_one({"_id": {"$eq": str(run_id)}})
+
+    def list(self, status: str, limit: int = 200) -> list[dict[str, Any]]:
+        """TS-E3-07: runs with this status, oldest first."""
+        return list(self.col.find({"status": {"$eq": str(status)}}).sort("createdAt", 1).limit(int(limit)))
 
     def save_approval(self, approval: dict[str, Any]) -> None:
         self.approvals.insert_one(dict(approval))

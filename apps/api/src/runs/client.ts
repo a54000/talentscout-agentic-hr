@@ -53,6 +53,7 @@ export interface RunClient {
     startedBy: string,
   ): Promise<RunView>;
   get(runId: string): Promise<RunView | null>;
+  list(status: "awaiting_approval"): Promise<RunView[]>;
   decide(
     runId: string,
     decidedBy: string,
@@ -120,6 +121,12 @@ export class HttpRunClient implements RunClient {
         body: JSON.stringify({ requirementRef, constraints, startedBy }),
       }),
     );
+  }
+
+  async list(status: "awaiting_approval") {
+    const res = await this.call(`/v1/runs?status=${status}`);
+    if (!res.ok) throw new RunServiceError(502, `Run list refused (${res.status})`);
+    return ((await res.json()) as { items: RunView[] }).items;
   }
 
   async get(runId: string) {

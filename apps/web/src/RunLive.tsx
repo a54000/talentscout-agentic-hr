@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Api, RunEvent, RunView } from "./api";
+import { RunDecision } from "./RunDecision";
 
 const LABEL: Record<string, string> = {
   plan: "Plan",
@@ -113,6 +114,10 @@ export function RunLive({
           </p>
         )}
       </section>
+      {run?.status === "awaiting_approval" &&
+        (api.user?.role === "recruiter" || api.user?.role === "admin") && (
+          <RunDecision api={api} run={run} onDecided={setRun} />
+        )}
       <section className="card" aria-labelledby="events-heading">
         <h3 id="events-heading">What the agents are doing</h3>
         {events.length === 0 ? (

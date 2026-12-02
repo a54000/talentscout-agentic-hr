@@ -577,7 +577,7 @@ Acceptance criteria:
 - Given my decisions, when submitted, then the run resumes and an approval record with user and time is stored
 - Given a delivery_lead token, when submitting decisions, then 403
 
-### TS-E3-07: Approval screen for runs waiting at the gate  (3 pts, Sprint 6, To do, Jira TS-102)
+### TS-E3-07: Approval screen for runs waiting at the gate  (3 pts, Sprint 6, Done, Jira TS-102)
 
 *As a recruiter I want to approve or reject a waiting shortlist or escalation on screen, with a reason, so that runs do not stall and I stay accountable.*
 
