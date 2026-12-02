@@ -41,14 +41,14 @@
       "name": "Sprint 5 - Audit quality and verification groundwork",
       "start": "2027-02-15",
       "end": "2027-02-26",
-      "goal": "Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification."
+      "goal": "Audit flags are evidence-checked and measured, leads approve agent results through a real gate, privacy is enforced end to end, and runs can be watched live. (WhatsApp relay and opt-out registry removed from scope, 2026-12-02.)"
     },
     {
       "id": 6,
-      "name": "Sprint 6 - MCP, memory, durable execution and approval controls",
+      "name": "Sprint 6 - Fair audits, approvals on screen, MCP tools with scopes",
       "start": "2027-03-01",
       "end": "2027-03-12",
-      "goal": "Agents use tools only through the MCP server with per-agent scopes; runs survive restarts; side-effecting tools need an approval token and step-up re-authentication."
+      "goal": "Audits count against the sourcer and recognise skills in other words; recruiters decide waiting runs on screen with step-up re-authentication; agents use tools only through the MCP server with per-agent scopes and approval tokens."
     },
     {
       "id": 7,
@@ -1094,6 +1094,27 @@
       "jira": "TS-47"
     },
     {
+      "id": "TS-E3-07",
+      "epic": "E3",
+      "sprint": 6,
+      "points": 3,
+      "fr": [
+        "FR-AGT-8",
+        "FR-OUT-2"
+      ],
+      "title": "Approval screen for runs waiting at the gate",
+      "story": "As a recruiter I want to approve or reject a waiting shortlist or escalation on screen, with a reason, so that runs do not stall and I stay accountable.",
+      "ac": [
+        "Given runs in my scope waiting for approval, when I open Runs, then I see them oldest first with what each waits for (shortlist or escalation)",
+        "Given a waiting run, when I approve or reject each item, then a rejection needs a reason, the decision is sent and the live run view shows the run resuming",
+        "Given a delivery lead, then the screen is read-only (decisions are 403 in the API)"
+      ],
+      "status": "todo",
+      "owner": "Claude",
+      "jira": "TS-102",
+      "note": "Added at the Sprint 5 review (2026-12-02): the gate (TS-E3-06) works through the API only."
+    },
+    {
       "id": "TS-E4-01",
       "epic": "E4",
       "sprint": 6,
@@ -1164,7 +1185,7 @@
     {
       "id": "TS-E4-05",
       "epic": "E4",
-      "sprint": 6,
+      "sprint": 7,
       "points": 5,
       "fr": [
         "FR-MEM-2",
@@ -1178,7 +1199,8 @@
       ],
       "status": "todo",
       "owner": "Claude",
-      "jira": "TS-52"
+      "jira": "TS-52",
+      "note": "Moved to Sprint 7 at the Sprint 5 review (2026-12-02) to fit the PO's new audit stories."
     },
     {
       "id": "TS-E5-01",
@@ -1607,6 +1629,49 @@
         "Given recorded llama3.1:8b replies for the new cases, then CI replays them and the gate fails on a drop of more than 10 points"
       ],
       "jira": "TS-100"
+    },
+    {
+      "id": "TS-E7-08",
+      "epic": "E7",
+      "sprint": 6,
+      "points": 2,
+      "fr": [
+        "FR-AUD-10",
+        "BR-7"
+      ],
+      "title": "Must-have: skills in other words count as 'met (inferred)'",
+      "story": "As a delivery lead I want a skill the CV describes in other words to count as met, clearly marked as inferred with its quote, so that good candidates are not flagged for wording alone.",
+      "ac": [
+        "Given a model verdict met whose quote is in the CV but does not name the skill, then the verdict is met with inferred: true, shown as 'met (inferred)' with the quote",
+        "Given the Quality agent, then an inferred verdict whose quote is not in the CV is removed as before (becomes unknown)",
+        "Given the must-have golden set, then other-words skills recognised rise from 0% to about 76% and false met on absent skills stays at the 0% baseline (CI gate)",
+        "Given the review queue and audit detail, then inferred verdicts are visible and a lead can override them with a reason"
+      ],
+      "status": "todo",
+      "owner": "Claude",
+      "jira": "TS-103",
+      "note": "Option 2 from the TS-E7-07 results, approved by the PO on 2026-12-02."
+    },
+    {
+      "id": "TS-E7-09",
+      "epic": "E7",
+      "sprint": 6,
+      "points": 3,
+      "fr": [
+        "FR-AUD-5"
+      ],
+      "title": "Audits and scorecards count against the sourcer, not the uploader",
+      "story": "As a delivery lead I want each submission's audit to count against the recruiter who sourced it, so that scorecards are fair when someone else (often the admin account) uploaded it.",
+      "ac": [
+        "Given a submission with a sourcer in the ATS, then its audit, queue entry and scorecard line belong to that sourcer (ATS team member), not to the uploader",
+        "Given no sourcer recorded, then the uploader is used and the audit says so (attributedTo: uploader)",
+        "Given a recruiter login, then they see the submissions they sourced, including ones uploaded by the admin account",
+        "Given existing audits, then they are re-attributed without a new audit version; scorecards change accordingly"
+      ],
+      "status": "todo",
+      "owner": "Claude",
+      "jira": "TS-104",
+      "note": "PO decision 2026-12-02: submissions count against the sourcer."
     },
     {
       "id": "TS-E8-01",

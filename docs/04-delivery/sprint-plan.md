@@ -9,9 +9,9 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | 2 | 2027-01-04 → 2027-01-15 | TalentScout has auth, requirements, the PII-aware model router and the Requirement agent, and reads candidates, CVs and requirements read-only from the ATS. | 28 | +2 over (stretch items flagged in planning) |
 | 3 | 2027-01-18 → 2027-01-29 | The Requirement agent is evaluated on golden JDs with clarification questions and audit; resumes are parsed and the UC-001 synthetic dataset exists. | 28 | +2 over (stretch items flagged in planning) |
 | 4 | 2027-02-01 → 2027-02-12 | Every new ATS submission is audited within 1 hour: must-have evidence, detail accuracy, constraint fit, duplicates and completeness, with a quality score, a lead review queue and recruiter scorecards. | 29 | +3 over (stretch items flagged in planning) |
-| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification. | 24 | OK |
-| 6 | 2027-03-01 → 2027-03-12 | Agents use tools only through the MCP server with per-agent scopes; runs survive restarts; side-effecting tools need an approval token and step-up re-authentication. | 33 | +7 over (stretch items flagged in planning) |
-| 7 | 2027-03-15 → 2027-03-26 | Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off. | 29 | +3 over (stretch items flagged in planning) |
+| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and measured, leads approve agent results through a real gate, privacy is enforced end to end, and runs can be watched live. (WhatsApp relay and opt-out registry removed from scope, 2026-12-02.) | 24 | OK |
+| 6 | 2027-03-01 → 2027-03-12 | Audits count against the sourcer and recognise skills in other words; recruiters decide waiting runs on screen with step-up re-authentication; agents use tools only through the MCP server with per-agent scopes and approval tokens. | 36 | +10 over (stretch items flagged in planning) |
+| 7 | 2027-03-15 → 2027-03-26 | Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off. | 34 | +8 over (stretch items flagged in planning) |
 | 8 | 2027-03-29 → 2027-04-09 | Hybrid search over the ATS pool beats keyword search; the UC-001 replan and escalation works end to end; prompt-injection defence and tracing are in place. | 30 | +4 over (stretch items flagged in planning) |
 | 9 | 2027-04-12 → 2027-04-23 | Anonymised pitch packs and drive summaries are built from audited, verified candidates; evaluation gate in CI; tamper-evident audit trail; LiteLLM routing. | 29 | +3 over (stretch items flagged in planning) |
 | 10 | 2027-04-26 → 2027-05-07 | Agent execution dashboard with audit, verification and pitch KPIs; performance targets met; 2-week recruiter pilot report against the baseline. | 22 | OK |
@@ -104,7 +104,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 ## Sprint 5 - Audit quality and verification groundwork
 
 **Dates:** 2027-02-15 → 2027-02-26  
-**Goal:** Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification.
+**Goal:** Audit flags are evidence-checked and measured, leads approve agent results through a real gate, privacy is enforced end to end, and runs can be watched live. (WhatsApp relay and opt-out registry removed from scope, 2026-12-02.)
 
 | Story | Title | Points | Status |
 |---|---|---|---|
@@ -116,22 +116,24 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E7-06 | Golden audit dataset and precision evaluation | 3 | Done |
 | TS-E7-07 | Must-have golden cases: skills in other words or truly missing | 2 | Done |
 
-## Sprint 6 - MCP, memory, durable execution and approval controls
+## Sprint 6 - Fair audits, approvals on screen, MCP tools with scopes
 
 **Dates:** 2027-03-01 → 2027-03-12  
-**Goal:** Agents use tools only through the MCP server with per-agent scopes; runs survive restarts; side-effecting tools need an approval token and step-up re-authentication.
+**Goal:** Audits count against the sourcer and recognise skills in other words; recruiters decide waiting runs on screen with step-up re-authentication; agents use tools only through the MCP server with per-agent scopes and approval tokens.
 
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | To do |
+| TS-E3-07 | Approval screen for runs waiting at the gate | 3 | To do |
 | TS-E4-01 | MCP server with recruitment tools | 5 | To do |
 | TS-E4-02 | Agents consume tools via MCP client | 3 | To do |
 | TS-E4-03 | Per-agent tool scopes | 3 | To do |
 | TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | To do |
-| TS-E4-05 | Long-term feedback memory | 5 | To do |
 | TS-E5-04 | Loop, time and token limits | 3 | To do |
 | TS-E5-05 | Approval-token gate on side-effecting tools | 3 | To do |
 | TS-E5-06 | Step-up re-authentication for approvals | 3 | To do |
+| TS-E7-08 | Must-have: skills in other words count as 'met (inferred)' | 2 | To do |
+| TS-E7-09 | Audits and scorecards count against the sourcer, not the uploader | 3 | To do |
 
 ## Sprint 7 - Candidate verification (UC-003)
 
@@ -140,6 +142,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
+| TS-E4-05 | Long-term feedback memory | 5 | To do |
 | TS-E5-10 | DPDP compliance pack | 3 | To do |
 | TS-E8-03 | Verification batches, templates and drafting | 5 | To do |
 | TS-E8-04 | message.send tool with approval token, rate limits and email fallback | 5 | To do |
