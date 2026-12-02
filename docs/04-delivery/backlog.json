@@ -1069,7 +1069,7 @@
         "Given a running workflow, when I open the run page, then plan, tool_call, observation and replan events appear in order",
         "Given the connection drops, when it reconnects, then missed events are replayed"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-46"
     },

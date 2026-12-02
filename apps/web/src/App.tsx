@@ -5,20 +5,24 @@ import { AuditQueue } from "./AuditQueue";
 import { Login } from "./Login";
 import { RequirementDetail } from "./RequirementDetail";
 import { RequirementList } from "./RequirementList";
+import { RunLive } from "./RunLive";
 import { Scorecard } from "./Scorecard";
 import { type ServiceStatus, useHealth } from "./useHealth";
 
 const label: Record<ServiceStatus, string> = { checking: "Checking…", ok: "Online", down: "Offline" };
 
-type View = "requirements" | "audits" | "scorecard";
+type View = "requirements" | "audits" | "scorecard" | "runs";
 interface Route {
   view: View;
   id: number | null;
+  runId?: string;
 }
 
-/** Hash routes: #/requirements[/<atsId>], #/audits[/<candidate atsId>], #/scorecard. */
+/** Hash routes: #/requirements[/<atsId>], #/audits[/<candidate atsId>], #/scorecard, #/runs/<runId>. */
 function useRoute(): [Route, (view: View, id?: number | null) => void] {
   const read = (): Route => {
+    const run = /^#\/runs\/(run_\d{14}_[0-9a-f]{8})$/.exec(window.location.hash);
+    if (run) return { view: "runs", id: null, runId: run[1] };
     const m = /^#\/(requirements|audits|scorecard)(?:\/(\d+))?$/.exec(window.location.hash);
     return m ? { view: m[1] as View, id: m[2] ? Number(m[2]) : null } : { view: "requirements", id: null };
   };
@@ -37,7 +41,7 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
   const api = useMemo(() => new Api(fetcher), [fetcher]);
   const health = useHealth("/api/v1/health", fetcher);
   const [session, setSession] = useState<"checking" | "in" | "out">("checking");
-  const [{ view, id }, go] = useRoute();
+  const [{ view, id, runId }, go] = useRoute();
 
   useEffect(() => {
     api.refresh().then((ok) => setSession(ok ? "in" : "out"));
@@ -77,6 +81,7 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
             (id === null ? <AuditQueue api={api} open={(n) => go("audits", n)} />
               : <AuditDetail api={api} id={id} back={() => go("audits")} />)}
           {view === "scorecard" && <Scorecard api={api} />}
+          {view === "runs" && runId && <RunLive key={runId} api={api} runId={runId} back={() => window.history.back()} />}
         </>
       )}
     </main>
