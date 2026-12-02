@@ -11,6 +11,7 @@ import { type Clarification, ClarificationInput, ConstraintsInput, type Requirem
 const ListQuery = z.object({
   status: z.enum(["draft", "analysed", "needs_human"]).optional(),
   q: z.string().trim().max(100).optional(),
+  openQuestions: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 const IdParam = z.object({ id: z.coerce.number().int().positive() });
@@ -44,6 +45,21 @@ function answeredForAgent(r: RequirementDoc) {
 }
 const PAGE_SIZE = 50;
 
+/** The moment `n` working days (Mon-Fri) before `now`. */
+export function workingDaysAgo(now: Date, n: number): Date {
+  const d = new Date(now);
+  let left = n;
+  while (left > 0) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    const day = d.getUTCDay();
+    if (day !== 0 && day !== 6) left -= 1;
+  }
+  return d;
+}
+
+/** TS-E1-09: how many questions of the current analysis are still open. */
+const openCount = (r: RequirementDoc) => questionsWithStatus(r).filter((q) => q.status === "open").length;
+
 class NotFound extends Error {
   readonly status = 404;
   constructor() {
@@ -60,8 +76,8 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
   const canEdit = requireRole("recruiter", "delivery_lead", "admin");
 
   router.get("/", async (req, res) => {
-    const { status, q, page } = ListQuery.parse(req.query);
-    const { items, total } = await repo.list({ scope: requirementScope(req.user!), status, q, page, pageSize: PAGE_SIZE });
+    const { status, q, openQuestions, page } = ListQuery.parse(req.query);
+    const { items, total } = await repo.list({ scope: requirementScope(req.user!), status, q, openQuestions, page, pageSize: PAGE_SIZE });
     const counts = await repo.candidateCounts(items.map((r) => r.externalRef));
     res.json({
       items: items.map((r) => ({
@@ -72,11 +88,23 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
         status: r.status ?? "draft",
         candidateCount: counts.get(r.externalRef) ?? 0,
         hasConstraints: Boolean(r.constraints),
+        openQuestions: r.openQuestions ?? 0,
         atsUpdatedAt: r.atsUpdatedAt ?? null,
       })),
       total,
       page,
       pageSize: PAGE_SIZE,
+    });
+  });
+
+  // TS-E1-09: open client questions waiting more than 2 working days, oldest first (lead dashboard).
+  router.get("/reminders", async (req, res) => {
+    const before = workingDaysAgo(new Date(), 2);
+    const rows = await repo.reminders(requirementScope(req.user!), before);
+    res.json({
+      before,
+      items: rows.map((r) => ({ id: r.atsId, title: r.title, client: r.client, openQuestions: r.openQuestions ?? 0,
+        openSince: r.openQuestionsSince ?? null })), // prettier-ignore
     });
   });
 
@@ -89,6 +117,12 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
   router.get("/:id", async (req, res) => {
     const { id } = IdParam.parse(req.params);
     const r = await load(id, req.user!);
+    if (r.analysis && r.openQuestions === undefined) {
+      // TS-E1-09 backfill for analyses made before the count was stored: once, from the analysis date.
+      const open = openCount(r);
+      const since = open && r.analysisMeta?.analysedAt ? new Date(r.analysisMeta.analysedAt) : null;
+      await repo.update(id, { openQuestions: open, openQuestionsSince: since });
+    }
     const counts = await repo.candidateCounts([r.externalRef]);
     res.json({
       id: r.atsId,
@@ -151,7 +185,11 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
       analysedBy: req.user!.id,
       analysedAt: new Date(),
     };
-    await repo.update(id, { status: out.status, analysis: out.analysis, parser: out.parser, analysisMeta: meta });
+    const questions = ((out.analysis?.questions as unknown[] | undefined) ?? []).length;
+    await repo.update(id, {
+      status: out.status, analysis: out.analysis, parser: out.parser, analysisMeta: meta,
+      openQuestions: questions, openQuestionsSince: questions ? meta.analysedAt : null, // a new analysis: all open
+    }); // prettier-ignore
     req.log?.info({ requirement: id, status: out.status, attempts: out.attempts, routes: out.routes }, "requirement analysed");
     res.json({ status: out.status, analysis: out.analysis, parser: out.parser, analysisMeta: meta, analysisStale: false });
   });
@@ -175,7 +213,8 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
     const clarifications = [...(r.clarifications ?? []).filter((c) => c.key !== entry.key), entry];
     // An answer changes the brief (version + 1, the analysis becomes out of date); a dismissal does not.
     const version = body.action === "answer" ? briefVersion(r) + 1 : briefVersion(r);
-    await repo.update(id, { clarifications, version });
+    const open = openCount({ ...r, clarifications });
+    await repo.update(id, { clarifications, version, openQuestions: open, openQuestionsSince: open ? (r.openQuestionsSince ?? null) : null });
     req.log?.info({ requirement: id, qid, action: body.action, version, by: req.user!.id }, "question updated");
     res.json({ question: { id: qid, text: question.text, status: entry.status, answer: entry.answer }, version });
   });

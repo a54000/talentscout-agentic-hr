@@ -821,7 +821,7 @@
         "Given all questions are answered or dismissed, or the requirement is re-analysed with none left, then the badge and the reminder disappear",
         "Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working, and checks that depend on an unclear point show 'unknown' with the open question as the reason"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-99"
     },

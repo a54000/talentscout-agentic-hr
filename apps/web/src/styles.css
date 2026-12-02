@@ -66,3 +66,9 @@ fieldset.questions:disabled { opacity: 0.55; }
 tr.bad td { background: #fff1f0; }
 .decision { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.3rem 0 0.6rem; }
 .decision input { flex: 1 1 16rem; }
+
+/* TS-E1-09: open client questions */
+.badge { display: inline-block; margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; background: #fff4e5; color: #8a4b00; font-size: 0.85em; }
+.reminders { border: 1px solid #f0c27b; background: #fffaf2; border-radius: 6px; padding: 0.6rem 0.8rem; margin-bottom: 1rem; }
+.reminders ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.check { display: inline-flex; gap: 0.3rem; align-items: center; }

@@ -15,6 +15,14 @@ export interface RequirementRow {
   status: Status;
   candidateCount: number;
   hasConstraints: boolean;
+  openQuestions: number; // TS-E1-09
+}
+export interface Reminder {
+  id: number;
+  title: string;
+  client: string;
+  openQuestions: number;
+  openSince: string | null;
 }
 export interface Constraints {
   minExperienceYears: number | null;
@@ -203,7 +211,10 @@ export class Api {
       `/audits/cleanup`,
     );
   }
-  listRequirements(params: { q?: string; status?: string; page?: number }) {
+  reminders() {
+    return this.call<{ items: Reminder[] }>(`/requirements/reminders`);
+  }
+  listRequirements(params: { q?: string; status?: string; page?: number; openQuestions?: boolean }) {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
     return this.call<{ items: RequirementRow[]; total: number; page: number; pageSize: number }>(`/requirements?${qs}`);
   }

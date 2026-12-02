@@ -58,6 +58,9 @@ export interface RequirementDoc {
   analysis?: Record<string, unknown> | null;
   parser?: Record<string, unknown>;
   analysisMeta?: AnalysisMeta;
+  // TS-E1-09: questions of the current analysis still unanswered, and since when (null when none).
+  openQuestions?: number;
+  openQuestionsSince?: Date | null;
 }
 
 export interface AnalysisMeta {

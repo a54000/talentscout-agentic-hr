@@ -283,3 +283,68 @@ describe("clarification questions (TS-E1-05, FR-REQ-3)", () => {
     expect(reqs.docs.get(1)!.clarifications).toBeUndefined();
   });
 });
+
+describe("open-question reminders (TS-E1-09)", () => {
+  const twoQuestions = () => {
+    agentReply = {
+      ...(agentReply as AgentAnalysis),
+      analysis: {
+        role_title: "AWS Cloud Architect",
+        must_have: [{ name: "AWS", evidence: "Mandatory: AWS" }],
+        questions: [
+          { id: "q1", text: "Is hybrid work allowed?" },
+          { id: "q2", text: "Which AWS certifications are preferred?" },
+        ],
+      },
+    };
+  };
+  const list = async (auth: string, qs = "") =>
+    (await request(app).get(`/api/v1/requirements${qs}`).set("Authorization", auth)).body.items as { id: number; openQuestions: number }[];
+
+  it("shows an 'N open questions' badge, filters to them, and clears when all are answered or dismissed", async () => {
+    twoQuestions();
+    const auth = await token("rec@example.com");
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    expect((await list(auth)).find((r) => r.id === 1)!.openQuestions).toBe(2);
+    expect((await list(auth, "?openQuestions=true")).map((r) => r.id)).toEqual([1]);
+
+    await request(app).patch("/api/v1/requirements/1/questions/q1").set("Authorization", auth).send({ action: "answer", answer: "Yes, 3 days a week" });
+    expect((await list(auth)).find((r) => r.id === 1)!.openQuestions).toBe(1);
+    await request(app).patch("/api/v1/requirements/1/questions/q2").set("Authorization", auth).send({ action: "dismiss" });
+    expect((await list(auth)).find((r) => r.id === 1)!.openQuestions).toBe(0);
+    expect(await list(auth, "?openQuestions=true")).toEqual([]);
+    expect(reqs.docs.get(1)!.openQuestionsSince).toBeNull();
+  });
+
+  it("lists my clients' requirements with questions open more than 2 working days, oldest first", async () => {
+    const day = 86_400_000;
+    reqs.docs.get(1)!.openQuestions = 2;
+    reqs.docs.get(1)!.openQuestionsSince = new Date(Date.now() - 6 * day); // well over 2 working days
+    reqs.docs.get(3)!.openQuestions = 1;
+    reqs.docs.get(3)!.openQuestionsSince = new Date(Date.now() - 9 * day); // older still
+    reqs.docs.get(2)!.openQuestions = 1;
+    reqs.docs.get(2)!.openQuestionsSince = new Date(Date.now() - 9 * day); // another client: not the lead's
+    const lead = await token("lead@example.com");
+    const res = await request(app).get("/api/v1/requirements/reminders").set("Authorization", lead);
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((r: { id: number }) => r.id)).toEqual([3, 1]);
+
+    reqs.docs.get(1)!.openQuestionsSince = new Date(); // raised today: not yet a reminder
+    const again = await request(app).get("/api/v1/requirements/reminders").set("Authorization", lead);
+    expect(again.body.items.map((r: { id: number }) => r.id)).toEqual([3]);
+  });
+
+  it("counts working days only", async () => {
+    const { workingDaysAgo } = await import("../src/routes/requirements.js");
+    const monday = new Date("2026-12-07T10:00:00Z");
+    expect(workingDaysAgo(monday, 2).toISOString().slice(0, 10)).toBe("2026-12-03"); // Thursday, skipping the weekend
+  });
+
+  it("open questions block nothing: the analysis can run again while they are open", async () => {
+    twoQuestions();
+    const auth = await token("rec@example.com");
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    const again = await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    expect(again.status).toBe(200);
+  });
+});
