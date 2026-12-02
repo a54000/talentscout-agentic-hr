@@ -9,8 +9,9 @@
   - the plan is done and the objective is met                                  -> approval
   - the objective is not met and replans < MAX_REPLANS                          -> replan
   - otherwise                                                                   -> escalate
-Bottleneck diagnosis and replanning strategies are TS-E3-02; the approval gate with interrupt() is
-TS-E3-06. Workers here are injected callables, so each story replaces one without touching the graph.
+Bottleneck diagnosis and replanning strategies are TS-E3-02. The approval gate (TS-E3-06) pauses
+the run with `interrupt()` for a shortlist and for an escalation; a recruiter's decisions resume it.
+Workers here are injected callables, so each story replaces one without touching the graph.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ for _var in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2"):
     os.environ[_var] = "false"
 
 from langgraph.graph import END, START, StateGraph  # noqa: E402
+from langgraph.types import interrupt  # noqa: E402
 
 from app.agents.supervisor.state import MAX_ITERATIONS, MAX_REPLANS, FrozenConstraints, PlanStep, RunState  # noqa: E402
 
@@ -106,8 +108,12 @@ def _escalate(state: RunState) -> dict[str, Any]:
 
 
 def _approval(state: RunState) -> dict[str, Any]:
-    """Placeholder until TS-E3-06 (interrupt() and lead decisions)."""
-    return {"status": "awaiting_approval"}
+    """The human gate (FR-AGT-8, BR-1): the run stops here until a recruiter decides. On resume,
+    `interrupt()` returns their decisions; nothing after this node runs without them."""
+    kind = "escalation" if state.get("escalation") else "shortlist"
+    answer = interrupt({"kind": kind, "run_id": state.get("run_id"), "escalation": state.get("escalation"),
+                        "qualified": state.get("qualified", 0)})  # fmt: skip
+    return {"status": "completed", "decision": {"kind": kind, **(answer or {})}}
 
 
 def _guarded(name: str, worker: Worker) -> Callable[[RunState], dict[str, Any]]:
@@ -158,6 +164,6 @@ def build_graph(workers: dict[str, Worker] | None = None, checkpointer: Any = No
         {**{n: n for n in WORKERS}, "replan": "replan", "escalate": "escalate", "approval": "approval"},
     )
     g.add_edge("replan", "supervisor")
-    g.add_edge("escalate", END)
+    g.add_edge("escalate", "approval")  # an escalation also waits for a person (FR-AGT-8)
     g.add_edge("approval", END)
     return g.compile(checkpointer=checkpointer)

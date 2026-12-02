@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # TalentScout MongoDB as the app user (TS-E1-06); audit events go to the audit database.
     mongodb_uri: str = ""
     audit_db: str = "talentscout_audit"
+    app_db: str = "talentscout"
+    # Run checkpoints (TS-E3-06): a SQLite file on the agents volume, so paused runs survive restarts.
+    checkpoint_db: str = "/data/checkpoints/runs.sqlite"
 
 
 @lru_cache

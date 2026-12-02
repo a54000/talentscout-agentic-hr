@@ -13,3 +13,6 @@ requests==2.33.0
 pypdf==7.1.0
 # Supervisor graph (TS-E3-01, ADR-0002), MIT. Its LangSmith cloud tracing is forced off in graph.py.
 langgraph==1.2.24
+# Run checkpoints in a SQLite file (TS-E3-06), MIT. Chosen over the MongoDB saver, which pulls in
+# the whole LangChain stack and numpy for what is only state storage (ADR-0002 addendum).
+langgraph-checkpoint-sqlite==3.1.3

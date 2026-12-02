@@ -129,3 +129,88 @@ def analyse_requirement(body: AnalyseBody) -> dict[str, Any]:
         "promptVersion": out.prompt_version,
         "runId": out.run_id,
     }
+
+
+# --- Supervisor runs and the approval gate (TS-E3-01, TS-E3-06) --------------------------------------
+@lru_cache
+def get_run_repo() -> Any:
+    from pymongo import MongoClient
+
+    from app.agents.supervisor.runs import MongoRunRepo
+
+    settings = get_settings()
+    if not settings.mongodb_uri:
+        raise HTTPException(status_code=503, detail="run store not configured")
+    return MongoRunRepo(MongoClient(settings.mongodb_uri, tz_aware=True)[settings.app_db])
+
+
+@lru_cache
+def get_checkpointer() -> Any:
+    from pathlib import Path
+
+    from app.agents.supervisor.runs import sqlite_checkpointer
+
+    path = get_settings().checkpoint_db
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    return sqlite_checkpointer(path)
+
+
+class StartRunBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requirementRef: str = Field(pattern=r"^ats:\d+$")
+    constraints: dict[str, Any]
+    startedBy: str = Field(min_length=1, max_length=64)
+    targetShortlist: int = Field(default=5, ge=1, le=50)
+
+
+class DecisionItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item: str = Field(min_length=1, max_length=120)
+    decision: str = Field(pattern=r"^(approve|reject)$")
+    reason: str = Field(default="", max_length=500)
+
+
+class DecisionsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decidedBy: str = Field(min_length=1, max_length=64)
+    decisions: list[DecisionItem] = Field(min_length=1, max_length=100)
+
+
+def _public_run(run: dict[str, Any]) -> dict[str, Any]:
+    keys = ("_id", "requirementRef", "startedBy", "status", "plan", "pendingApproval", "escalation",
+            "iterations", "replans", "decision", "createdAt", "endedAt")  # fmt: skip
+    return {("runId" if k == "_id" else k): run.get(k) for k in keys}
+
+
+@app.post("/v1/runs", dependencies=[Depends(require_service_token)], status_code=201)
+def start_supervisor_run(body: StartRunBody) -> dict[str, Any]:
+    from app.agents.supervisor.runs import start_run
+
+    req = {"externalRef": body.requirementRef, "constraints": body.constraints}
+    run = start_run(req, get_run_repo(), body.startedBy, checkpointer=get_checkpointer(),
+                    target_shortlist=body.targetShortlist)  # fmt: skip
+    return _public_run(run)
+
+
+@app.get("/v1/runs/{run_id}", dependencies=[Depends(require_service_token)])
+def get_supervisor_run(run_id: str) -> dict[str, Any]:
+    run = get_run_repo().get(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="run not found")
+    return _public_run(run)
+
+
+@app.post("/v1/runs/{run_id}/decisions", dependencies=[Depends(require_service_token)])
+def decide_supervisor_run(run_id: str, body: DecisionsBody) -> dict[str, Any]:
+    from app.agents.supervisor.runs import InvalidDecisions, RunNotFound, RunNotWaiting, resume_run
+
+    try:
+        run = resume_run(run_id, [d.model_dump() for d in body.decisions], body.decidedBy, get_run_repo(),
+                         get_checkpointer())  # fmt: skip
+    except RunNotFound:
+        raise HTTPException(status_code=404, detail="run not found") from None
+    except RunNotWaiting as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except InvalidDecisions as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return _public_run(run)

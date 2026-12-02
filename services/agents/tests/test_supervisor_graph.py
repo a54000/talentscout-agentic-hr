@@ -60,7 +60,7 @@ def test_nodes_and_conditional_edges_match_the_lld():
     assert {(w, "supervisor", False) for w in WORKERS} <= edges  # every worker reports back
     assert {
         ("replan", "supervisor", False),
-        ("escalate", "__end__", False),
+        ("escalate", "approval", False),
         ("approval", "__end__", False),
         ("__start__", "supervisor", False),
     } <= edges
@@ -82,8 +82,9 @@ def test_route_next_continues_replans_escalates_or_asks_for_approval():
 
 def test_an_unmet_objective_replans_at_most_three_times_then_escalates():
     run = start_run(UC001, MemoryRunRepo(), started_by="u1", workers={"quality": finds(2)})
-    assert (run["status"], run["replans"]) == ("escalated", MAX_REPLANS)
+    assert (run["status"], run["replans"]) == ("awaiting_approval", MAX_REPLANS)  # an escalation waits too
     assert run["escalation"] == "objective not met after 3 replans"
+    assert run["pendingApproval"]["kind"] == "escalation"
     assert run["iterations"] == 4 + 3 * 3  # the first pass, then sourcing to quality again per replan
 
 
@@ -92,10 +93,8 @@ def test_a_worker_that_changes_the_mandatory_constraints_is_stopped():
         return {"constraints": {**state["constraints"], "budget_max_lpa": 60}}
 
     run = start_run(UC001, MemoryRunRepo(), started_by="u1", workers={"sourcing": relaxes})
-    assert (
-        run["status"] == "escalated"
-        and run["escalation"] == "sourcing tried to change the mandatory constraints"
-    )
+    assert run["status"] == "awaiting_approval" and run["pendingApproval"]["kind"] == "escalation"
+    assert run["escalation"] == "sourcing tried to change the mandatory constraints"
     assert run["constraints"]["budget_max_lpa"] == 45
     assert FrozenConstraints.from_requirement(UC001).model_config["frozen"]
 
@@ -106,8 +105,8 @@ def test_the_run_is_checkpointed_under_its_thread_id():
         UC001, MemoryRunRepo(), started_by="u1", workers={"quality": finds(5)}, checkpointer=saver
     )
     graph = build_graph({"quality": finds(5)}, saver)
-    state = graph.get_state({"configurable": {"thread_id": run["threadId"]}}).values
-    assert state["run_id"] == run["_id"] and state["status"] == "awaiting_approval"
+    snapshot = graph.get_state({"configurable": {"thread_id": run["threadId"]}})
+    assert snapshot.values["run_id"] == run["_id"] and snapshot.next == ("approval",)  # paused at the gate
 
 
 def test_the_graph_doc_is_generated_from_the_code():

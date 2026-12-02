@@ -10,6 +10,8 @@ COPY app app
 # chmod as a separate step: some Docker engines (seen on the CI runner) drop the x bit on
 # subfolders with COPY --chmod=a=rX, which made app/db unreadable for the app user.
 RUN chmod -R u=rwX,go=rX app
+# Run checkpoints (TS-E3-06): a volume mounted here keeps paused runs across restarts.
+RUN mkdir -p /data/checkpoints && chown agent:agent /data/checkpoints
 USER agent
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"

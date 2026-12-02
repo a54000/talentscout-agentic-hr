@@ -152,10 +152,11 @@ Setup is idempotent: a missing index is created, a changed definition is updated
 
 ### approvals
 ```json
-{ "_id": "ObjectId", "runId": "string", "kind": "shortlist | escalation", "decidedBy": "ObjectId",
-  "decisions": [{"candidateId":"...","decision":"approve | reject","reason":"string"}],
+{ "_id": "ObjectId", "runId": "string", "kind": "shortlist | escalation", "decidedBy": "user id",
+  "decisions": [{"item":"ats:101 | escalation","decision":"approve | reject","reason":"string"}],
   "createdAt": "Date" }
 ```
+Written by the agents service when a recruiter decides at the approval gate (TS-E3-06), before the run resumes. Runs are checkpointed in SQLite on the `agents-checkpoints` volume (ADR-0002 addendum), so a paused run resumes after any restart.
 
 ### audit_events (append-only; no update or delete rights for the app user)
 **As built (TS-E1-06):** database `talentscout_audit`, collection `audit_events`, written by the agent service (`app/audit/events.py`). MongoDB runs with authentication. The services connect as `talentscout_app`, whose role (`app/db/setup.py`, run by the one-shot `mongo-setup` service) grants `readWrite` on `talentscout` but only `find`, `insert`, `createIndex` on `talentscout_audit.audit_events`; update, replace, delete and drop return error 13 (tested in CI). Events: `model_call` {task, pii, attempt, route, model, tokensIn, tokensOut, latencyS, skippedRoutes, promptVersion}, `observation` {kind: validation_failed | outcome, …}. Metadata only, never prompt, JD, CV or reply text. Writing is fail-closed: no audit trail, no analysis (503). The requirement stores the `runId` in `analysisMeta`.
@@ -233,7 +234,9 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | POST | `/audits/:id/decisions` | delivery_lead, admin (scoped) | `{flag, decision: accept\|override, reason ≥ 5 chars}` on a flag of the latest audit version; one decision per flag and version (`audit_decisions`) |
 | GET | `/audits/scorecard?by=week\|month` | scoped | FR-AUD-9: per recruiter and ISO week or month (by submission date): submissions, average score, mismatch, duplicate and missing-CV rates, confirmed (accepted) flags. CVs lost with EC2 are left out (BR-13). Coaching only (BR-9) |
 | GET | `/audits/cleanup` | delivery_lead, admin (scoped) | BR-13: submissions whose CV was lost with EC2, total and per recruiter, listed once for clean-up |
-| POST | `/requirements/:id/runs` | recruiter | Start sourcing run (Sprint 3) |
+| POST | `/runs` | recruiter, admin (scoped) | TS-E3-06: `{requirementId}`; the requirement needs its constraints (BR-2) → 400 otherwise. Starts a supervisor run on the agents service; returns the run, usually `awaiting_approval` with `pendingApproval` (`shortlist` or `escalation`) |
+| GET | `/runs/:runId` | scoped (via the run's requirement) | The run: status, plan, what it waits for, decision. Out of scope = 404 |
+| POST | `/runs/:runId/decisions` | recruiter, admin (scoped); **delivery_lead → 403** | `{decisions: [{item, decision: approve\|reject, reason}]}`; every rejection needs a reason (BR-1). `decidedBy` is the logged-in user. Resumes the run; an approval record (who, when, what) is stored. Not waiting → 409 |
 | GET | `/runs/:id/events` | scoped | SSE stream of run events |
 | POST | `/runs/:id/decisions` | recruiter | Submit approval decisions |
 | GET | `/runs/:id/audit` | admin, delivery_lead | Audit timeline |

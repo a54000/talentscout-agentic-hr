@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Agent = Literal["requirement", "sourcing", "screening", "quality"]
 RunStatus = Literal["running", "awaiting_approval", "escalated", "completed", "failed", "stopped_limit"]
+Decision = Literal["approve", "reject"]
 MAX_REPLANS = 3  # UC-001 step 6: at most 3 replans, then escalate (FR-AGT-5)
 MAX_ITERATIONS = 20  # hard stop for a run that does not converge
 
@@ -70,3 +71,4 @@ class RunState(TypedDict, total=False):
     iterations: int
     status: RunStatus
     escalation: str | None
+    decision: dict[str, Any]  # the recruiter's decisions at the approval gate (TS-E3-06)
