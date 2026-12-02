@@ -577,7 +577,7 @@ Acceptance criteria:
 - Given my decisions, when submitted, then the run resumes and an approval record with user and time is stored
 - Given a delivery_lead token, when submitting decisions, then 403
 
-### TS-E3-07: Approval screen for runs waiting at the gate  (3 pts, Sprint 6, In progress, Jira TS-102)
+### TS-E3-07: Approval screen for runs waiting at the gate  (3 pts, Sprint 6, Done, Jira TS-102)
 
 *As a recruiter I want to approve or reject a waiting shortlist or escalation on screen, with a reason, so that runs do not stall and I stay accountable.*
 
@@ -887,7 +887,7 @@ Acceptance criteria:
 - Given labelled CVs that truly lack a mandatory skill, then not_met or unknown is correct and met is a false flag; the evaluation reports both rates
 - Given recorded llama3.1:8b replies for the new cases, then CI replays them and the gate fails on a drop of more than 10 points
 
-### TS-E7-08: Must-have: skills in other words count as 'met (inferred)'  (2 pts, Sprint 6, To do, Jira TS-103)
+### TS-E7-08: Must-have: skills in other words count as 'met (inferred)'  (2 pts, Sprint 6, Done, Jira TS-103)
 
 *As a delivery lead I want a skill the CV describes in other words to count as met, clearly marked as inferred with its quote, so that good candidates are not flagged for wording alone.*
 
@@ -899,7 +899,7 @@ Acceptance criteria:
 - Given the must-have golden set, then other-words skills recognised rise from 0% to about 76% and false met on absent skills stays at the 0% baseline (CI gate)
 - Given the review queue and audit detail, then inferred verdicts are visible and a lead can override them with a reason
 
-### TS-E7-09: Audits and scorecards count against the sourcer, not the uploader  (3 pts, Sprint 6, In progress, Jira TS-104)
+### TS-E7-09: Audits and scorecards count against the sourcer, not the uploader  (3 pts, Sprint 6, Done, Jira TS-104)
 
 *As a delivery lead I want each submission's audit to count against the recruiter who sourced it, so that scorecards are fair when someone else (often the admin account) uploaded it.*
 

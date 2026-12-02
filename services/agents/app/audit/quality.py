@@ -3,7 +3,8 @@
 The checks that produce evidence already ground it (TS-E7-01, TS-E3-03). This is an independent last
 pass over the finished results, against the stored CV, so a bug in one check or a manipulated model
 reply can never put a fabricated quote in front of a lead:
-  - must-have `met`: the quote must be in the CV and name the skill (or a known alias);
+  - must-have `met`: the quote must be in the CV and name the skill (or a known alias); an inferred
+    `met` (TS-E7-08, "met (inferred)") only needs its quote in the CV;
   - detail accuracy `mismatch`: the quote must be in the CV and contain the CV value it claims.
 Unsupported evidence is removed from the facts (the verdict becomes `unknown` / `not_in_cv`) and the
 audit gets a `quality: unsupported evidence` flag for the lead. A clean result is left untouched.
@@ -44,9 +45,16 @@ def verify(extra: dict[str, dict[str, Any]], sections: list[dict[str, Any]]) -> 
             if v["verdict"] != "met":
                 continue
             quote = v.get("quote") or ""
-            if not quote or _flat(quote) not in cv or not names_skill(quote, v["skill"]):
+            # An inferred verdict (TS-E7-08) describes the skill in other words: its quote must be in
+            # the CV, but need not name the skill.
+            named = v.get("inferred") or names_skill(quote, v["skill"])
+            if not quote or _flat(quote) not in cv or not named:
                 problems.append(f"must_have {v['skill']}: quote not supported by the CV")
                 v.update(verdict="unknown", quote="", why="removed by the quality check: quote not supported")
+                v.pop("inferred", None)
+        if "notes" in must:
+            still = {v["skill"] for v in must.get("skills", []) if v.get("inferred")}
+            must["notes"] = [n for n in must["notes"] if n.removeprefix("must_have: inferred: ") in still]
         skills = must.get("skills", [])
         if skills:
             must["credit"] = sum(MUST_CREDIT[v["verdict"]] for v in skills) / len(skills)

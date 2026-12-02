@@ -22,8 +22,8 @@
    "accuracy": 1.0
   },
   "other": {
-   "met": 0,
-   "unknown": 49,
+   "met": 36,
+   "unknown": 13,
    "not_met": 0,
    "notFound": 11,
    "ok": 49,
@@ -32,7 +32,7 @@
   }
  },
  "falseMetRate": 0.0,
- "otherMetRate": 0.0,
- "otherUnknownRate": 1.0,
+ "otherMetRate": 0.7347,
+ "otherUnknownRate": 0.2653,
  "notFoundPrecision": 0.7105
 }

@@ -64,17 +64,27 @@ def test_named_skills_are_settled_from_the_cv_and_only_the_rest_reach_the_model(
     assert all(r["verdict"] == "met" and r["source"] == "cv_text" for r in results if r["kind"] == "named")
 
 
-def test_a_careful_model_is_scored_correctly_and_other_words_end_as_unknown_under_todays_rule():
-    s = gm.summary(gm.run(Model(careful)))
+def test_a_careful_model_is_scored_correctly_and_other_words_count_as_met_inferred():
+    results = gm.run(Model(careful))
+    s = gm.summary(results)
     assert s["falseMetRate"] == 0 and s["accuracy"] == 1.0
-    # A correct "met" whose quote does not name the skill is downgraded (BR-7):
-    # safe, but more for leads to check.
-    assert s["otherUnknownRate"] == 1.0 and s["otherMetRate"] == 0.0
+    # TS-E7-08: a correct "met" whose quote is in the CV but describes the skill in other words is
+    # "met (inferred)", shown with the quote (before: downgraded to unknown, more for leads to check).
+    assert s["otherMetRate"] == 1.0 and s["otherUnknownRate"] == 0.0
+
+
+def test_a_model_that_pastes_one_line_for_every_skill_gets_no_inferred_met():
+    def one_line(skill, kind, cv):
+        return "met", "Mentored two junior engineers and ran weekly design reviews"
+
+    s = gm.summary(gm.run(Model(one_line)))
+    assert s["falseMetRate"] == 0 and s["otherMetRate"] == 0
 
 
 def test_the_gate_fails_if_a_rule_change_lets_a_model_claim_skills_the_cv_does_not_show(monkeypatch):
     baseline = gm.summary(gm.run(Model(careful)))
-    assert gm.compare(gm.run(Model(overclaims)), baseline) == []  # today's rule blocks every false claim
+    today = gm.compare(gm.run(Model(overclaims)), baseline)
+    assert not any("false 'met'" in f for f in today)  # today's rule blocks every false claim
 
     def trusting_ground(reply, skills, text):  # a loosened rule: take the model's word for it
         given = {i["name"]: i for i in reply.get("skills", [])}

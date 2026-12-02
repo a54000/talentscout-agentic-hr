@@ -73,7 +73,7 @@ export function AuditDetail({ api, id, back }: { api: Api; id: number; back: () 
       {skills.length > 0 && (
         <>
           <h3>Mandatory skills</h3>
-          <ul>{skills.map((s) => <li key={s.skill}><strong>{s.skill}</strong>: {s.verdict.replace("_", " ")}{s.quote && <> — <q>{s.quote}</q></>}</li>)}</ul>
+          <ul>{skills.map((s) => <li key={s.skill}><strong>{s.skill}</strong>: {s.verdict.replace("_", " ")}{s.inferred && <span className="hint" title="The CV describes this skill in other words; check the quote"> (inferred)</span>}{s.quote && <> — <q>{s.quote}</q></>}</li>)}</ul>
         </>
       )}
 

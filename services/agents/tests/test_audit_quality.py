@@ -137,3 +137,34 @@ def test_the_audit_shows_the_quality_flag_instead_of_the_unsupported_mismatch():
     out = audit_submission(sub, {"constraints": {}}, date(2026, 12, 2), extra_checks=checked)
     assert "experience: mismatch" not in out["flags"] and "quality: unsupported evidence" in out["flags"]
     assert out["toReview"]  # the lead sees that something was removed
+
+
+def test_an_inferred_met_needs_its_quote_in_the_cv_but_not_the_skill_name():
+    """TS-E7-08: "met (inferred)" survives when its quote is in the CV; an invented one is removed."""
+    extra = {
+        "must_have": {
+            "credit": 1.0,
+            "flags": [],
+            "notes": ["must_have: inferred: Spring Boot", "must_have: inferred: Kubernetes"],
+            "skills": [
+                {
+                    "skill": "Spring Boot",
+                    "verdict": "met",
+                    "inferred": True,
+                    "quote": "Built payment APIs with Kafka.",
+                },
+                {
+                    "skill": "Kubernetes",
+                    "verdict": "met",
+                    "inferred": True,
+                    "quote": "Ran container orchestration.",
+                },
+            ],
+        }
+    }
+    out, problems = verify(extra, CV)
+    skills = {v["skill"]: v for v in out["must_have"]["skills"]}
+    assert skills["Spring Boot"]["verdict"] == "met" and skills["Spring Boot"]["inferred"]
+    assert skills["Kubernetes"]["verdict"] == "unknown" and "inferred" not in skills["Kubernetes"]
+    assert out["must_have"]["notes"] == ["must_have: inferred: Spring Boot"]
+    assert problems == ["must_have Kubernetes: quote not supported by the CV"]
