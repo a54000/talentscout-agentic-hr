@@ -1193,7 +1193,7 @@
         "Given any cloud-bound prompt, when inspected in tests, then no email, phone or name from the candidate store appears",
         "Given pii=true, then only the local route is ever used"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-54"
     },

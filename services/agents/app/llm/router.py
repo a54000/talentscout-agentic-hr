@@ -8,13 +8,19 @@ Each request says what it is for (`task`) and whether it carries personal data (
   last fallback. 429, 5xx, timeouts and connection errors move to the next route (NFR-4).
 - Embeddings (`embed`, TS-E2-02) are always local: CV text is personal data even after masking,
   so a plan that names a cloud route for an embedding task is a PolicyViolation.
+- TS-E5-02 (NFR-2, NFR-3): tasks in the candidate-data families (CANDIDATE_TASKS) must say pii=True,
+  or the router refuses them (a mislabelled call can never reach the cloud); and every message bound
+  for a cloud route is masked first: emails and phone numbers become [email] and [phone] (a JD can
+  contain "send CVs to ..."). Only the number of masked items is logged.
 Logs carry the task, route, token counts and latency only: never prompt or response text.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Literal
@@ -29,6 +35,25 @@ Kind = Literal["local", "cloud"]
 # turn the local route into a cloud one.
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal", "ollama"}
 RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
+# Task families that always carry candidate data: local model only, whatever the caller says.
+CANDIDATE_TASKS = ("audit.", "cv.", "reply.", "screening.", "verification.")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\d)")
+
+
+def mask_for_cloud(text: str) -> tuple[str, int]:
+    """Emails and phone numbers out of anything bound for a cloud model. Returns (text, count)."""
+    text, emails = _EMAIL.subn("[email]", text)
+    phones = 0
+
+    def phone(m: re.Match[str]) -> str:  # at least 10 digits: a phone, not a date or an amount
+        nonlocal phones
+        if sum(c.isdigit() for c in m.group()) < 10:
+            return m.group()
+        phones += 1
+        return "[phone]"
+
+    return _PHONE.sub(phone, text), emails + phones
 
 
 class PolicyViolation(RuntimeError):
@@ -152,6 +177,10 @@ class Router:
 
     def resolve(self, request: LLMRequest) -> list[Route]:
         """The routes this request may use, in order. Raises PolicyViolation for PII + cloud."""
+        if request.task.startswith(CANDIDATE_TASKS) and not request.pii:
+            raise PolicyViolation(
+                f"task {request.task!r} carries candidate data and must be sent with pii=True"
+            )
         plan = self.plan_for(request.task)
         if request.pii:
             cloud = [r.name for r in plan if r.kind == "cloud"]
@@ -176,8 +205,18 @@ class Router:
                     attempts.append(f"{route.name}: no API key")
                     continue
             started = time.monotonic()
+            outgoing = request
+            if route.kind != "local":  # TS-E5-02: no email or phone number leaves for the cloud
+                masked, n = [], 0
+                for m in request.messages:
+                    content, k = mask_for_cloud(m.get("content", ""))
+                    masked.append({**m, "content": content})
+                    n += k
+                if n:
+                    log.info("llm task=%s route=%s masked=%d", request.task, route.name, n)
+                    outgoing = dataclasses.replace(request, messages=masked)  # same pii label and task
             try:
-                text, tokens_in, tokens_out = self._call(route, request, key)
+                text, tokens_in, tokens_out = self._call(route, outgoing, key)
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code
                 if status in RETRYABLE_STATUS:
