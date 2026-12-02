@@ -1089,7 +1089,7 @@
         "Given my decisions, when submitted, then the run resumes and an approval record with user and time is stored",
         "Given a delivery_lead token, when submitting decisions, then 403"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-47"
     },
@@ -1611,9 +1611,9 @@
     {
       "id": "TS-E8-01",
       "epic": "E8",
-      "sprint": 5,
+      "sprint": null,
       "points": 5,
-      "status": "todo",
+      "status": "deferred",
       "owner": "Claude",
       "fr": [
         "FR-VER-4",
@@ -1626,7 +1626,8 @@
         "Given an inbound WhatsApp message, then it is available through an authenticated endpoint with sender, time and text",
         "Given user text in logs, then it is escaped (fixes the CodeQL log-injection alerts)"
       ],
-      "jira": "TS-83"
+      "jira": "TS-83",
+      "note": "Removed from scope by the PO on 2026-12-02: not required. PR #78 closed unmerged."
     },
     {
       "id": "TS-E8-02",
