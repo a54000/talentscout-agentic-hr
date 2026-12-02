@@ -3,7 +3,13 @@
 export interface AuditDoc {
   submissionRef: string; // "ats:<candidate id>"
   requirementRef: string;
-  recruiterEmail: string;
+  recruiterEmail: string; // the uploader (ATS recruiter_email)
+  // TS-E7-09: who the submission counts against: the sourcer (ATS team member), else the uploader.
+  // Missing on audits saved before TS-E7-09 until the next cycle re-attributes them.
+  attributedTo?: "sourcer" | "uploader";
+  sourcerId?: number | null;
+  ownerKey?: string; // "tm:<team member id>" or "email:<uploader email>"
+  ownerName?: string;
   submittedAt?: string | null; // ATS created_at
   version: number;
   auditVersion: string;
@@ -41,5 +47,15 @@ export interface SubmissionInfo {
 
 export interface AuditScope {
   requirementRefs?: string[]; // delivery lead: requirements of their clients
-  recruiterEmail?: string; // recruiter: their own submissions
+  recruiterEmail?: string; // recruiter: submissions they uploaded that have no sourcer…
+  teamMemberId?: number | null; // …and every submission they sourced (TS-E7-09)
+}
+
+/** Who an audit counts against (TS-E7-09), with a fallback for audits saved before it. */
+export function ownerOf(a: AuditDoc): { key: string; name: string; attributedTo: "sourcer" | "uploader" } {
+  return {
+    key: a.ownerKey ?? `email:${a.recruiterEmail}`,
+    name: a.ownerName ?? a.recruiterEmail,
+    attributedTo: a.attributedTo ?? "uploader",
+  };
 }

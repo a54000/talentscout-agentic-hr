@@ -19,11 +19,11 @@ import sys
 import time
 from typing import Any
 
-from app.connector.mapping import candidate_doc, requirement_doc
+from app.connector.mapping import candidate_doc, requirement_doc, team_member_doc
 from app.connector.store import Store
 
 log = logging.getLogger("ats-connector")
-MAPPERS = {"candidates": candidate_doc, "requirements": requirement_doc}
+MAPPERS = {"candidates": candidate_doc, "requirements": requirement_doc, "team_members": team_member_doc}
 MASS_DELETE_MIN = 20  # below this many deletes, never refuse
 MASS_DELETE_SHARE = 0.5
 # Touched after every successful sync; the container health check reads its age (docker-compose.yml).
@@ -77,6 +77,16 @@ def sync_once(
     started = time.monotonic()
     stats: dict[str, Any] = {"ok": True}
     try:
+        # TS-E7-09: the team (names of sourcers) is optional: until the PO re-applies the reader
+        # grants, the role cannot read it and audits name sourcers by id only.
+        try:
+            stats["team_members"] = sync_table(source, store, "team_members", None, allow_mass_delete)
+        except RuntimeError as exc:
+            if "not readable" not in str(exc):
+                raise
+            stats["team_members"] = {
+                "skipped": "not readable by the reader role (re-run talentscout_reader.sql)"
+            }
         # Requirements first, so candidates never point at a requirement TalentScout does not have yet.
         for table in ("requirements", "candidates"):
             stats[table] = sync_table(source, store, table, uploads_dir, allow_mass_delete)

@@ -16,7 +16,7 @@ function fakeApi(routes: Record<string, Handler>) {
 }
 
 const LEAD = { id: "u2", email: "lead@example.com", role: "delivery_lead" };
-const ROW = { id: 7, status: "flagged", score: 71, flags: ["experience: mismatch"], openFlags: 1, recruiterEmail: "rec@example.com",
+const ROW = { id: 7, status: "flagged", score: 71, flags: ["experience: mismatch"], openFlags: 1, recruiter: "Asha (synthetic)", attributedTo: "sourcer", uploadedBy: "admin@example.com",
   submittedAt: "2026-11-24 10:00:00", candidateName: "Synthetic One", currentTitle: "Java Developer",
   requirementTitle: "Java Developer", client: "Fictional Bank" }; // prettier-ignore
 let decisions: unknown[];
@@ -45,7 +45,7 @@ const lead = () =>
       decisions = [{ ...JSON.parse(String(init.body)), by: "u2", at: "2026-11-30T10:00:00Z" }];
       return [201, decisions];
     },
-    "GET /audits/scorecard": () => [200, { by: "week", rows: [{ recruiterEmail: "rec@example.com", period: "2026-W48", submissions: 3,
+    "GET /audits/scorecard": () => [200, { by: "week", rows: [{ recruiter: "Asha (synthetic)", recruiterKey: "tm:12", attributedTo: "sourcer", period: "2026-W48", submissions: 3,
       averageScore: 82, mismatchRate: 0.333, duplicateRate: 0, missingCvRate: 0.333, confirmedFlags: 1 }] }], // prettier-ignore
   });
 
@@ -55,6 +55,7 @@ describe("review queue (TS-E7-05)", () => {
     render(<App fetcher={fetcher} />);
     expect(await screen.findByRole("heading", { name: "Review queue" })).toBeInTheDocument();
     expect(await screen.findByText("Synthetic One")).toBeInTheDocument();
+    expect(screen.getByText("Synthetic One").closest("tr")).toHaveTextContent("Asha (synthetic)"); // the sourcer (TS-E7-09)
     expect(screen.getByText(/1 to decide/)).toBeInTheDocument();
     expect(await screen.findByText(/7 older submissions without a CV/)).toHaveTextContent("2 lost with the old server, 5 never attached");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["b@example.com: 6", "a@example.com: 1"]); // largest first
@@ -92,6 +93,7 @@ describe("review queue (TS-E7-05)", () => {
     window.location.hash = "#/scorecard";
     render(<App fetcher={fetcher} />);
     expect(await screen.findByText("2026-W48")).toBeInTheDocument();
+    expect(screen.getByText("2026-W48").closest("tr")).toHaveTextContent("Asha (synthetic)");
     expect(screen.getAllByText("33%")).toHaveLength(2);
     await waitFor(() => expect(calls).toContain("GET /audits/scorecard?by=week"));
   });
