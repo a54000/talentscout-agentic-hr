@@ -26,7 +26,9 @@ const detail = () => ({
   checks: {
     detail_accuracy: { fields: { experience: { result: "mismatch", entered: 12, cv: 6, quote: "Total experience: 6 years" } } },
     must_have: { skills: [{ skill: "Java", verdict: "met", quote: "Java Developer, Sample Soft" }, { skill: "Kafka", verdict: "unknown", quote: "" },
-      { skill: "Spring Boot", verdict: "met", inferred: true, quote: "Created auto-configured web services with starters" }] },
+      { skill: "Spring Boot", verdict: "met", inferred: true, quote: "Created auto-configured web services with starters" },
+      { skill: "Kubernetes", verdict: "unknown", quote: "", openQuestion: "q2", why: "open client question: Is Kubernetes mandatory?" }] },
+    constraint_fit: { items: { ctc: { result: "unknown", why: "open client question: Can the budget go above 45 LPA?", openQuestion: "q1" } } },
   },
 }); // prettier-ignore
 
@@ -69,6 +71,8 @@ describe("review queue (TS-E7-05)", () => {
     expect(await screen.findByText("Total experience: 6 years")).toBeInTheDocument();
     expect(screen.getByText("Mismatch")).toBeInTheDocument();
     expect(screen.getByText(/Kafka/).closest("li")).toHaveTextContent("unknown");
+    expect(screen.getByText("Kubernetes").closest("li")).toHaveTextContent("unknown — open client question: Is Kubernetes mandatory?");
+    expect(screen.getByText("Expected CTC").closest("li")).toHaveTextContent("unknown — open client question: Can the budget go above 45 LPA?");
     expect(screen.getByText("Spring Boot").closest("li")).toHaveTextContent("Spring Boot: met (inferred) — Created auto-configured web services with starters");
     const accept = screen.getByRole("button", { name: "Accept flag" });
     expect(accept).toBeDisabled(); // a reason is required

@@ -59,6 +59,9 @@ export function workingDaysAgo(now: Date, n: number): Date {
 
 /** TS-E1-09: how many questions of the current analysis are still open. */
 const openCount = (r: RequirementDoc) => questionsWithStatus(r).filter((q) => q.status === "open").length;
+/** TS-E1-10: the open questions, for the audit (id and text only). */
+const openList = (r: RequirementDoc) =>
+  questionsWithStatus(r).filter((q) => q.status === "open").map((q) => ({ id: q.id, text: q.text.slice(0, 300) }));
 
 class NotFound extends Error {
   readonly status = 404;
@@ -117,11 +120,11 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
   router.get("/:id", async (req, res) => {
     const { id } = IdParam.parse(req.params);
     const r = await load(id, req.user!);
-    if (r.analysis && r.openQuestions === undefined) {
+    if (r.analysis && (r.openQuestions === undefined || r.openQuestionList === undefined)) {
       // TS-E1-09 backfill for analyses made before the count was stored: once, from the analysis date.
       const open = openCount(r);
       const since = open && r.analysisMeta?.analysedAt ? new Date(r.analysisMeta.analysedAt) : null;
-      await repo.update(id, { openQuestions: open, openQuestionsSince: since });
+      await repo.update(id, { openQuestions: open, openQuestionsSince: since, openQuestionList: openList(r) });
     }
     const counts = await repo.candidateCounts([r.externalRef]);
     res.json({
@@ -189,6 +192,7 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
     await repo.update(id, {
       status: out.status, analysis: out.analysis, parser: out.parser, analysisMeta: meta,
       openQuestions: questions, openQuestionsSince: questions ? meta.analysedAt : null, // a new analysis: all open
+      openQuestionList: openList({ ...r, analysis: out.analysis, analysisMeta: meta }),
     }); // prettier-ignore
     req.log?.info({ requirement: id, status: out.status, attempts: out.attempts, routes: out.routes }, "requirement analysed");
     res.json({ status: out.status, analysis: out.analysis, parser: out.parser, analysisMeta: meta, analysisStale: false });
@@ -214,7 +218,8 @@ export function requirementsRouter(auth: AuthService, repo: RequirementRepo, age
     // An answer changes the brief (version + 1, the analysis becomes out of date); a dismissal does not.
     const version = body.action === "answer" ? briefVersion(r) + 1 : briefVersion(r);
     const open = openCount({ ...r, clarifications });
-    await repo.update(id, { clarifications, version, openQuestions: open, openQuestionsSince: open ? (r.openQuestionsSince ?? null) : null });
+    await repo.update(id, { clarifications, version, openQuestions: open, openQuestionsSince: open ? (r.openQuestionsSince ?? null) : null,
+      openQuestionList: openList({ ...r, clarifications }) }); // prettier-ignore
     req.log?.info({ requirement: id, qid, action: body.action, version, by: req.user!.id }, "question updated");
     res.json({ question: { id: qid, text: question.text, status: entry.status, answer: entry.answer }, version });
   });

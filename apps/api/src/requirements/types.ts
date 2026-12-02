@@ -61,6 +61,8 @@ export interface RequirementDoc {
   // TS-E1-09: questions of the current analysis still unanswered, and since when (null when none).
   openQuestions?: number;
   openQuestionsSince?: Date | null;
+  // TS-E1-10: the open questions themselves; the audit marks checks that depend on one "unknown".
+  openQuestionList?: { id: string; text: string }[];
 }
 
 export interface AnalysisMeta {

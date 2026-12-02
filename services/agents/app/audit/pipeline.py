@@ -40,6 +40,8 @@ def audit_key(sub: dict[str, Any], req: dict[str, Any], detail: bool = False, du
     cv = sub.get("cvParse") or {}
     parts = [AUDIT_VERSION, sub.get("sourceHash"), cv.get("fileSha256"), cv.get("status"),
              req.get("sourceHash"), req.get("constraintsVersion")]  # fmt: skip
+    if req.get("openQuestionList"):  # TS-E1-10: answering or dismissing a question re-audits
+        parts.append(sorted((q.get("id"), q.get("text")) for q in req["openQuestionList"]))
     if dup:  # TS-E7-03: becoming (or no longer being) a duplicate re-audits
         parts.append([dup.get("result"), dup.get("duplicateOf"), dup.get("possibleDuplicateOf")])
     if detail:  # the model checks: detail accuracy (TS-E7-01) and must-have evidence (TS-E3-03)

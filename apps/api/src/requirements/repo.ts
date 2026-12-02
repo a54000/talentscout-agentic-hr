@@ -24,7 +24,7 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Only TalentScout-owned fields may be written by the API (the ATS stays the source of truth). */
 const OWNED = ["status", "constraints", "constraintsVersion", "constraintsUpdatedBy", "constraintsUpdatedAt",
-  "analysis", "parser", "analysisMeta", "version", "clarifications", "openQuestions", "openQuestionsSince"] as const; // prettier-ignore
+  "analysis", "parser", "analysisMeta", "version", "clarifications", "openQuestions", "openQuestionsSince", "openQuestionList"] as const; // prettier-ignore
 
 export function ownedOnly(fields: Partial<RequirementDoc>): Partial<RequirementDoc> {
   const out: Record<string, unknown> = {};

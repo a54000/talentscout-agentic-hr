@@ -23,6 +23,8 @@ function DecisionForm({ api, id, flag, done }: { api: Api; id: number; flag: str
 }
 
 /** TS-E7-05: one audit with its evidence; leads decide each flag. */
+const FIT_LABEL: Record<string, string> = { ctc: "Expected CTC", notice: "Notice", location: "Location" };
+
 export function AuditDetail({ api, id, back }: { api: Api; id: number; back: () => void }) {
   const [a, setA] = useState<Detail | null>(null);
   const [error, setError] = useState("");
@@ -35,6 +37,7 @@ export function AuditDetail({ api, id, back }: { api: Api; id: number; back: () 
   if (!a) return <p>Loading…</p>;
   const fields = a.checks?.detail_accuracy?.fields ?? {};
   const skills = a.checks?.must_have?.skills ?? [];
+  const fitItems = Object.entries(a.checks?.constraint_fit?.items ?? {});
   return (
     <section className="card" aria-labelledby="audit-heading">
       <button type="button" className="link" onClick={back}>← Review queue</button>
@@ -73,7 +76,14 @@ export function AuditDetail({ api, id, back }: { api: Api; id: number; back: () 
       {skills.length > 0 && (
         <>
           <h3>Mandatory skills</h3>
-          <ul>{skills.map((s) => <li key={s.skill}><strong>{s.skill}</strong>: {s.verdict.replace("_", " ")}{s.inferred && <span className="hint" title="The CV describes this skill in other words; check the quote"> (inferred)</span>}{s.quote && <> — <q>{s.quote}</q></>}</li>)}</ul>
+          <ul>{skills.map((s) => <li key={s.skill}><strong>{s.skill}</strong>: {s.verdict.replace("_", " ")}{s.inferred && <span className="hint" title="The CV describes this skill in other words; check the quote"> (inferred)</span>}{s.quote && <> — <q>{s.quote}</q></>}{s.openQuestion && <span className="hint"> — {s.why}</span>}</li>)}</ul>
+        </>
+      )}
+
+      {fitItems.length > 0 && (
+        <>
+          <h3>Hiring constraints</h3>
+          <ul>{fitItems.map(([k, v]) => <li key={k}><strong>{FIT_LABEL[k] ?? k}</strong>: {v.result}{v.why && <span className="hint"> — {v.why}</span>}</li>)}</ul>
         </>
       )}
 
