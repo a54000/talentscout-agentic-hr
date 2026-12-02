@@ -27,7 +27,11 @@ function fakeApi(role = "admin") {
       const body = JSON.parse(String(init.body));
       writes.push({ method, path, body });
       const u = users.find((x) => x.id === path.split("/").pop())!;
-      Object.assign(u, body);
+      // Only the fields the screen may change (no mass assignment, even in a fake).
+      if (typeof body.role === "string") u.role = body.role;
+      if (Array.isArray(body.clientIds)) u.clientIds = body.clientIds;
+      if (body.atsTeamMemberId !== undefined) u.atsTeamMemberId = body.atsTeamMemberId;
+      if (typeof body.disabled === "boolean") u.disabled = body.disabled;
       return json({ user: u });
     }
     return json({}, 404);
