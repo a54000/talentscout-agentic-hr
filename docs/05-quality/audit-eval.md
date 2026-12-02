@@ -73,5 +73,23 @@ AGENTS_LOCAL_MODEL=llama3.1:8b .venv/bin/python scripts/eval_musthave.py --recor
 
 **The fix (`@1.2.0`).** A `not_met` from the model alone was right only 27 of 38 times (71%): too unreliable to count against a recruiter. It now becomes `unknown` with `notFound` ("not found in the CV, please check"): half credit, and a `must_have: not found` flag that sends the submission to the lead, who confirms or overrides it. No aliases were added for these test phrasings (that would tune to the test).
 
-**Measured, not built: a looser quote rule.** Accepting the model's `met` when its quote is in the CV but does not name the skill would recognise **76%** of skills in other words (0% today), with false `met` still **0%** on this set. It is a PO decision: the set's absent skills never tempted the model, and real CVs may. If adopted, such verdicts would be marked "met (inferred)" and shown with the quote, and the golden gate keeps false `met` at its baseline.
+**Built (TS-E7-08, `@1.3.0`, PO decision 2026-12-02):** see below. **Measured first: a looser quote rule.** Accepting the model's `met` when its quote is in the CV but does not name the skill would recognise **76%** of skills in other words (0% today), with false `met` still **0%** on this set. It is a PO decision: the set's absent skills never tempted the model, and real CVs may. If adopted, such verdicts would be marked "met (inferred)" and shown with the quote, and the golden gate keeps false `met` at its baseline.
+
+### "Met (inferred)" (TS-E7-08, `audit-musthave@1.3.0`)
+
+A model `met` whose quote is in the CV but describes the skill in other words now counts as `met` with `inferred: true`: full credit, shown to the lead as "met (inferred)" with the quote, and open to the lead's override (`must_have: inferred: <skill>`, a note that does not queue the submission on its own). Guards, because the verdict rests on the model's reading alone:
+
+- the quote must be in the CV (the Quality agent checks it again);
+- it must look like a description of work: at least 4 words, nothing instruction-like ("ignore", "system", "mark all … as met");
+- one quote can support only one inferred skill (a model that pastes one line for every skill gets none).
+
+| Recorded `llama3.1:8b` replies (144 pairs) | Before (`@1.2.0`) | After (`@1.3.0`) |
+|---|---|---|
+| Skills in other words recognised (`met`) | 0% | **73%** (36 of 49) |
+| False `met` on absent skills | 0% | **0%** |
+| Accuracy (all kinds acceptable) | 100% | 100% |
+
+73% rather than the 76% measured without guards: the length and one-quote-one-skill guards turned a few short or shared quotes back into `unknown`. The CI gate now also fails if the other-words rate drops more than 10 points, and still fails on any false `met`.
+
+**Known limit.** A model could quote a real but unrelated CV line for a skill the CV does not show; the recorded replies never did, but real CVs may tempt it. That is why the verdict is labelled inferred, shows its quote, and a lead can override it; overrides are worth watching in the first weeks.
 

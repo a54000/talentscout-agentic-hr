@@ -1668,7 +1668,7 @@
         "Given the must-have golden set, then other-words skills recognised rise from 0% to about 76% and false met on absent skills stays at the 0% baseline (CI gate)",
         "Given the review queue and audit detail, then inferred verdicts are visible and a lead can override them with a reason"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-103",
       "note": "Option 2 from the TS-E7-07 results, approved by the PO on 2026-12-02."

@@ -25,7 +25,8 @@ const detail = () => ({
   deductions: [{ check: "detail_accuracy", points: 5, why: "experience: mismatch" }],
   checks: {
     detail_accuracy: { fields: { experience: { result: "mismatch", entered: 12, cv: 6, quote: "Total experience: 6 years" } } },
-    must_have: { skills: [{ skill: "Java", verdict: "met", quote: "Java Developer, Sample Soft" }, { skill: "Kafka", verdict: "unknown", quote: "" }] },
+    must_have: { skills: [{ skill: "Java", verdict: "met", quote: "Java Developer, Sample Soft" }, { skill: "Kafka", verdict: "unknown", quote: "" },
+      { skill: "Spring Boot", verdict: "met", inferred: true, quote: "Created auto-configured web services with starters" }] },
   },
 }); // prettier-ignore
 
@@ -67,6 +68,7 @@ describe("review queue (TS-E7-05)", () => {
     expect(await screen.findByText("Total experience: 6 years")).toBeInTheDocument();
     expect(screen.getByText("Mismatch")).toBeInTheDocument();
     expect(screen.getByText(/Kafka/).closest("li")).toHaveTextContent("unknown");
+    expect(screen.getByText("Spring Boot").closest("li")).toHaveTextContent("Spring Boot: met (inferred) — Created auto-configured web services with starters");
     const accept = screen.getByRole("button", { name: "Accept flag" });
     expect(accept).toBeDisabled(); // a reason is required
     fireEvent.change(screen.getByLabelText("Reason for experience: mismatch"), { target: { value: "CV says 6 years" } });

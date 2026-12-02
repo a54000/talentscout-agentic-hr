@@ -887,7 +887,7 @@ Acceptance criteria:
 - Given labelled CVs that truly lack a mandatory skill, then not_met or unknown is correct and met is a false flag; the evaluation reports both rates
 - Given recorded llama3.1:8b replies for the new cases, then CI replays them and the gate fails on a drop of more than 10 points
 
-### TS-E7-08: Must-have: skills in other words count as 'met (inferred)'  (2 pts, Sprint 6, To do, Jira TS-103)
+### TS-E7-08: Must-have: skills in other words count as 'met (inferred)'  (2 pts, Sprint 6, In progress, Jira TS-103)
 
 *As a delivery lead I want a skill the CV describes in other words to count as met, clearly marked as inferred with its quote, so that good candidates are not flagged for wording alone.*
 

@@ -133,7 +133,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E5-04 | Loop, time and token limits | 3 | To do |
 | TS-E5-05 | Approval-token gate on side-effecting tools | 3 | To do |
 | TS-E5-06 | Step-up re-authentication for approvals | 3 | To do |
-| TS-E7-08 | Must-have: skills in other words count as 'met (inferred)' | 2 | To do |
+| TS-E7-08 | Must-have: skills in other words count as 'met (inferred)' | 2 | In progress |
 | TS-E7-09 | Audits and scorecards count against the sourcer, not the uploader | 3 | To do |
 
 ## Sprint 7 - Candidate verification (UC-003)
