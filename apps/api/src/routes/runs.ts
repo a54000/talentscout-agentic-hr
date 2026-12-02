@@ -43,6 +43,18 @@ const notFound = () =>
 
 /** Runs that will not produce more events. `awaiting_approval` is not one: a decision resumes it. */
 const FINISHED = new Set(["completed", "failed"]);
+const EVENT_TYPES = new Set(["plan", "tool_call", "observation", "replan", "escalation", "awaiting_approval", "decision", "status"]);
+
+/**
+ * One SSE message. Served as `text/event-stream` (with `nosniff`), never HTML. The id and event
+ * name are checked (an integer, a known type) so nothing can add lines; `data` is one line of JSON
+ * because JSON.stringify escapes every newline.
+ */
+function sseMessage(event: string, data: unknown, id?: number): string {
+  if (!EVENT_TYPES.has(event) && event !== "end" && event !== "problem") throw new Error("unknown run event type");
+  const idLine = id === undefined ? "" : `id: ${Math.trunc(Number(id))}\n`;
+  return `${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
 
 export interface StreamOptions {
   pollMs: number; // how often the stream asks the agents service for new events
@@ -141,15 +153,15 @@ export function runsRouter(
         const page = await runs.events(runId, after);
         if (!page) break;
         for (const e of page.items) {
-          res.write(
-            `id: ${e.seq}\nevent: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`,
-          );
-          after = e.seq;
+          const seq = Math.trunc(Number(e.seq));
+          if (!Number.isFinite(seq) || seq <= after || !EVENT_TYPES.has(e.type)) continue; // malformed or repeated
+          // nosemgrep: javascript.express.security.audit.xss.direct-response-write.direct-response-write -- text/event-stream, checked by sseMessage
+          res.write(sseMessage(e.type, { seq, type: e.type, at: e.at, data: e.data }, seq));
+          after = seq;
         }
         if (FINISHED.has(page.status) && page.items.length === 0) {
-          res.write(
-            `event: end\ndata: ${JSON.stringify({ status: page.status })}\n\n`,
-          );
+          // nosemgrep: javascript.express.security.audit.xss.direct-response-write.direct-response-write -- text/event-stream, checked by sseMessage
+          res.write(sseMessage("end", { status: String(page.status) }));
           break;
         }
         if (Date.now() - started >= opts.maxMs) break;
@@ -175,9 +187,7 @@ export function runsRouter(
         "run event stream failed",
       );
       if (open)
-        res.write(
-          `event: problem\ndata: ${JSON.stringify({ message: "The agent service is not reachable. Retrying." })}\n\n`,
-        );
+        res.write(sseMessage("problem", { message: "The agent service is not reachable. Retrying." }));
     }
     res.end();
   });

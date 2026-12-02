@@ -125,7 +125,7 @@ def test_mongo_run_events_are_ordered_unique_and_paged():
     import uuid
 
     from pymongo import MongoClient
-    from pymongo.errors import DuplicateKeyError
+    from pymongo.errors import BulkWriteError
 
     from app.agents.supervisor.runs import MongoRunRepo
 
@@ -138,7 +138,8 @@ def test_mongo_run_events_are_ordered_unique_and_paged():
         assert [e["seq"] for e in repo.events("run_a")] == [1, 2, 3]
         assert [e["seq"] for e in repo.events("run_a", after=1, limit=1)] == [2]
         assert "_id" not in repo.events("run_a")[0]
-        with pytest.raises(DuplicateKeyError):  # one writer per run; a repeated seq is a bug
+        with pytest.raises(BulkWriteError) as dup:  # one writer per run; a repeated seq is a bug
             repo.add_events([{"runId": "run_a", "seq": 3, "type": "plan", "data": {}}])
+        assert dup.value.details["writeErrors"][0]["code"] == 11000
     finally:
         client.drop_database(db_name)
