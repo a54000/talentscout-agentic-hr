@@ -819,11 +819,31 @@
         "Given a requirement whose current analysis has unanswered questions, when I open the requirement list, then it shows an 'N open questions' badge and I can filter to requirements with open questions",
         "Given my lead dashboard, then it lists my clients' requirements with open questions older than 2 working days, oldest first",
         "Given all questions are answered or dismissed, or the requirement is re-analysed with none left, then the badge and the reminder disappear",
-        "Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working, and checks that depend on an unclear point show 'unknown' with the open question as the reason"
+        "Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working (linking a check to the question it depends on is TS-E1-10)"
       ],
       "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-99"
+    },
+    {
+      "id": "TS-E1-10",
+      "epic": "E1",
+      "sprint": 6,
+      "points": 3,
+      "fr": [
+        "FR-REQ-3",
+        "FR-AUD-10"
+      ],
+      "title": "Checks that depend on an open question show 'unknown' with that question",
+      "story": "As a delivery lead I want a check that depends on an unanswered client question to say so so that a vague brief is not mistaken for a weak candidate.",
+      "ac": [
+        "Given a requirement analysis, then each clarification question names the point it affects (budget, notice, location, experience or a mandatory skill), checked against the constraints; the requirement evaluation shows no drop",
+        "Given an open question on a point, when a submission is audited, then the check for that point is 'unknown' with the question text as the reason and does not lower the score",
+        "Given the question is answered or dismissed, then the next audit checks that point normally"
+      ],
+      "status": "todo",
+      "owner": "Claude",
+      "jira": "TS-101"
     },
     {
       "id": "TS-E2-01",
