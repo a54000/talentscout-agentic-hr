@@ -344,6 +344,19 @@ Nodes: `supervisor → {requirement, sourcing, screening, quality} → superviso
 `$vectorSearch` (k=50, numCandidates=200) ∪ `$search` (BM25 on chunk text) → reciprocal rank fusion (k=60) → group by candidate → apply hard filters → top 25. Compare with keyword-only search on the golden queries (recall@10, nDCG@10).
 
 ## 7. MCP tool catalogue (Sprint 4, outline)
+
+**As built (TS-E4-01, `services/agents/app/mcp/`):** `catalogue.py` declares every tool below with a Pydantic input model (published as JSON Schema with `additionalProperties: false`), its `scope` and whether it is side-effecting; `server.py` serves it over MCP (`mcp==1.30.0`, ADR-0002 addendum; stdio entry point `python -m app.mcp.server`). Arguments are validated before a handler runs: an invalid call returns `isError: true` with `{error: {code: "invalid_arguments", message, fields: [{field, message}]}}` (never the submitted values) and nothing is read or written. Other codes: `unknown_tool`, `not_found`, `no_cv`, `invalid_input` / `parse_failed` (parsers), `not_available` (tool listed, its feature built in a later story: `candidates.search_hybrid`, `memory.*`, `shortlist.finalise`). Candidate tools never return `pii`; CV text is the masked sections only; `requirement.get` leaves out the JD text. Each tool's scope and side-effecting flag are in its `_meta` (`talentscout/scope`, `talentscout/sideEffecting`) and annotations (`readOnlyHint`).
+
+| Tool | Scope | Status |
+|---|---|---|
+| `jd.parse`, `resume.parse` | requirements:read, candidates:read | built (7.1) |
+| `requirement.get` | requirements:read | built: title, client, constraints, must-have names, open questions |
+| `candidates.get`, `candidates.get_resume_chunks`, `candidates.funnel` | candidates:read | built |
+| `evidence.verify` | candidates:read | built: each quote in the CV, yes or no |
+| `policy.check` | policy:check | built: constraint fit (CTC, notice, location) |
+| `candidates.search_hybrid` | candidates:read | not_available (UC-001 sourcing) |
+| `memory.search_feedback` / `memory.save_feedback` | memory:read / memory:write (side-effecting) | not_available (TS-E4-05) |
+| `shortlist.finalise` | shortlist:write (side-effecting) | not_available (UC-001 sourcing) |
 `jd.parse`, `resume.parse` (wrapping the existing HR Guru parsers), `requirement.get`, `candidates.search_hybrid`, `candidates.funnel`, `candidates.get`, `candidates.get_resume_chunks`, `evidence.verify`, `memory.search_feedback`, `memory.save_feedback` (side-effecting: needs an `approvalId`), `policy.check`, `shortlist.finalise` (side-effecting: needs an `approvalId`). Each tool declares `scopes`, and each agent's MCP session gets only its allowed scopes.
 
 ### 7.1 Parser tools (TS-E1-08, ADR-0009)

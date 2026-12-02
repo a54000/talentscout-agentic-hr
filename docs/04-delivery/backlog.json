@@ -1147,7 +1147,7 @@
         "Given the MCP server, when a client lists tools, then the catalogue in the LLD is returned with JSON Schemas",
         "Given invalid tool arguments, then a structured error is returned and nothing is written"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-48"
     },
