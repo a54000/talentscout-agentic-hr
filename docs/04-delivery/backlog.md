@@ -399,7 +399,7 @@ Acceptance criteria:
 - Given the parser code, when reviewed, then an ADR records reuse approach (library, service or rewrite), interfaces, quality on 10 sample documents and security findings
 - Given the decision, then jd.parse and resume.parse tool contracts are defined in the LLD
 
-### TS-E1-09: Reminders for open clarification questions  (2 pts, Sprint 5, In progress, Jira TS-99)
+### TS-E1-09: Reminders for open clarification questions  (2 pts, Sprint 5, Done, Jira TS-99)
 
 *As a delivery lead I want to see which requirements still have unanswered client questions so that briefs do not stay vague without anyone noticing.*
 
