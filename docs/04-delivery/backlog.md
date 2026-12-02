@@ -8,14 +8,14 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 | EA | HR Guru ATS restore and integration | 18 | 61 |
 | E1 | Requirement agent | 10 | 33 |
 | E2 | Intelligent retrieval | 7 | 29 |
-| E3 | Multi-agent orchestration | 6 | 32 |
+| E3 | Multi-agent orchestration | 7 | 35 |
 | E4 | MCP and memory | 5 | 21 |
 | E5 | Responsible AI and LLMOps | 9 | 31 |
 | E6 | Interoperability, delivery and pilot | 7 | 27 |
-| E7 | Submission quality audit | 7 | 24 |
+| E7 | Submission quality audit | 9 | 29 |
 | E8 | Candidate verification | 8 | 34 |
 | E9 | Client pitches and drives | 4 | 13 |
-| **Total** | | **90** | **329** |
+| **Total** | | **93** | **337** |
 
 ## E0: Inception and platform
 
@@ -565,6 +565,17 @@ Acceptance criteria:
 - Given my decisions, when submitted, then the run resumes and an approval record with user and time is stored
 - Given a delivery_lead token, when submitting decisions, then 403
 
+### TS-E3-07: Approval screen for runs waiting at the gate  (3 pts, Sprint 6, To do, Jira TS-102)
+
+*As a recruiter I want to approve or reject a waiting shortlist or escalation on screen, with a reason, so that runs do not stall and I stay accountable.*
+
+Traces to: FR-AGT-8, FR-OUT-2
+
+Acceptance criteria:
+- Given runs in my scope waiting for approval, when I open Runs, then I see them oldest first with what each waits for (shortlist or escalation)
+- Given a waiting run, when I approve or reject each item, then a rejection needs a reason, the decision is sent and the live run view shows the run resuming
+- Given a delivery lead, then the screen is read-only (decisions are 403 in the API)
+
 ## E4: MCP and memory
 
 MCP tool server, scopes, durable execution, long-term memory, live run view.
@@ -608,7 +619,7 @@ Acceptance criteria:
 - Given the agent process is killed mid-run, when restarted, then the run resumes from the last checkpoint
 - Given a resumed run, then no tool call with the same idempotency key is executed twice
 
-### TS-E4-05: Long-term feedback memory  (5 pts, Sprint 6, To do, Jira TS-52)
+### TS-E4-05: Long-term feedback memory  (5 pts, Sprint 7, To do, Jira TS-52)
 
 *As a recruiter I want my rejection reasons remembered so that future searches avoid the same mistakes.*
 
@@ -863,6 +874,30 @@ Acceptance criteria:
 - Given labelled synthetic CVs where a mandatory skill appears only in other words (for example "container orchestration" for Kubernetes), when the audit evaluation runs, then met / unknown / not_met per skill is scored against the labels and reported
 - Given labelled CVs that truly lack a mandatory skill, then not_met or unknown is correct and met is a false flag; the evaluation reports both rates
 - Given recorded llama3.1:8b replies for the new cases, then CI replays them and the gate fails on a drop of more than 10 points
+
+### TS-E7-08: Must-have: skills in other words count as 'met (inferred)'  (2 pts, Sprint 6, To do, Jira TS-103)
+
+*As a delivery lead I want a skill the CV describes in other words to count as met, clearly marked as inferred with its quote, so that good candidates are not flagged for wording alone.*
+
+Traces to: FR-AUD-10, BR-7
+
+Acceptance criteria:
+- Given a model verdict met whose quote is in the CV but does not name the skill, then the verdict is met with inferred: true, shown as 'met (inferred)' with the quote
+- Given the Quality agent, then an inferred verdict whose quote is not in the CV is removed as before (becomes unknown)
+- Given the must-have golden set, then other-words skills recognised rise from 0% to about 76% and false met on absent skills stays at the 0% baseline (CI gate)
+- Given the review queue and audit detail, then inferred verdicts are visible and a lead can override them with a reason
+
+### TS-E7-09: Audits and scorecards count against the sourcer, not the uploader  (3 pts, Sprint 6, To do, Jira TS-104)
+
+*As a delivery lead I want each submission's audit to count against the recruiter who sourced it, so that scorecards are fair when someone else (often the admin account) uploaded it.*
+
+Traces to: FR-AUD-5
+
+Acceptance criteria:
+- Given a submission with a sourcer in the ATS, then its audit, queue entry and scorecard line belong to that sourcer (ATS team member), not to the uploader
+- Given no sourcer recorded, then the uploader is used and the audit says so (attributedTo: uploader)
+- Given a recruiter login, then they see the submissions they sourced, including ones uploaded by the admin account
+- Given existing audits, then they are re-attributed without a new audit version; scorecards change accordingly
 
 ## E8: Candidate verification
 

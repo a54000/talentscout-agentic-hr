@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 48 | 1 | 0 | 37 | 4 | 90 |
+| 48 | 1 | 0 | 40 | 4 | 93 |
 
 ## Your actions (outside the backlog)
 
@@ -92,20 +92,23 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E7-06 Golden audit dataset and precision evaluation**: Audit precision measured on labelled submissions, so that flag quality is known before leads rely on it. _(3 pts, owner: Claude, Jira TS-82)_
 - [x] **TS-E7-07 Must-have golden cases: skills in other words or truly missing**: The must-have check measured on skills a CV describes in other words, or does not have at all,, so that the model's part of the check has a known accuracy before leads rely on it. _(2 pts, owner: Claude, Jira TS-100)_
 
-## Sprint 6 - MCP, memory, durable execution and approval controls (2027-03-01 → 2027-03-12)
+## Sprint 6 - Fair audits, approvals on screen, MCP tools with scopes (2027-03-01 → 2027-03-12)
 
 - [ ] **TS-E1-10 Checks that depend on an open question show 'unknown' with that question**: A check that depends on an unanswered client question to say so, so that a vague brief is not mistaken for a weak candidate. _(3 pts, owner: Claude, Jira TS-101)_
+- [ ] **TS-E3-07 Approval screen for runs waiting at the gate**: To approve or reject a waiting shortlist or escalation on screen, with a reason,, so that runs do not stall and I stay accountable. _(3 pts, owner: Claude, Jira TS-102)_
 - [ ] **TS-E4-01 MCP server with recruitment tools**: Recruitment capabilities exposed as MCP tools, so that any compliant agent can use them through one contract. _(5 pts, owner: Claude, Jira TS-48)_
 - [ ] **TS-E4-02 Agents consume tools via MCP client**: Agents to discover tools at runtime, so that adding a tool needs no agent code change. _(3 pts, owner: Claude, Jira TS-49)_
 - [ ] **TS-E4-03 Per-agent tool scopes**: Each agent limited to its tools, so that a compromised agent cannot act beyond its role. _(3 pts, owner: Claude, Jira TS-50)_
 - [ ] **TS-E4-04 Durable execution with MongoDB checkpointer**: An interrupted run to continue where it stopped, so that work and quota are not wasted. _(5 pts, owner: Claude, Jira TS-51)_
-- [ ] **TS-E4-05 Long-term feedback memory**: My rejection reasons remembered, so that future searches avoid the same mistakes. _(5 pts, owner: Claude, Jira TS-52)_
 - [ ] **TS-E5-04 Loop, time and token limits**: Hard limits, so that runaway agents cannot burn quota or time. _(3 pts, owner: Claude, Jira TS-56)_
 - [ ] **TS-E5-05 Approval-token gate on side-effecting tools**: Side-effecting tools to be impossible to run without approval, so that there are zero unauthorised actions. _(3 pts, owner: Claude, Jira TS-57)_
 - [ ] **TS-E5-06 Step-up re-authentication for approvals**: Recent authentication before approvals, so that a stolen session cannot approve a shortlist or constraint relaxation. _(3 pts, owner: Claude, Jira TS-58)_
+- [ ] **TS-E7-08 Must-have: skills in other words count as 'met (inferred)'**: A skill the CV describes in other words to count as met, clearly marked as inferred with its quote,, so that good candidates are not flagged for wording alone. _(2 pts, owner: Claude, Jira TS-103)_
+- [ ] **TS-E7-09 Audits and scorecards count against the sourcer, not the uploader**: Each submission's audit to count against the recruiter who sourced it,, so that scorecards are fair when someone else (often the admin account) uploaded it. _(3 pts, owner: Claude, Jira TS-104)_
 
 ## Sprint 7 - Candidate verification (UC-003) (2027-03-15 → 2027-03-26)
 
+- [ ] **TS-E4-05 Long-term feedback memory**: My rejection reasons remembered, so that future searches avoid the same mistakes. _(5 pts, owner: Claude, Jira TS-52)_
 - [ ] **TS-E5-10 DPDP compliance pack**: Consent, retention and erasure implemented, so that the pilot can use real data lawfully. _(3 pts, owner: Claude, Jira TS-61)_
 - [ ] **TS-E8-03 Verification batches, templates and drafting**: The agent to draft verification messages for a sample I choose, so that I can review them before anything is sent. _(5 pts, owner: Claude, Jira TS-85)_
 - [ ] **TS-E8-04 message.send tool with approval token, rate limits and email fallback**: Sending to be impossible without an approval token, so that no candidate is contacted without a named approver. _(5 pts, owner: Claude, Jira TS-86)_
