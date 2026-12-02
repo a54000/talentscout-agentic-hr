@@ -5,6 +5,7 @@ import { DuplicateEmail, type AuthRepo } from "../auth/repo.js";
 import type { AuthService } from "../auth/service.js";
 import { ROLES, toPublic, type User } from "../auth/types.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import type { AtsDirectory } from "../admin/directory.js";
 
 const Password = z.string().min(12, "at least 12 characters").max(200);
 const NewUser = z.object({
@@ -35,9 +36,17 @@ class HttpError extends Error {
 }
 
 /** User management. Admin only (FR-AUTH-2). */
-export function adminRouter(auth: AuthService, repo: AuthRepo) {
+export function adminRouter(auth: AuthService, repo: AuthRepo, directory: AtsDirectory) {
   const router = Router();
   router.use(requireAuth(auth), requireRole("admin"));
+
+  // TS-E1-11: what the admin screen picks from (ATS team members by name and role; client names).
+  router.get("/ats-team", async (_req, res) => {
+    res.json({ members: await directory.team() });
+  });
+  router.get("/clients", async (_req, res) => {
+    res.json({ clients: await directory.clients() });
+  });
 
   router.get("/users", async (_req, res) => {
     res.json({ users: (await repo.listUsers()).map(toPublic) });
@@ -63,6 +72,8 @@ export function adminRouter(auth: AuthService, repo: AuthRepo) {
       throw err;
     }
     req.log?.info({ userId: user.id, role: user.role, by: req.user!.id }, "user created");
+    await repo.recordAdminAction({ action: "user_created", userId: user.id, by: req.user!.id, at: new Date(),
+      fields: ["email", "role", ...(body.clientIds.length ? ["clientIds"] : []), ...(body.atsTeamMemberId ? ["atsTeamMemberId"] : [])] }); // prettier-ignore
     res.status(201).json({ user: toPublic(user) });
   });
 
@@ -78,7 +89,9 @@ export function adminRouter(auth: AuthService, repo: AuthRepo) {
     if (password || rest.disabled || rest.role || rest.clientIds || rest.atsTeamMemberId !== undefined) {
       await auth.revokeUser(user.id);
     }
-    req.log?.info({ userId: user.id, fields: Object.keys(patch), by: req.user!.id }, "user updated");
+    const fields = Object.keys(patch).map((k) => (k === "passwordHash" ? "password" : k));
+    req.log?.info({ userId: user.id, fields, by: req.user!.id }, "user updated");
+    await repo.recordAdminAction({ action: "user_updated", userId: user.id, fields, by: req.user!.id, at: new Date() });
     res.json({ user: toPublic(user) });
   });
 

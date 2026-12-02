@@ -1,3 +1,4 @@
+import { MemoryAtsDirectory } from "../src/admin/directory.js";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -133,6 +134,25 @@ describe("roles (FR-AUTH-2)", () => {
     const list = await request(app).get("/api/v1/admin/users").set("Authorization", auth);
     expect(list.body.users).toHaveLength(3);
     expect(JSON.stringify(list.body)).not.toContain("passwordHash");
+  });
+
+  it("TS-E1-11: the admin screen's pickers and a stored record of every change, never a password", async () => {
+    const directory = new MemoryAtsDirectory([{ id: 12, name: "Asha (synthetic)", role: "Recruiter" }], ["Other", "Fictional Bank"]);
+    app = createApp(config, memoryDeps({ repo, now: () => clock, directory }));
+    const auth = `Bearer ${(await login("admin@example.com")).body.accessToken}`;
+    expect((await request(app).get("/api/v1/admin/ats-team").set("Authorization", auth)).body).toEqual({
+      members: [{ id: 12, name: "Asha (synthetic)", role: "Recruiter" }] }); // prettier-ignore
+    expect((await request(app).get("/api/v1/admin/clients").set("Authorization", auth)).body).toEqual({ clients: ["Fictional Bank", "Other"] });
+    const created = await request(app).post("/api/v1/admin/users").set("Authorization", auth)
+      .send({ email: "asha@example.com", password: "a long enough password", role: "recruiter", atsTeamMemberId: 12 }); // prettier-ignore
+    await request(app).patch(`/api/v1/admin/users/${created.body.user.id}`).set("Authorization", auth).send({ password: "another long password" });
+    expect(repo.adminActions.map((a) => [a.action, a.fields])).toEqual([
+      ["user_created", ["email", "role", "atsTeamMemberId"]],
+      ["user_updated", ["password"]],
+    ]);
+    expect(JSON.stringify(repo.adminActions)).not.toContain("long");
+    const rec = `Bearer ${(await login("asha@example.com", "another long password")).body.accessToken}`;
+    expect((await request(app).get("/api/v1/admin/ats-team").set("Authorization", rec)).status).toBe(403);
   });
 
   it("disabling a user ends their sessions immediately", async () => {

@@ -80,3 +80,8 @@ tr.bad td { background: #fff1f0; }
 .run-events li[data-type="replan"] .run-event-type,
 .run-events li[data-type="escalation"] .run-event-type,
 .run-events li[data-type="awaiting_approval"] .run-event-type { color: var(--warn); }
+
+/* TS-E1-11: admin users */
+.user-form { margin: 12px 0 16px; max-width: 480px; }
+.client-picks { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
+label.inline { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 4px; }

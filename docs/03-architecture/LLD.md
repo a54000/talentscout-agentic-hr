@@ -234,7 +234,9 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | GET | `/auth/me` | any | Current user |
 | GET | `/admin/users` | admin | List users (never password hashes) |
 | POST | `/admin/users` | admin | Create user `{email, password (12+), role, clientIds[], atsTeamMemberId}` |
-| PATCH | `/admin/users/:id` | admin | Change role, clients, ATS link, password or `disabled`; ends that user's sessions |
+| PATCH | `/admin/users/:id` | admin | Change role, clients, ATS link, password or `disabled`; ends that user's sessions. Every create and change is stored in `admin_actions` `{action, userId, fields, by, at}` (field names only, never a password or hash; TS-E1-11) |
+| GET | `/admin/ats-team` | admin | TS-E1-11: ATS team members for the recruiter picker `{members: [{id, name, role}]}` (from the synced `team_members`; no email or phone) |
+| GET | `/admin/clients` | admin | TS-E1-11: client names that have requirements, for the delivery-lead picker `{clients}` |
 | GET | `/requirements` | all (scoped) | Requirements synced from the ATS: `{items: [{id, title, client, atsStatus, status, candidateCount, hasConstraints}], total, page, pageSize}`; filters `status`, `q` (title or client), `openQuestions=true` (TS-E1-09), `page` (50 per page); each item has `openQuestions` (unanswered, undismissed questions of the current analysis) |
 | GET | `/requirements/reminders` | all (scoped; the web shows it to leads and admins) | TS-E1-09: requirements with open questions older than 2 working days (since `openQuestionsSince`, set when the analysis is stored), oldest first: `{before, items: [{id, title, client, openQuestions, openSince}]}`. The count is kept on the requirement (`openQuestions`) and recomputed on analyse and on every answer or dismissal; nothing is blocked by open questions |
 | GET | `/requirements/:id` | scoped | Detail by ATS id: JD (read-only), constraints, `parser` (jd.parse), `analysis`, `analysisMeta`, `analysisStale` (JD or constraints changed since). Out of scope = 404 |

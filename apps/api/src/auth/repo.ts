@@ -15,6 +15,16 @@ export interface AuthRepo {
   findRefresh(hash: string): Promise<RefreshToken | null>;
   revokeAllRefresh(userId: string, now: Date): Promise<number>;
   revokeFamily(familyId: string, now: Date): Promise<void>;
+  /** TS-E1-11: append-only record of admin changes to users (never a password or hash). */
+  recordAdminAction(entry: AdminAction): Promise<void>;
+}
+
+export interface AdminAction {
+  action: "user_created" | "user_updated";
+  userId: string;
+  fields: string[];
+  by: string;
+  at: Date;
 }
 
 export class DuplicateEmail extends Error {}
@@ -22,6 +32,11 @@ export class DuplicateEmail extends Error {}
 export class MemoryAuthRepo implements AuthRepo {
   users = new Map<string, User>();
   tokens = new Map<string, RefreshToken>();
+  adminActions: AdminAction[] = [];
+
+  async recordAdminAction(entry: AdminAction) {
+    this.adminActions.push({ ...entry });
+  }
 
   async findUserByEmail(email: string) {
     return [...this.users.values()].find((u) => u.email === email) ?? null;
@@ -106,6 +121,10 @@ export class MongoAuthRepo implements AuthRepo {
     private readonly client: MongoClient,
     private readonly db: Db,
   ) {}
+
+  async recordAdminAction(entry: AdminAction) {
+    await this.db.collection("admin_actions").insertOne({ ...entry });
+  }
 
   static async connect(uri: string, dbName: string): Promise<MongoAuthRepo> {
     const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10_000 });

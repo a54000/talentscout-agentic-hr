@@ -7,12 +7,13 @@ import { RequirementDetail } from "./RequirementDetail";
 import { RequirementList } from "./RequirementList";
 import { RunLive } from "./RunLive";
 import { RunsWaiting } from "./RunsWaiting";
+import { AdminUsers } from "./AdminUsers";
 import { Scorecard } from "./Scorecard";
 import { type ServiceStatus, useHealth } from "./useHealth";
 
 const label: Record<ServiceStatus, string> = { checking: "Checking…", ok: "Online", down: "Offline" };
 
-type View = "requirements" | "audits" | "scorecard" | "runs";
+type View = "requirements" | "audits" | "scorecard" | "runs" | "users";
 interface Route {
   view: View;
   id: number | null;
@@ -25,6 +26,7 @@ function useRoute(): [Route, (view: View, id?: number | null) => void] {
     const run = /^#\/runs\/(run_\d{14}_[0-9a-f]{8})$/.exec(window.location.hash);
     if (run) return { view: "runs", id: null, runId: run[1] };
     if (window.location.hash === "#/runs") return { view: "runs", id: null };
+    if (window.location.hash === "#/users") return { view: "users", id: null };
     const m = /^#\/(requirements|audits|scorecard)(?:\/(\d+))?$/.exec(window.location.hash);
     return m ? { view: m[1] as View, id: m[2] ? Number(m[2]) : null } : { view: "requirements", id: null };
   };
@@ -71,7 +73,7 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
       {session === "in" && (
         <>
           <nav className="tabs" aria-label="Sections">
-            {TABS.map(([v, text]) => (
+            {[...TABS, ...(api.user?.role === "admin" ? ([["users", "Users"]] as [View, string][]) : [])].map(([v, text]) => (
               <button key={v} type="button" className={v === view ? "tab active" : "tab"} aria-current={v === view ? "page" : undefined}
                 onClick={() => go(v)}>{text}</button>
             ))}
@@ -84,6 +86,7 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
               : <AuditDetail api={api} id={id} back={() => go("audits")} />)}
           {view === "scorecard" && <Scorecard api={api} />}
           {view === "runs" && runId && <RunLive key={runId} api={api} runId={runId} back={() => go("runs")} />}
+          {view === "users" && api.user?.role === "admin" && <AdminUsers api={api} />}
           {view === "runs" && !runId && <RunsWaiting api={api} open={(r) => (window.location.hash = `#/runs/${r}`)} />}
         </>
       )}

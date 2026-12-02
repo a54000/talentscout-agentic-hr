@@ -411,7 +411,8 @@ TalentScout has its own logins (separate from the ATS). Roles: `recruiter`, `del
    ```bash
    docker compose exec -e USER_EMAIL=lead@hrgp.in -e USER_ROLE=delivery_lead -e "USER_CLIENTS=Client A;Client B" -e USER_PASSWORD api node apps/api/dist/cli/create-user.js
    ```
-   It prints `recruiter created` or `delivery_lead created`. Running it again for the same email updates the role, scope and password and signs that person out. Then `unset USER_PASSWORD`. An admin screen for this comes with TS-E1-11.
+   It prints `recruiter created` or `delivery_lead created`. Running it again for the same email updates the role, scope and password and signs that person out. Then `unset USER_PASSWORD`.
+6. **Or on screen (TS-E1-11):** sign in as an admin, open **Users**, then **Add user**: pick the role, the ATS team member (recruiter) or the clients (delivery lead), and a first password. **Edit** changes the role, scope or password; **Disable** signs the person out at once. The team list appears after runbook J1a.
 
 ## L. Run the ATS from the scanned GHCR images (TS-EA-16)
 Every merge to `main` builds the ATS image, scans it (Trivy, critical = stop) and pushes it to GHCR as `ghcr.io/a54000/talentscout-ats:<commit>`. Running that exact image means what is live is what passed the security gate, and the Mac no longer builds from source.

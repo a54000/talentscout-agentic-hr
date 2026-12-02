@@ -422,7 +422,7 @@ Acceptance criteria:
 - Given an open question on a point, when a submission is audited, then the check for that point is 'unknown' with the question text as the reason and does not lower the score
 - Given the question is answered or dismissed, then the next audit checks that point normally
 
-### TS-E1-11: Admin screen for TalentScout users  (3 pts, Sprint 6, To do, Jira TS-105)
+### TS-E1-11: Admin screen for TalentScout users  (3 pts, Sprint 6, In progress, Jira TS-105)
 
 *As an admin I want to add and manage recruiters and delivery leads on screen, picking their ATS team member or clients from lists, so that I do not need commands or ids.*
 
