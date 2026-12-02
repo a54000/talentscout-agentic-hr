@@ -123,7 +123,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
-| TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | To do |
+| TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | In progress |
 | TS-E1-11 | Admin screen for TalentScout users | 3 | Done |
 | TS-E3-07 | Approval screen for runs waiting at the gate | 3 | Done |
 | TS-E4-01 | MCP server with recruitment tools | 5 | To do |

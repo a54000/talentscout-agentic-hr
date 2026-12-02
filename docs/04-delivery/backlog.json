@@ -841,7 +841,7 @@
         "Given an open question on a point, when a submission is audited, then the check for that point is 'unknown' with the question text as the reason and does not lower the score",
         "Given the question is answered or dismissed, then the next audit checks that point normally"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-101"
     },

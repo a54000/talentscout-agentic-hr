@@ -317,6 +317,18 @@ describe("open-question reminders (TS-E1-09)", () => {
     expect(reqs.docs.get(1)!.openQuestionsSince).toBeNull();
   });
 
+  it("TS-E1-10: keeps the open questions' text for the audit, and drops each one once answered", async () => {
+    twoQuestions();
+    const auth = await token("rec@example.com");
+    await request(app).post("/api/v1/requirements/1/analyse").set("Authorization", auth);
+    expect(reqs.docs.get(1)!.openQuestionList).toEqual([
+      { id: "q1", text: "Is hybrid work allowed?" },
+      { id: "q2", text: "Which AWS certifications are preferred?" },
+    ]);
+    await request(app).patch("/api/v1/requirements/1/questions/q1").set("Authorization", auth).send({ action: "answer", answer: "Yes, 3 days a week" });
+    expect(reqs.docs.get(1)!.openQuestionList).toEqual([{ id: "q2", text: "Which AWS certifications are preferred?" }]);
+  });
+
   it("lists my clients' requirements with questions open more than 2 working days, oldest first", async () => {
     const day = 86_400_000;
     reqs.docs.get(1)!.openQuestions = 2;

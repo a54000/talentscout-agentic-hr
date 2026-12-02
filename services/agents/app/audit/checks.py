@@ -185,6 +185,37 @@ def constraint_fit(sub: dict[str, Any], cons: dict[str, Any], as_of: date) -> di
     return out
 
 
+def _hold_skills(must: dict[str, Any], held: dict[str, dict[str, str]]) -> dict[str, Any]:
+    """TS-E1-10: skills an open client question names are `unknown` with that question, carry no
+    flag or note, and leave the must-have credit (they count neither for nor against)."""
+    from app.audit.musthave import CREDIT
+    from app.audit.open_questions import reason
+
+    out = {**must, "skills": []}
+    held_names = set()
+    for v in must.get("skills", []):
+        q = held.get(f"skill:{v['skill']}")
+        if q and v["verdict"] != "met":  # CV evidence stands; only a doubt or a gap is held
+            held_names.add(v["skill"])
+            v = {
+                "skill": v["skill"],
+                "verdict": "unknown",
+                "quote": "",
+                "why": reason(q),
+                "openQuestion": q["id"],
+            }
+        out["skills"].append(v)
+    scored = [v for v in out["skills"] if not v.get("openQuestion")]
+    out["credit"] = sum(CREDIT[v["verdict"]] for v in scored) / len(scored) if scored else 1.0
+    keep = lambda f: not any(f.endswith(f": {s}") for s in held_names)  # noqa: E731
+    out["flags"] = [f for f in must.get("flags", []) if keep(f)]
+    if "notes" in must:
+        out["notes"] = [n for n in must["notes"] if keep(n)]
+    waiting = ", ".join(sorted(held_names))
+    out["why"] = "; ".join(x for x in [must.get("why", ""), f"waiting for the client: {waiting}"] if x)
+    return out
+
+
 # --- 4. score and the whole audit ---------------------------------------------------------------------
 def _deductions(name: str, weight: float, credit: float, why: str) -> list[dict[str, Any]]:
     lost = round(weight * (1 - credit), 1)
@@ -228,7 +259,16 @@ def audit_submission(
 
     comp = completeness(sub)
     fit = constraint_fit(sub, requirement_constraints(req), as_of)
-    fit_credit = sum(FIT_CREDIT[v["result"]] for v in fit.values()) / len(fit)
+    # TS-E1-10: a point the client has not clarified yet is not held against the submission.
+    from app.audit.musthave import mandatory_skills
+    from app.audit.open_questions import affected, reason
+
+    held = affected(req, mandatory_skills(req))
+    for point, q in held.items():
+        if point in fit and fit[point]["result"] != "within":  # a clear pass stands; only doubt is held
+            fit[point] = {"result": "unknown", "why": reason(q), "openQuestion": q["id"]}
+    scored = [v for v in fit.values() if not v.get("openQuestion")]
+    fit_credit = sum(FIT_CREDIT[v["result"]] for v in scored) / len(scored) if scored else 1.0
     checks: dict[str, dict[str, Any]] = {
         "completeness": {
             "credit": comp["credit"],
@@ -242,6 +282,8 @@ def audit_submission(
         },
     }
     checks.update(extra_checks or {})
+    if checks.get("must_have") and any(p.startswith("skill:") for p in held):
+        checks["must_have"] = _hold_skills(checks["must_have"], held)
 
     weights = {k: w for k, w in cfg.weights.items() if k in checks}
     total = sum(weights.values())
@@ -255,7 +297,8 @@ def audit_submission(
     flags = [f"missing: {m}" for m in comp["missing"]]
     flags += [f"{k}: outside" for k, v in fit.items() if v["result"] == "outside"]
     notes: list[str] = []  # TS-E7-08: open to a lead's override, but not a reason to queue
-    for chk in (extra_checks or {}).values():
+    for name in extra_checks or {}:
+        chk = checks[name]  # after any TS-E1-10 adjustment
         flags += chk.get("flags", [])
         notes += chk.get("notes", [])
     actions = [cv["action"]] if cv.get("action") else []

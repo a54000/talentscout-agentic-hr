@@ -411,7 +411,7 @@ Acceptance criteria:
 - Given all questions are answered or dismissed, or the requirement is re-analysed with none left, then the badge and the reminder disappear
 - Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working (linking a check to the question it depends on is TS-E1-10)
 
-### TS-E1-10: Checks that depend on an open question show 'unknown' with that question  (3 pts, Sprint 6, To do, Jira TS-101)
+### TS-E1-10: Checks that depend on an open question show 'unknown' with that question  (3 pts, Sprint 6, In progress, Jira TS-101)
 
 *As a delivery lead I want a check that depends on an unanswered client question to say so so that a vague brief is not mistaken for a weak candidate.*
 
