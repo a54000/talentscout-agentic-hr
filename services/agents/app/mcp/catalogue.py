@@ -333,6 +333,22 @@ CATALOGUE: tuple[Tool, ...] = (
 )
 BY_NAME = {t.name: t for t in CATALOGUE}
 
+# TS-E4-03 (NFR-1): what each agent's MCP session may use. A tool outside these scopes is neither
+# listed nor callable for that agent; a call is refused with `scope_denied` and audited
+# (`guardrail_block`). Side-effecting scopes (shortlist:write, memory:write) belong to the
+# supervisor alone, which acts only after a recruiter's approval (TS-E3-06, TS-E5-05).
+AGENT_SCOPES: dict[str, frozenset[str]] = {
+    "requirement": frozenset({"requirements:read"}),
+    "sourcing": frozenset({"requirements:read", "candidates:read", "memory:read"}),
+    "screening": frozenset({"requirements:read", "candidates:read", "policy:check"}),
+    "quality": frozenset({"candidates:read", "policy:check"}),
+    "supervisor": frozenset({"requirements:read", "candidates:read", "shortlist:write", "memory:write"}),
+}
+
+
+def allowed(agent: str | None, tool: Tool) -> bool:
+    return tool.scope in AGENT_SCOPES.get(agent or "", frozenset())
+
 
 def call(backend: Backend, name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
     """Validate, then run. Raises ToolError (unknown tool, invalid arguments, not found, ...)."""

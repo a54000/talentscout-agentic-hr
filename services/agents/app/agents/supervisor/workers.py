@@ -14,8 +14,9 @@ from app.mcp.client import ToolCallFailed, Tools
 
 def requirement_worker(tools: Tools):
     def worker(state: dict[str, Any]) -> dict[str, Any]:
+        session = tools.for_agent("requirement", state.get("run_id", ""))  # TS-E4-03: its own scopes
         try:
-            req = tools.call("requirement.get", {"requirementRef": state["requirement_ref"]})
+            req = session.call("requirement.get", {"requirementRef": state["requirement_ref"]})
         except ToolCallFailed as exc:  # the tool answered: the run carries on and says why
             return {"summary": f"requirement: could not read the brief ({exc.code})"}
         skills = len(((req.get("constraints") or {}).get("mandatorySkills")) or req.get("mustHave") or [])

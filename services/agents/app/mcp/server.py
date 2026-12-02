@@ -15,15 +15,20 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
+from contextvars import ContextVar
+from datetime import UTC, datetime
 from typing import Any
 
 import mcp.types as types
 from mcp.server.lowlevel import Server
 
-from app.mcp.catalogue import CATALOGUE, Backend, ToolError, call
+from app.mcp.catalogue import AGENT_SCOPES, BY_NAME, CATALOGUE, Backend, ToolError, allowed, call
 
 log = logging.getLogger("talentscout.mcp")
 NAME = "talentscout-tools"
+# TS-E4-03: who is calling, set per HTTP request from X-Agent / X-Run-Id (see http_app).
+CALLER: ContextVar[dict[str, str] | None] = ContextVar("mcp_caller", default=None)
 
 
 def _result(payload: dict[str, Any], is_error: bool = False) -> types.CallToolResult:
@@ -34,8 +39,32 @@ def _result(payload: dict[str, Any], is_error: bool = False) -> types.CallToolRe
     )
 
 
-def build_server(backend: Backend) -> Server:
+def build_server(
+    backend: Backend, audit_sink: Any = None, caller: Callable[[], dict[str, str] | None] = CALLER.get
+) -> Server:
+    """`caller()` gives `{"agent", "runId"}` for the current request (TS-E4-03). `audit_sink`
+    receives `guardrail_block` events (metadata only: agent, tool, scope)."""
     server: Server = Server(NAME)
+
+    def agent() -> str | None:
+        return (caller() or {}).get("agent")
+
+    def block(name: str, scope: str) -> None:
+        who = caller() or {}
+        event = {
+            "runId": who.get("runId") or "mcp",
+            "ts": datetime.now(UTC),
+            "actor": f"agent:{who.get('agent')}",
+            "type": "guardrail_block",
+            "data": {"tool": name, "scope": scope, "reason": "scope_denied"},
+        }
+        if audit_sink is None:
+            log.warning("guardrail_block without an audit sink: agent=%s tool=%s", who.get("agent"), name)
+            return
+        try:
+            audit_sink.write(event)
+        except Exception:  # still refused; the failure to record is logged loudly
+            log.exception("guardrail_block could not be audited: agent=%s tool=%s", who.get("agent"), name)
 
     @server.list_tools()
     async def list_tools() -> list[types.Tool]:
@@ -48,11 +77,17 @@ def build_server(backend: Backend) -> Server:
                 _meta={"talentscout/scope": t.scope, "talentscout/sideEffecting": t.side_effecting},
             )
             for t in CATALOGUE
+            if allowed(agent(), t)  # TS-E4-03: each agent sees only its own tools
         ]
 
     # Our own validation (structured errors naming each field), so the SDK's is switched off.
     @server.call_tool(validate_input=False)
     async def call_tool(name: str, arguments: dict[str, Any] | None) -> types.CallToolResult:
+        tool = BY_NAME.get(name)
+        if tool is not None and not allowed(agent(), tool):
+            block(name, tool.scope)
+            err = ToolError("scope_denied", f"agent {agent()!r} may not use {name} (needs {tool.scope})")
+            return _result(err.as_dict(), is_error=True)
         try:
             return _result(call(backend, name, arguments))
         except ToolError as exc:
@@ -120,11 +155,22 @@ def http_app(server: Server, token: str):
     manager = StreamableHTTPSessionManager(app=server, stateless=True, json_response=True)
 
     async def mcp_endpoint(scope, receive, send) -> None:
-        given = dict(scope.get("headers") or []).get(b"x-service-token", b"")
+        headers = dict(scope.get("headers") or [])
+        given = headers.get(b"x-service-token", b"")
         if not hmac.compare_digest(given, token.encode()):
             await JSONResponse({"error": "unauthorized"}, status_code=401)(scope, receive, send)
             return
-        await manager.handle_request(scope, receive, send)
+        # TS-E4-03: every session belongs to one known agent; its scopes decide what it may use.
+        agent = headers.get(b"x-agent", b"").decode("ascii", "replace")
+        if agent not in AGENT_SCOPES:
+            await JSONResponse({"error": "unknown agent"}, status_code=403)(scope, receive, send)
+            return
+        run_id = headers.get(b"x-run-id", b"").decode("ascii", "replace")[:40]
+        reset = CALLER.set({"agent": agent, "runId": run_id})
+        try:
+            await manager.handle_request(scope, receive, send)
+        finally:
+            CALLER.reset(reset)
 
     async def healthz(_request) -> JSONResponse:
         return JSONResponse({"ok": True, "tools": len(CATALOGUE)})
@@ -147,7 +193,9 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover - process e
 
     settings = get_settings()
     db = MongoClient(settings.mongodb_uri, tz_aware=True)[settings.app_db]
-    server = build_server(MongoBackend(db))
+    from app.audit.events import MongoAuditSink
+
+    server = build_server(MongoBackend(db), MongoAuditSink(settings.mongodb_uri, settings.audit_db))
     if "--http" in (argv if argv is not None else sys.argv[1:]):
         import uvicorn
 

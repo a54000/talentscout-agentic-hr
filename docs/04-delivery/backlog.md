@@ -612,7 +612,7 @@ Acceptance criteria:
 - Given the agent service, when it starts, then it discovers tools from the MCP server
 - Given the MCP server is down, then the run pauses with a clear error instead of crashing
 
-### TS-E4-03: Per-agent tool scopes  (3 pts, Sprint 6, To do, Jira TS-50)
+### TS-E4-03: Per-agent tool scopes  (3 pts, Sprint 6, In progress, Jira TS-50)
 
 *As a security owner I want each agent limited to its tools so that a compromised agent cannot act beyond its role.*
 

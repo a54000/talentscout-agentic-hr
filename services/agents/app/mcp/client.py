@@ -30,11 +30,19 @@ class ToolCallFailed(RuntimeError):
 class Tools(Protocol):
     def list(self) -> list[dict[str, Any]]: ...
     def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]: ...
+    def for_agent(self, agent: str, run_id: str = "") -> Tools: ...
 
 
 class McpTools:
-    def __init__(self, url: str, token: str, timeout_s: float = 15) -> None:
-        self.url, self.token, self.timeout_s = url, token, timeout_s
+    """One agent's session (TS-E4-03): the server lists and allows only that agent's tools."""
+
+    def __init__(
+        self, url: str, token: str, timeout_s: float = 15, agent: str = "supervisor", run_id: str = ""
+    ) -> None:
+        self.url, self.token, self.timeout_s, self.agent, self.run_id = url, token, timeout_s, agent, run_id
+
+    def for_agent(self, agent: str, run_id: str = "") -> McpTools:
+        return McpTools(self.url, self.token, self.timeout_s, agent, run_id or self.run_id)
 
     @contextlib.asynccontextmanager
     async def _session(self) -> AsyncIterator[Any]:
@@ -42,7 +50,8 @@ class McpTools:
         from mcp import ClientSession
         from mcp.client.streamable_http import streamable_http_client
 
-        http = httpx.AsyncClient(headers={"X-Service-Token": self.token}, timeout=self.timeout_s)
+        headers = {"X-Service-Token": self.token, "X-Agent": self.agent, "X-Run-Id": self.run_id}
+        http = httpx.AsyncClient(headers=headers, timeout=self.timeout_s)
         async with http, streamable_http_client(self.url, http_client=http) as (read, write, _):
             async with ClientSession(read, write) as session:
                 await session.initialize()

@@ -358,6 +358,18 @@ Nodes: `supervisor → {requirement, sourcing, screening, quality} → superviso
 | `memory.search_feedback` / `memory.save_feedback` | memory:read / memory:write (side-effecting) | not_available (TS-E4-05) |
 | `shortlist.finalise` | shortlist:write (side-effecting) | not_available (UC-001 sourcing) |
 
+**Per-agent scopes (TS-E4-03, NFR-1).** Every MCP request names its agent (`X-Agent`) and run (`X-Run-Id`) next to the service token; an unknown or missing agent gets 403 before MCP. `AGENT_SCOPES` (`app/mcp/catalogue.py`) decides what each agent's session lists and may call:
+
+| Agent | Scopes |
+|---|---|
+| requirement | requirements:read |
+| sourcing | requirements:read, candidates:read, memory:read |
+| screening | requirements:read, candidates:read, policy:check |
+| quality | candidates:read, policy:check |
+| supervisor | requirements:read, candidates:read, shortlist:write, memory:write |
+
+Side-effecting scopes belong to the supervisor alone (tested). A call outside the session's scopes returns `scope_denied` and writes a `guardrail_block` event to `talentscout_audit.audit_events` (`actor: agent:<name>`, `data: {tool, scope, reason}`; never arguments). Workers open their own agent's session (`tools.for_agent(...)`).
+
 **How agents reach the tools (TS-E4-02).** The tool server runs as its own container, `mcp-tools` (same image, `python -m app.mcp.server --http`): streamable HTTP at `http://mcp-tools:8100/mcp`, stateless, JSON responses, `X-Service-Token` required (constant-time check, 401 otherwise), `/healthz` for Docker. No port on the host. The agents service never imports tool code: `app/mcp/client.py` (`McpTools`) discovers the catalogue at start-up (logged; `/ready` reports `tools`) and calls tools for the graph's workers (`app/agents/supervisor/workers.py`; the Requirement worker uses `requirement.get`). If the tool server cannot be reached, the run is `paused` with `pauseReason` and a `status` event (not `failed`); its checkpoint is intact and `POST /v1/runs/{id}/retry` (agents service) continues it from the step that could not reach its tools. A tool that answers with an error (`not_found`, …) is the worker's to handle; the run goes on.
 `jd.parse`, `resume.parse` (wrapping the existing HR Guru parsers), `requirement.get`, `candidates.search_hybrid`, `candidates.funnel`, `candidates.get`, `candidates.get_resume_chunks`, `evidence.verify`, `memory.search_feedback`, `memory.save_feedback` (side-effecting: needs an `approvalId`), `policy.check`, `shortlist.finalise` (side-effecting: needs an `approvalId`). Each tool declares `scopes`, and each agent's MCP session gets only its allowed scopes.
 
