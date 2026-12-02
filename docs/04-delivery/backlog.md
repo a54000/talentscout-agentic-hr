@@ -544,7 +544,7 @@ Acceptance criteria:
 - Given a screening with a fabricated quote, when verified, then it is flagged unsupported and removed from facts
 - Given a clean screening, then no flags are raised
 
-### TS-E3-05: Live run view over SSE (dashboard part 1)  (3 pts, Sprint 5, In progress, Jira TS-46)
+### TS-E3-05: Live run view over SSE (dashboard part 1)  (3 pts, Sprint 5, Done, Jira TS-46)
 
 *As a recruiter I want to watch the agents plan, act and replan so that I understand what they are doing.*
 
@@ -879,7 +879,7 @@ Acceptance criteria:
 - Given an inbound WhatsApp message, then it is available through an authenticated endpoint with sender, time and text
 - Given user text in logs, then it is escaped (fixes the CodeQL log-injection alerts)
 
-### TS-E8-02: Opt-out and contact-consent registry  (3 pts, Sprint 5, To do, Jira TS-84)
+### TS-E8-02: Opt-out and contact-consent registry  (3 pts, Sprint unscheduled, Deferred, Jira TS-84)
 
 *As a candidate I want STOP to end all messages so that I am not contacted again.*
 
