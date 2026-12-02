@@ -79,6 +79,11 @@ _MONTHS = {
 }
 
 
+# TS-E7-09: the ATS team, so a submission counts against its sourcer. The reader role can see only
+# these columns (apps/ats/deploy/sql/talentscout_reader.sql).
+TEAM_MEMBER_COLUMNS = ("id", "name", "role")
+
+
 def _text(value: Any) -> str:
     return "" if value is None else str(value).strip()
 
@@ -221,6 +226,18 @@ def candidate_doc(row: dict[str, Any], source_hash: str) -> dict[str, Any]:
         "dataIssues": issues,
         "atsCreatedAt": _text(row.get("created_at")),
         "atsUpdatedAt": _text(row.get("updated_at")),
+        "sourceHash": source_hash,
+    }
+
+
+def team_member_doc(row: dict[str, Any], source_hash: str) -> dict[str, Any]:
+    """One ATS `team_members` row (id, name and role only) -> TalentScout team member."""
+    return {
+        "externalRef": f"ats:{row['id']}",
+        "source": "ats",
+        "atsId": int(row["id"]),
+        "name": _text(row.get("name")),
+        "role": _text(row.get("role")),
         "sourceHash": source_hash,
     }
 

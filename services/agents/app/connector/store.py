@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-COLLECTION = {"candidates": "candidates", "requirements": "requirements"}
+COLLECTION = {"candidates": "candidates", "requirements": "requirements", "team_members": "team_members"}
 # Derived data keyed by the candidate; removed with it (FR-ATS-3). resume_chunks: TS-E2-02.
 CANDIDATE_DERIVED = ("resume_chunks",)
 
@@ -30,6 +30,8 @@ class Store(Protocol):
     def submissions_for_audit(self) -> list[dict[str, Any]]: ...
     def requirement(self, ref: str) -> dict[str, Any] | None: ...
     def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None: ...
+    def team_names(self) -> dict[int, str]: ...
+    def set_owner(self, ats_id: int, submission_ref: str, owner: dict[str, Any]) -> None: ...
     def cv_sections(self, ats_id: int) -> list[dict[str, Any]]: ...
     def submission_contacts(self) -> list[dict[str, Any]]: ...
 
@@ -166,6 +168,19 @@ class MongoStore:
         # auditState is TalentScout-owned: the connector's $set of synced fields never overwrites it.
         self.db["candidates"].update_one({"atsId": {"$eq": ats_id}}, {"$set": {"auditState": state}})
 
+    def team_names(self) -> dict[int, str]:
+        return {
+            d["atsId"]: d.get("name", "")
+            for d in self.db["team_members"].find({}, {"_id": 0, "atsId": 1, "name": 1})
+        }
+
+    def set_owner(self, ats_id: int, submission_ref: str, owner: dict[str, Any]) -> None:
+        """TS-E7-09: re-attribute every audit version of a submission in place (no new version: the
+        audit result is unchanged, only who it counts against)."""
+        self.db["submission_audits"].update_many({"submissionRef": {"$eq": submission_ref}}, {"$set": owner})
+        state = {"auditState.owner": owner["ownerKey"], "auditState.ownerName": owner["ownerName"]}
+        self.db["candidates"].update_one({"atsId": {"$eq": ats_id}}, {"$set": state})
+
     def save_run(self, stats: dict[str, Any]) -> None:
         self.db["connector_runs"].insert_one({**stats, "at": _now()})
         self.db["connector_state"].update_one(
@@ -243,6 +258,16 @@ class MemoryStore:
         version = 1 + sum(1 for a in self.audits if a["submissionRef"] == record["submissionRef"])
         self.audits.append({**record, "version": version})
         self.docs["candidates"][ats_id]["auditState"] = state
+
+    def team_names(self) -> dict[int, str]:
+        return {i: d.get("name", "") for i, d in self.docs["team_members"].items()}
+
+    def set_owner(self, ats_id: int, submission_ref: str, owner: dict[str, Any]) -> None:
+        for a in self.audits:
+            if a["submissionRef"] == submission_ref:
+                a.update(owner)
+        state = self.docs["candidates"][ats_id].setdefault("auditState", {})
+        state.update(owner=owner["ownerKey"], ownerName=owner["ownerName"])
 
     def cv_sections(self, ats_id: int) -> list[dict[str, Any]]:
         return ((self.docs["candidates"].get(ats_id) or {}).get("cvParse") or {}).get("sections") or []

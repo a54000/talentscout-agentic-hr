@@ -78,9 +78,16 @@ def test_reader_role_cannot_write(owner):
         reader.execute("SET default_transaction_read_only = off")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             reader.execute("INSERT INTO candidates (candidate_name) VALUES ('x')")
-        for private in ("app_users", "team_members", "password_reset_tokens", "app_settings"):
+        for private in ("app_users", "password_reset_tokens", "app_settings"):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 reader.execute(f"SELECT 1 FROM {private} LIMIT 1")  # noqa: S608 - constant table names
+        # TS-E7-09: the team's id, name and role only; contact details and stored keys stay private.
+        reader.execute("SELECT id, name, role FROM team_members LIMIT 1")
+        for column in ("email", "phone", "gemini_api_key_enc", "*"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                reader.execute(f"SELECT {column} FROM team_members LIMIT 1")  # noqa: S608 - constant names
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("UPDATE team_members SET name = 'x'")
 
 
 def test_sync_picks_up_new_changed_and_deleted_rows(owner, store):

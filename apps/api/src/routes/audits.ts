@@ -5,7 +5,7 @@ import type { User } from "../auth/types.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import type { AuditRepo } from "../audits/repo.js";
 import { scorecard } from "../audits/scorecard.js";
-import type { AuditDoc, AuditScope, Decision } from "../audits/types.js";
+import { type AuditDoc, type AuditScope, type Decision, ownerOf } from "../audits/types.js";
 
 const PAGE_SIZE = 50;
 const QueueQuery = z.object({
@@ -33,7 +33,7 @@ class NotFound extends Error {
 async function scopeFor(user: User, repo: AuditRepo): Promise<AuditScope> {
   if (user.role === "admin") return {};
   if (user.role === "delivery_lead") return { requirementRefs: await repo.requirementRefsForClients(user.clientIds) };
-  return { recruiterEmail: user.email };
+  return { recruiterEmail: user.email, teamMemberId: user.atsTeamMemberId };
 }
 
 const decidedFor = (a: AuditDoc, decisions: Decision[]) =>
@@ -63,7 +63,8 @@ export function auditsRouter(auth: AuthService, repo: AuditRepo) {
       total: picked.length, pageSize: PAGE_SIZE,
       items: slice.map(({ a, open }) => ({
         id: Number(a.submissionRef.split(":")[1]), status: a.status, score: a.score, flags: a.flags, openFlags: open,
-        recruiterEmail: a.recruiterEmail, submittedAt: a.submittedAt ?? null, auditedAt: a.auditedAt,
+        recruiter: ownerOf(a).name, attributedTo: ownerOf(a).attributedTo, uploadedBy: a.recruiterEmail,
+        submittedAt: a.submittedAt ?? null, auditedAt: a.auditedAt,
         ...(info.get(a.submissionRef) ?? { candidateName: "", currentTitle: "", requirementTitle: "", client: "" }),
       })),
     }); // prettier-ignore
@@ -84,12 +85,13 @@ export function auditsRouter(auth: AuthService, repo: AuditRepo) {
     const byRecruiter: Record<string, number> = {};
     const byReason = { file_lost: 0, never_attached: 0 };
     for (const a of old) {
-      byRecruiter[a.recruiterEmail] = (byRecruiter[a.recruiterEmail] ?? 0) + 1;
+      const name = ownerOf(a).name;
+      byRecruiter[name] = (byRecruiter[name] ?? 0) + 1;
       byReason[a.cv?.fileLost ? "file_lost" : "never_attached"] += 1;
     }
     res.json({
       total: old.length, byReason, byRecruiter,
-      items: old.slice(0, 500).map((a) => ({ id: Number(a.submissionRef.split(":")[1]), recruiterEmail: a.recruiterEmail,
+      items: old.slice(0, 500).map((a) => ({ id: Number(a.submissionRef.split(":")[1]), recruiter: ownerOf(a).name,
         submittedAt: a.submittedAt ?? null, reason: a.cv?.fileLost ? "file_lost" : "never_attached",
         ...(info.get(a.submissionRef) ?? {}) })),
     }); // prettier-ignore
@@ -100,7 +102,9 @@ export function auditsRouter(auth: AuthService, repo: AuditRepo) {
     const a = await repo.get(`ats:${id}`, await scopeFor(req.user!, repo));
     if (!a) throw new NotFound();
     const [info, decisions] = await Promise.all([repo.info([a.submissionRef]), repo.decisions([a.submissionRef])]);
-    res.json({ id, ...a, ...(info.get(a.submissionRef) ?? {}), decisions: decidedFor(a, decisions) });
+    const owner = ownerOf(a);
+    res.json({ id, ...a, recruiter: owner.name, attributedTo: owner.attributedTo, uploadedBy: a.recruiterEmail,
+      ...(info.get(a.submissionRef) ?? {}), decisions: decidedFor(a, decisions) }); // prettier-ignore
   });
 
   router.post("/:id/decisions", lead, async (req, res) => {

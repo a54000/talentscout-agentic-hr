@@ -106,6 +106,8 @@ class FakeSource:
         self.rows = rows  # table -> {id: row}
 
     def fingerprints(self, table):
+        if table not in self.rows:  # like the real role before a table is granted
+            raise RuntimeError(f"ATS table {table!r} is missing or not readable by this role")
         return {i: str(sorted(r.items())) for i, r in self.rows[table].items()}
 
     def fetch(self, table, ids):

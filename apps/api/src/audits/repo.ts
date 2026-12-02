@@ -14,7 +14,15 @@ export interface AuditRepo {
 function scopeFilter(scope: AuditScope): Document {
   const parts: Document[] = [];
   if (scope.requirementRefs) parts.push({ requirementRef: { $in: scope.requirementRefs } });
-  if (scope.recruiterEmail !== undefined) parts.push({ recruiterEmail: { $eq: scope.recruiterEmail } });
+  if (scope.recruiterEmail !== undefined) {
+    const uploaded = { recruiterEmail: { $eq: scope.recruiterEmail } };
+    // TS-E7-09: what they sourced, plus what they uploaded with no sourcer recorded.
+    parts.push(
+      scope.teamMemberId
+        ? { $or: [{ sourcerId: { $eq: scope.teamMemberId } }, { $and: [{ sourcerId: { $eq: null } }, uploaded] }] }
+        : uploaded,
+    );
+  }
   return parts.length ? { $and: parts } : {};
 }
 
@@ -95,7 +103,9 @@ export class MemoryAuditRepo implements AuditRepo {
 
   private inScope(a: AuditDoc, scope: AuditScope) {
     return (!scope.requirementRefs || scope.requirementRefs.includes(a.requirementRef)) &&
-      (scope.recruiterEmail === undefined || a.recruiterEmail === scope.recruiterEmail); // prettier-ignore
+      (scope.recruiterEmail === undefined ||
+        (scope.teamMemberId && a.sourcerId === scope.teamMemberId) ||
+        ((scope.teamMemberId ? a.sourcerId == null : true) && a.recruiterEmail === scope.recruiterEmail)); // prettier-ignore
   }
   async latest(scope: AuditScope) {
     const best = new Map<string, AuditDoc>();

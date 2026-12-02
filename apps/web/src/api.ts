@@ -71,7 +71,9 @@ export interface AuditRow {
   score: number | null;
   flags: string[];
   openFlags: number;
-  recruiterEmail: string;
+  recruiter: string; // TS-E7-09: who it counts against: the sourcer, else the uploader
+  attributedTo: "sourcer" | "uploader";
+  uploadedBy: string;
   submittedAt: string | null;
   candidateName: string;
   currentTitle: string;
@@ -108,7 +110,9 @@ export interface AuditDetail extends Omit<AuditRow, "openFlags"> {
   decisions: AuditDecision[];
 }
 export interface ScoreRow {
-  recruiterEmail: string;
+  recruiter: string;
+  recruiterKey: string;
+  attributedTo: "sourcer" | "uploader";
   period: string;
   submissions: number;
   averageScore: number | null;

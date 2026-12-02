@@ -39,7 +39,8 @@ export function AuditDetail({ api, id, back }: { api: Api; id: number; back: () 
     <section className="card" aria-labelledby="audit-heading">
       <button type="button" className="link" onClick={back}>← Review queue</button>
       <h2 id="audit-heading">{a.candidateName || `Submission ${a.id}`}</h2>
-      <p className="note">{a.requirementTitle} · {a.client} · submitted by {a.recruiterEmail} · audit v{a.version}</p>
+      <p className="note">{a.requirementTitle} · {a.client} · counts against {a.recruiter} ({a.attributedTo === "sourcer" ? "sourcer" : "uploader, no sourcer in the ATS"})
+        {a.uploadedBy && a.attributedTo === "sourcer" ? ` · uploaded by ${a.uploadedBy}` : ""} · audit v{a.version}</p>
       <p><strong>Score:</strong> {a.score ?? "not scored"} · <strong>Status:</strong> {a.status.replace(/_/g, " ")}</p>
       {a.status === "invalid_no_cv" && (
         <p className="error">

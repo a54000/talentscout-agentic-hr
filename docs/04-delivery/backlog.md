@@ -899,7 +899,7 @@ Acceptance criteria:
 - Given the must-have golden set, then other-words skills recognised rise from 0% to about 76% and false met on absent skills stays at the 0% baseline (CI gate)
 - Given the review queue and audit detail, then inferred verdicts are visible and a lead can override them with a reason
 
-### TS-E7-09: Audits and scorecards count against the sourcer, not the uploader  (3 pts, Sprint 6, To do, Jira TS-104)
+### TS-E7-09: Audits and scorecards count against the sourcer, not the uploader  (3 pts, Sprint 6, In progress, Jira TS-104)
 
 *As a delivery lead I want each submission's audit to count against the recruiter who sourced it, so that scorecards are fair when someone else (often the admin account) uploaded it.*
 

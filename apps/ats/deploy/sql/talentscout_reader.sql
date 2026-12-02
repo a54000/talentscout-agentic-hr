@@ -30,3 +30,6 @@ GRANT CONNECT ON DATABASE :"DBNAME" TO talentscout_reader;
 GRANT USAGE ON SCHEMA public TO talentscout_reader;
 -- Only what TalentScout needs (no users, passwords, tokens, settings or logs).
 GRANT SELECT ON candidates, requirements, requirement_checks, requirement_submissions TO talentscout_reader;
+-- TS-E7-09: who sourced a submission. Three columns only: no email, phone, API keys or login data.
+-- (REVOKE ALL above also removes column grants, so this stays idempotent.)
+GRANT SELECT (id, name, role) ON team_members TO talentscout_reader;

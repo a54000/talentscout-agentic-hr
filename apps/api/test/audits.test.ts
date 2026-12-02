@@ -113,7 +113,8 @@ describe("recruiter scorecard (FR-AUD-9, BR-13)", () => {
     await request(app).post("/api/v1/audits/1/decisions").set("Authorization", lead)
       .send({ flag: "experience: mismatch", decision: "accept", reason: "confirmed with the CV" }); // prettier-ignore
     const res = await request(app).get("/api/v1/audits/scorecard?by=week").set("Authorization", lead);
-    expect(res.body.rows).toEqual([{ recruiterEmail: "rec@example.com", period: "2026-W48", submissions: 3, averageScore: 82,
+    expect(res.body.rows).toEqual([{ recruiter: "rec@example.com", recruiterKey: "email:rec@example.com", attributedTo: "uploader",
+      period: "2026-W48", submissions: 3, averageScore: 82,
       mismatchRate: 0.333, duplicateRate: 0, missingCvRate: 0.333, confirmedFlags: 1 }]); // file lost (ats:4) left out
     const month = await request(app).get("/api/v1/audits/scorecard?by=month").set("Authorization", lead);
     expect(month.body.rows[0].period).toBe("2026-11");
@@ -122,7 +123,7 @@ describe("recruiter scorecard (FR-AUD-9, BR-13)", () => {
   it("a recruiter sees only their own scorecard and flags", async () => {
     const rec = await as("rec@example.com");
     const card = await request(app).get("/api/v1/audits/scorecard").set("Authorization", rec);
-    expect(card.body.rows.map((r: { recruiterEmail: string }) => r.recruiterEmail)).toEqual(["rec@example.com"]);
+    expect(card.body.rows.map((r: { recruiter: string }) => r.recruiter)).toEqual(["rec@example.com"]);
     const queue = await request(app).get("/api/v1/audits/queue").set("Authorization", rec);
     expect(queue.body.items.map((i: { id: number }) => i.id).sort()).toEqual([1, 3]);
     expect((await request(app).get("/api/v1/audits/5").set("Authorization", rec)).status).toBe(404);
@@ -144,3 +145,36 @@ describe("scorecard periods", () => {
     expect(scorecard([audit(9, { countsForRecruiter: false })], [], "week")).toEqual([]);
   });
 });
+
+describe("submissions count against the sourcer (TS-E7-09)", () => {
+  const bySourcer = (id: number, sourcerId: number | null, extra: Partial<AuditDoc> = {}) =>
+    audit(id, { recruiterEmail: "admin@example.com", sourcerId, ownerKey: sourcerId ? `tm:${sourcerId}` : "email:admin@example.com",
+      ownerName: sourcerId ? `Sourcer ${sourcerId}` : "Admin", attributedTo: sourcerId ? "sourcer" : "uploader", ...extra }); // prettier-ignore
+
+  beforeEach(async () => {
+    audits.audits.push(
+      bySourcer(20, 12, { ...experienceMismatch }), // uploaded by the admin, sourced by team member 12
+      bySourcer(21, 12),
+      bySourcer(22, 13),
+      bySourcer(23, null), // no sourcer: counts against the uploader (admin)
+    );
+    await addUser("sourcer12@example.com", "recruiter", { atsTeamMemberId: 12 });
+  });
+
+  it("a recruiter sees what they sourced, even when the admin uploaded it", async () => {
+    const rec = await as("sourcer12@example.com");
+    const card = await request(app).get("/api/v1/audits/scorecard").set("Authorization", rec);
+    expect(card.body.rows).toEqual([expect.objectContaining({ recruiter: "Sourcer 12", recruiterKey: "tm:12", attributedTo: "sourcer", submissions: 2 })]);
+    const queue = await request(app).get("/api/v1/audits/queue").set("Authorization", rec);
+    expect(queue.body.items).toEqual([expect.objectContaining({ id: 20, recruiter: "Sourcer 12", attributedTo: "sourcer", uploadedBy: "admin@example.com" })]);
+    expect((await request(app).get("/api/v1/audits/22").set("Authorization", rec)).status).toBe(404); // sourced by 13
+    expect((await request(app).get("/api/v1/audits/23").set("Authorization", rec)).status).toBe(404); // the admin's own
+  });
+
+  it("the admin's scorecard line holds only submissions with no sourcer", async () => {
+    const card = await request(app).get("/api/v1/audits/scorecard").set("Authorization", await as("admin@example.com"));
+    const rows = Object.fromEntries(card.body.rows.map((r: { recruiterKey: string; submissions: number }) => [r.recruiterKey, r.submissions]));
+    expect(rows).toMatchObject({ "tm:12": 2, "tm:13": 1, "email:admin@example.com": 1 });
+  });
+});
+

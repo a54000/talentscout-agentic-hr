@@ -1689,7 +1689,7 @@
         "Given a recruiter login, then they see the submissions they sourced, including ones uploaded by the admin account",
         "Given existing audits, then they are re-attributed without a new audit version; scorecards change accordingly"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-104",
       "note": "PO decision 2026-12-02: submissions count against the sourcer."
