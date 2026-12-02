@@ -6,6 +6,7 @@ the CV text alone. Here each synthetic CV has, per mandatory skill, one of three
   named   the skill (or a known alias) is written out            correct: met
   other   described in other words, e.g. "container orchestration" for Kubernetes
                                                                  acceptable: met with a quote, or unknown
+          (a met here is shown as "met (inferred)", TS-E7-08)
   absent  not in the CV at all                                   acceptable: not_met or unknown
                                                                  (met is a FALSE claim)
 
@@ -161,6 +162,9 @@ def compare(results: list[dict[str, Any]], baseline: dict[str, Any]) -> list[str
         )
     if now["accuracy"] < baseline["accuracy"] - MAX_DROP - 1e-9:
         fails.append(f"accuracy {now['accuracy']:.0%}, baseline {baseline['accuracy']:.0%}")
+    # TS-E7-08: skills in other words recognised as "met (inferred)" must not quietly fall away.
+    if now["otherMetRate"] < baseline.get("otherMetRate", 0) - MAX_DROP - 1e-9:
+        fails.append(f"other-words met {now['otherMetRate']:.0%}, baseline {baseline['otherMetRate']:.0%}")
     for kind, base in baseline["perKind"].items():
         cur = now["perKind"].get(kind, {"accuracy": 0.0})["accuracy"]
         if cur < base["accuracy"] - MAX_DROP - 1e-9:

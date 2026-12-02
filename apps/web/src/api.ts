@@ -103,7 +103,8 @@ export interface AuditDetail extends Omit<AuditRow, "openFlags"> {
   pendingChecks?: string[];
   checks?: {
     detail_accuracy?: { fields: Record<string, FieldResult> };
-    must_have?: { skills: { skill: string; verdict: "met" | "not_met" | "unknown"; quote: string }[] };
+    // inferred (TS-E7-08): the CV describes the skill in other words; shown as "met (inferred)"
+    must_have?: { skills: { skill: string; verdict: "met" | "not_met" | "unknown"; quote: string; inferred?: boolean }[] };
     constraint_fit?: { items: Record<string, { result: string; entered?: unknown; limit?: unknown; why?: string }> };
     duplicates?: { result: string; duplicateOf?: string; possibleDuplicateOf?: string };
   };

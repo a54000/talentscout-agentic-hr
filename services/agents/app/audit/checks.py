@@ -254,8 +254,10 @@ def audit_submission(
 
     flags = [f"missing: {m}" for m in comp["missing"]]
     flags += [f"{k}: outside" for k, v in fit.items() if v["result"] == "outside"]
+    notes: list[str] = []  # TS-E7-08: open to a lead's override, but not a reason to queue
     for chk in (extra_checks or {}).values():
         flags += chk.get("flags", [])
+        notes += chk.get("notes", [])
     actions = [cv["action"]] if cv.get("action") else []
     status = (
         "incomplete" if comp["missing"] else ("flagged" if flags or score < cfg.review_below else "clean")
@@ -267,7 +269,7 @@ def audit_submission(
         "score": score,
         "checks": checks,
         "deductions": deductions,
-        "flags": flags,
+        "flags": flags + notes,
         "actions": actions,
         "toReview": not historical and (status != "clean" or score < cfg.review_below),
         "countsForRecruiter": not historical,
