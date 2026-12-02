@@ -14,7 +14,7 @@ COPY --chmod=a=rX,u+w package.json ./
 # npm is only needed to install; removing it drops its bundled packages (e.g. cross-spawn CVE-2026-137199).
 RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
-COPY --chmod=a=rX,u+w server.js ./
+COPY --chmod=a=rX,u+w server.js app.js relay.js ./
 RUN mkdir -p /data && chown -R node:node /data /app
 USER node
 EXPOSE 8090

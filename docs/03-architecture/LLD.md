@@ -288,6 +288,20 @@ Nodes: `supervisor → {requirement, sourcing, screening, quality} → superviso
 - **Logs:** task, pii, route, model, tokens, latency and skipped routes. Never prompt or response text.
 - **Enforcement (TS-E5-02, NFR-2/3):** (1) task families that always carry candidate data (`audit.*`, `cv.*`, `reply.*`, `screening.*`, `verification.*`) must be sent with `pii=true`, or the router raises `PolicyViolation` before any call, so a mislabelled call can never reach the cloud; all of them are planned local-only. (2) Every message bound for a cloud route is masked first: emails and phone numbers (10+ digits, so dates and amounts stay) become `[email]` and `[phone]`; only the count is logged. (3) Tests: one sweep runs every model call site on synthetic candidates and checks every cloud-bound request for the store's emails, phones and names; a code scan requires every `LLMRequest(...)` to state `pii=` explicitly, and `True` under `audit/` and `ingest/`. Names cannot be detected in free text generically: they stay out of the cloud because candidate data never goes to a cloud task.
 
+### WhatsApp relay (TS-E8-01, `apps/ats/deploy/whatsapp-relay/`)
+
+Internal service on the compose network (profile `reports`), whatsapp-web.js behind Express. Every endpoint except `/healthz` needs `Authorization: Bearer $WHATSAPP_RELAY_TOKEN` (compared in constant time). Without a token of at least 24 characters the relay refuses to start, on any host.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/healthz` | `{ok, ready}`; no token |
+| GET | `/qr` | Login QR while WhatsApp is not linked |
+| GET | `/groups` | Groups the linked number is in (`id` ends in `@g.us`) |
+| POST | `/send` | `{group_id?, text}` to a **group only** (default `WHATSAPP_GROUP_ID`); a person's number → 400. Messages to candidates come with UC-003, behind the opt-out registry (TS-E8-02) |
+| GET | `/inbound?after=<cursor>&limit=<n>` | Direct messages from people, oldest first: `{items: [{seq, id, from (digits), at, text, type, hasMedia, receivedAt}], next, gap, ready}`. Kept **in memory only**: at most `INBOX_MAX_MESSAGES` (500), none older than `INBOX_TTL_HOURS` (72); `gap: true` means messages were dropped since the cursor. Group, status, broadcast and own messages are not kept. `Cache-Control: no-store` |
+
+Logs never hold message text, group names or full numbers: senders appear as their last 4 digits, and every other value passes through `safe()` (one line, control characters and quotes escaped, at most 120 characters).
+
 ## 5. Requirement agent (Sprint 1, detailed)
 
 **Input:** JD text (wrapped as untrusted content) and recruiter-entered constraints.

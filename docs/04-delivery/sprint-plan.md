@@ -111,11 +111,11 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E1-09 | Reminders for open clarification questions | 2 | Done |
 | TS-E3-04 | Quality agent evidence verification | 5 | Done |
 | TS-E3-05 | Live run view over SSE (dashboard part 1) | 3 | To do |
-| TS-E3-06 | Human approval gate for shortlist and escalation | 6 | In progress |
+| TS-E3-06 | Human approval gate for shortlist and escalation | 6 | Done |
 | TS-E5-02 | PII masking and local-only routing enforcement | 3 | Done |
 | TS-E7-06 | Golden audit dataset and precision evaluation | 3 | Done |
 | TS-E7-07 | Must-have golden cases: skills in other words or truly missing | 2 | Done |
-| TS-E8-01 | Harden the WhatsApp relay and add inbound messages | 5 | To do |
+| TS-E8-01 | Harden the WhatsApp relay and add inbound messages | 5 | In progress |
 | TS-E8-02 | Opt-out and contact-consent registry | 3 | To do |
 
 ## Sprint 6 - MCP, memory, durable execution and approval controls

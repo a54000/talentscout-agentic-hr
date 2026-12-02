@@ -43,6 +43,10 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: WhatsApp relay tests (TS-E8-01; express only, no WhatsApp or browser)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/relay" --no-audit --no-fund express@4
+          NODE_PATH="$RUNNER_TEMP/relay/node_modules" node --test apps/ats/deploy/whatsapp-relay/
 
   python:
     name: agents (Python 3.12)
