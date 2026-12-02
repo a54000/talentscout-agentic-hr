@@ -554,7 +554,7 @@ Acceptance criteria:
 - Given a running workflow, when I open the run page, then plan, tool_call, observation and replan events appear in order
 - Given the connection drops, when it reconnects, then missed events are replayed
 
-### TS-E3-06: Human approval gate for shortlist and escalation  (6 pts, Sprint 5, In progress, Jira TS-47)
+### TS-E3-06: Human approval gate for shortlist and escalation  (6 pts, Sprint 5, Done, Jira TS-47)
 
 *As a recruiter I want to approve or reject each shortlisted candidate with a reason so that I remain accountable.*
 
@@ -868,7 +868,7 @@ Acceptance criteria:
 
 UC-003: approved WhatsApp and email verification messages through the ATS channels, opt-outs, reply capture and local classification, comparison with recruiter entries, follow-up and escalation of possible false submissions.
 
-### TS-E8-01: Harden the WhatsApp relay and add inbound messages  (5 pts, Sprint 5, To do, Jira TS-83)
+### TS-E8-01: Harden the WhatsApp relay and add inbound messages  (5 pts, Sprint unscheduled, Deferred, Jira TS-83)
 
 *As an admin I want the ATS WhatsApp relay secured and able to report replies so that verification can use it safely.*
 

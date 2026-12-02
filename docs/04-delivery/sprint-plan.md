@@ -9,13 +9,13 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | 2 | 2027-01-04 → 2027-01-15 | TalentScout has auth, requirements, the PII-aware model router and the Requirement agent, and reads candidates, CVs and requirements read-only from the ATS. | 28 | +2 over (stretch items flagged in planning) |
 | 3 | 2027-01-18 → 2027-01-29 | The Requirement agent is evaluated on golden JDs with clarification questions and audit; resumes are parsed and the UC-001 synthetic dataset exists. | 28 | +2 over (stretch items flagged in planning) |
 | 4 | 2027-02-01 → 2027-02-12 | Every new ATS submission is audited within 1 hour: must-have evidence, detail accuracy, constraint fit, duplicates and completeness, with a quality score, a lead review queue and recruiter scorecards. | 29 | +3 over (stretch items flagged in planning) |
-| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification. | 32 | +6 over (stretch items flagged in planning) |
+| 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and approved by leads, audit precision is measured on a golden set, and the WhatsApp relay and opt-out registry are ready for verification. | 27 | +1 over (stretch items flagged in planning) |
 | 6 | 2027-03-01 → 2027-03-12 | Agents use tools only through the MCP server with per-agent scopes; runs survive restarts; side-effecting tools need an approval token and step-up re-authentication. | 33 | +7 over (stretch items flagged in planning) |
 | 7 | 2027-03-15 → 2027-03-26 | Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off. | 29 | +3 over (stretch items flagged in planning) |
 | 8 | 2027-03-29 → 2027-04-09 | Hybrid search over the ATS pool beats keyword search; the UC-001 replan and escalation works end to end; prompt-injection defence and tracing are in place. | 30 | +4 over (stretch items flagged in planning) |
 | 9 | 2027-04-12 → 2027-04-23 | Anonymised pitch packs and drive summaries are built from audited, verified candidates; evaluation gate in CI; tamper-evident audit trail; LiteLLM routing. | 29 | +3 over (stretch items flagged in planning) |
 | 10 | 2027-04-26 → 2027-05-07 | Agent execution dashboard with audit, verification and pitch KPIs; performance targets met; 2-week recruiter pilot report against the baseline. | 22 | OK |
-| None | - → - | Deferred items; re-planned when the PO brings them back. | 2 | - |
+| None | - → - | Deferred items; re-planned when the PO brings them back. | 7 | - |
 
 ## Sprint 0 - Inception, walking skeleton and ATS restore
 
@@ -111,11 +111,10 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E1-09 | Reminders for open clarification questions | 2 | Done |
 | TS-E3-04 | Quality agent evidence verification | 5 | Done |
 | TS-E3-05 | Live run view over SSE (dashboard part 1) | 3 | To do |
-| TS-E3-06 | Human approval gate for shortlist and escalation | 6 | In progress |
+| TS-E3-06 | Human approval gate for shortlist and escalation | 6 | Done |
 | TS-E5-02 | PII masking and local-only routing enforcement | 3 | Done |
 | TS-E7-06 | Golden audit dataset and precision evaluation | 3 | Done |
 | TS-E7-07 | Must-have golden cases: skills in other words or truly missing | 2 | Done |
-| TS-E8-01 | Harden the WhatsApp relay and add inbound messages | 5 | To do |
 | TS-E8-02 | Opt-out and contact-consent registry | 3 | To do |
 
 ## Sprint 6 - MCP, memory, durable execution and approval controls
@@ -202,5 +201,6 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-EA-10 | Close the post-May 2026 data gap and the missing CV/JD files | 2 | Deferred |
+| TS-E8-01 | Harden the WhatsApp relay and add inbound messages | 5 | Deferred |
 
 Holiday break: 2026-12-25 → 2027-01-01 (no sprint).
