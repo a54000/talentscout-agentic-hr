@@ -10,6 +10,8 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 import type { AuditRepo } from "./audits/repo.js";
 import { adminRouter } from "./routes/admin.js";
 import { auditsRouter } from "./routes/audits.js";
+import { runsRouter } from "./routes/runs.js";
+import type { RunClient } from "./runs/client.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 import { requirementsRouter } from "./routes/requirements.js";
@@ -21,6 +23,7 @@ export interface Deps {
   requirements: RequirementRepo;
   agents: AgentClient;
   audits: AuditRepo;
+  runs: RunClient;
   now?: () => Date;
 }
 
@@ -46,6 +49,7 @@ export function createApp(config: Config, deps: Deps) {
   app.use("/api/v1/admin", adminRouter(auth, deps.repo));
   app.use("/api/v1/requirements", requirementsRouter(auth, deps.requirements, deps.agents));
   app.use("/api/v1/audits", auditsRouter(auth, deps.audits));
+  app.use("/api/v1/runs", runsRouter(auth, deps.requirements, deps.runs));
 
   app.use(notFound);
   app.use(errorHandler);

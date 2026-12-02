@@ -1,12 +1,19 @@
 import { MemoryAuditRepo } from "../src/audits/repo.js";
 import { MemoryAuthRepo } from "../src/auth/repo.js";
 import type { AgentClient } from "../src/requirements/agent-client.js";
+import type { RunClient } from "../src/runs/client.js";
 import { MemoryRequirementRepo } from "../src/requirements/repo.js";
 
 export const noAgents: AgentClient = {
   analyse: () => Promise.reject(Object.assign(new Error("not in this test"), { status: 503 })),
 };
 
+export const noRuns: RunClient = {
+  start: () => Promise.reject(Object.assign(new Error("not in this test"), { status: 503 })),
+  get: async () => null,
+  decide: () => Promise.reject(Object.assign(new Error("not in this test"), { status: 503 })),
+};
+
 export function memoryDeps(extra: { now?: () => Date; repo?: MemoryAuthRepo } = {}) {
-  return { repo: extra.repo ?? new MemoryAuthRepo(), requirements: new MemoryRequirementRepo(), agents: noAgents, audits: new MemoryAuditRepo(), now: extra.now };
+  return { repo: extra.repo ?? new MemoryAuthRepo(), requirements: new MemoryRequirementRepo(), agents: noAgents, audits: new MemoryAuditRepo(), runs: noRuns, now: extra.now };
 }

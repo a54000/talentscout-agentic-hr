@@ -3,6 +3,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { MemoryAuditRepo } from "../src/audits/repo.js";
+import { noRuns } from "./helpers.js";
 import { MemoryAuthRepo } from "../src/auth/repo.js";
 import { AuthService } from "../src/auth/service.js";
 import type { Role, User } from "../src/auth/types.js";
@@ -71,7 +72,7 @@ beforeEach(async () => {
     attempts: 1, errors: [], removed: [], addedFromParser: [], routes: ["local"], promptVersion: "req-analyse@1.0.0",
     runId: "run_test_1",
   }; // prettier-ignore
-  app = createApp(config, { repo: users, requirements: reqs, agents, audits: new MemoryAuditRepo() });
+  app = createApp(config, { repo: users, requirements: reqs, agents, audits: new MemoryAuditRepo(), runs: noRuns });
   reqs.docs.set(1, req(1));
   reqs.docs.set(2, req(2, { client: "Other Client", assignedRecruiterId: 99 }));
   reqs.docs.set(3, req(3, { client: "Fictional Bank", assignedRecruiterId: 99, assignedSourcerId: 7 }));
