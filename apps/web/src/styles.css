@@ -72,3 +72,11 @@ tr.bad td { background: #fff1f0; }
 .reminders { border: 1px solid #f0c27b; background: #fffaf2; border-radius: 6px; padding: 0.6rem 0.8rem; margin-bottom: 1rem; }
 .reminders ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
 .check { display: inline-flex; gap: 0.3rem; align-items: center; }
+
+/* TS-E3-05: live run view */
+.run-events { padding-left: 1.4rem; }
+.run-events li { margin: 0.35rem 0; }
+.run-event-type { font-weight: 600; }
+.run-events li[data-type="replan"] .run-event-type,
+.run-events li[data-type="escalation"] .run-event-type,
+.run-events li[data-type="awaiting_approval"] .run-event-type { color: var(--warn); }

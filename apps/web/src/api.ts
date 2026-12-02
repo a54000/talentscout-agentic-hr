@@ -118,6 +118,46 @@ export interface ScoreRow {
   confirmedFlags: number;
 }
 
+/** TS-E3-05 / TS-E3-06: supervisor runs. */
+export interface RunView {
+  runId: string;
+  requirementRef: string;
+  status: string;
+  plan: { step: number; agent: string; goal: string }[] | null;
+  pendingApproval: { kind: "shortlist" | "escalation"; escalation: string | null; qualified: number } | null;
+  createdAt: string;
+  endedAt: string | null;
+}
+export interface RunEvent {
+  seq: number;
+  type: string;
+  at: string;
+  data: Record<string, unknown>;
+}
+
+/** Splits Server-Sent Events text into complete messages; returns the unfinished tail. */
+export function parseSse(buffer: string): { messages: { id?: string; event: string; data: string }[]; rest: string } {
+  const blocks = buffer.replace(/\r\n/g, "\n").split("\n\n");
+  const rest = blocks.pop() ?? "";
+  const messages = blocks.flatMap((block) => {
+    const m: { id?: string; event: string; data: string } = { event: "message", data: "" };
+    let any = false;
+    for (const line of block.split("\n")) {
+      if (!line || line.startsWith(":")) continue;
+      const i = line.indexOf(":");
+      const field = i < 0 ? line : line.slice(0, i);
+      const value = i < 0 ? "" : line.slice(i + 1).replace(/^ /, "");
+      if (field === "id") m.id = value;
+      else if (field === "event") m.event = value;
+      else if (field === "data") m.data = m.data ? `${m.data}\n${value}` : value;
+      else continue;
+      any = true;
+    }
+    return any ? [m] : [];
+  });
+  return { messages, rest };
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -192,6 +232,72 @@ export class Api {
     await this.raw("/auth/logout", { method: "POST" }).catch(() => undefined);
     this.token = null;
     this.user = null;
+  }
+
+  startRun(requirementId: number) {
+    return this.call<RunView>("/runs", { method: "POST", body: JSON.stringify({ requirementId }) });
+  }
+  getRun(runId: string) {
+    return this.call<RunView>(`/runs/${encodeURIComponent(runId)}`);
+  }
+
+  /**
+   * TS-E3-05: follows a run's events over SSE until it finishes or `signal` aborts. fetch, not
+   * EventSource, because the access token goes in a header. After a drop it reconnects with
+   * Last-Event-ID, so the server replays exactly what was missed; `onEvent` sees each seq once.
+   */
+  async watchRun(
+    runId: string,
+    onEvent: (e: RunEvent) => void,
+    onState: (s: "live" | "reconnecting" | "ended", detail?: string) => void,
+    signal: AbortSignal,
+    retryMs = 2000,
+  ): Promise<void> {
+    let last = 0;
+    while (!signal.aborted) {
+      let ended = false;
+      try {
+        const headers: Record<string, string> = { Accept: "text/event-stream" };
+        if (last) headers["Last-Event-ID"] = String(last);
+        let res = await this.raw(`/runs/${encodeURIComponent(runId)}/events`, { headers, signal });
+        if (res.status === 401 && (await this.refresh())) res = await this.raw(`/runs/${encodeURIComponent(runId)}/events`, { headers, signal });
+        if (!res.ok || !res.body) {
+          const body = await res.json().catch(() => ({}));
+          if (res.status === 404 || res.status === 403 || res.status === 401) {
+            onState("ended", body.detail ?? body.title ?? `Run not available (${res.status})`);
+            return;
+          }
+          throw new Error(`stream refused (${res.status})`);
+        }
+        onState("live");
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const parsed = parseSse(buffer + value);
+          buffer = parsed.rest;
+          for (const m of parsed.messages) {
+            if (m.event === "end") ended = true;
+            else if (m.event === "problem") onState("reconnecting", JSON.parse(m.data).message);
+            else if (m.id && Number(m.id) > last) {
+              last = Number(m.id);
+              onEvent(JSON.parse(m.data) as RunEvent);
+            }
+          }
+        }
+      } catch (err) {
+        if (signal.aborted) return;
+        onState("reconnecting", (err as Error).message);
+      }
+      if (ended) {
+        onState("ended");
+        return;
+      }
+      if (signal.aborted) return;
+      onState("reconnecting");
+      await new Promise((r) => setTimeout(r, retryMs));
+    }
   }
 
   auditQueue(state: "open" | "decided" | "all", page = 1) {

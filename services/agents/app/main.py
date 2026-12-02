@@ -5,10 +5,11 @@ Sprint 2: health and the Requirement agent. Sprint 4 adds the LangGraph supervis
 """
 
 import hmac
+import logging
 from functools import lru_cache
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.requirement.agent import analyse
@@ -18,6 +19,7 @@ from app.config import get_settings
 from app.llm.router import AllRoutesFailed, Router, router_from_settings
 from app.tools.parsers import JD_MAX_CHARS, ParseError
 
+log = logging.getLogger("talentscout.agents")
 app = FastAPI(title="TalentScout Agent Service", version="0.2.0", docs_url="/docs")
 
 
@@ -182,14 +184,42 @@ def _public_run(run: dict[str, Any]) -> dict[str, Any]:
     return {("runId" if k == "_id" else k): run.get(k) for k in keys}
 
 
+def _execute_in_background(run: dict[str, Any]) -> None:
+    from app.agents.supervisor.runs import execute_run
+
+    try:
+        execute_run(run, get_run_repo(), checkpointer=get_checkpointer())
+    except Exception:  # recorded on the run as status failed with a `status` event; ids only in the log
+        log.exception("run %s failed", run["_id"])
+
+
 @app.post("/v1/runs", dependencies=[Depends(require_service_token)], status_code=201)
-def start_supervisor_run(body: StartRunBody) -> dict[str, Any]:
-    from app.agents.supervisor.runs import start_run
+def start_supervisor_run(body: StartRunBody, background: BackgroundTasks) -> dict[str, Any]:
+    """TS-E3-05: returns at once with status `running`; the graph runs in the background and its
+    steps appear at `/v1/runs/{id}/events`."""
+    from app.agents.supervisor.runs import create_run
 
     req = {"externalRef": body.requirementRef, "constraints": body.constraints}
-    run = start_run(req, get_run_repo(), body.startedBy, checkpointer=get_checkpointer(),
-                    target_shortlist=body.targetShortlist)  # fmt: skip
+    run = create_run(req, get_run_repo(), body.startedBy, target_shortlist=body.targetShortlist)
+    background.add_task(_execute_in_background, run)
     return _public_run(run)
+
+
+@app.get("/v1/runs/{run_id}/events", dependencies=[Depends(require_service_token)])
+def supervisor_run_events(
+    run_id: str, after: int = Query(default=0, ge=0), limit: int = Query(default=200, ge=1, le=500)
+) -> dict[str, Any]:
+    """Events after the cursor, in order; `status` is the run's current status (TS-E3-05)."""
+    repo = get_run_repo()
+    run = repo.get(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="run not found")
+    items = [
+        {"seq": e["seq"], "type": e["type"], "at": e["at"], "data": e.get("data") or {}}
+        for e in repo.events(run_id, after, limit)
+    ]
+    nxt = items[-1]["seq"] if items else after
+    return {"runId": run_id, "status": run.get("status"), "items": items, "next": nxt}
 
 
 @app.get("/v1/runs/{run_id}", dependencies=[Depends(require_service_token)])

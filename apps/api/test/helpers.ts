@@ -12,6 +12,7 @@ export const noRuns: RunClient = {
   start: () => Promise.reject(Object.assign(new Error("not in this test"), { status: 503 })),
   get: async () => null,
   decide: () => Promise.reject(Object.assign(new Error("not in this test"), { status: 503 })),
+  events: async () => null,
 };
 
 export function memoryDeps(extra: { now?: () => Date; repo?: MemoryAuthRepo } = {}) {

@@ -544,7 +544,7 @@ Acceptance criteria:
 - Given a screening with a fabricated quote, when verified, then it is flagged unsupported and removed from facts
 - Given a clean screening, then no flags are raised
 
-### TS-E3-05: Live run view over SSE (dashboard part 1)  (3 pts, Sprint 5, To do, Jira TS-46)
+### TS-E3-05: Live run view over SSE (dashboard part 1)  (3 pts, Sprint 5, Done, Jira TS-46)
 
 *As a recruiter I want to watch the agents plan, act and replan so that I understand what they are doing.*
 

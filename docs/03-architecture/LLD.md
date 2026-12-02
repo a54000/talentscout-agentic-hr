@@ -156,7 +156,14 @@ Setup is idempotent: a missing index is created, a changed definition is updated
   "decisions": [{"item":"ats:101 | escalation","decision":"approve | reject","reason":"string"}],
   "createdAt": "Date" }
 ```
-Written by the agents service when a recruiter decides at the approval gate (TS-E3-06), before the run resumes. Runs are checkpointed in SQLite on the `agents-checkpoints` volume (ADR-0002 addendum), so a paused run resumes after any restart.
+Written by the agents service when a recruiter decides at the approval gate (TS-E3-06), before the run resumes.
+
+### run_events (TS-E3-05)
+```json
+{ "runId": "run_…", "seq": 7, "type": "plan | tool_call | observation | replan | escalation | awaiting_approval | decision | status",
+  "at": "Date", "data": {"agent": "sourcing", "step": 2} }
+```
+Unique index `(runId, seq)`. Appended by the agents service as the graph streams (`EventLog` in `runs.py`); the run's `eventSeq` holds the last number. One writer per run (the start or the resume), so `seq` has no gaps. `data` holds agent names, goals, steps, counts, summaries and the deciding user id, never candidate data. `POST /v1/runs` returns at once (`running`) and runs the graph as a background task; a crash marks the run `failed` with a final `status` event. Runs are checkpointed in SQLite on the `agents-checkpoints` volume (ADR-0002 addendum), so a paused run resumes after any restart.
 
 ### audit_events (append-only; no update or delete rights for the app user)
 **As built (TS-E1-06):** database `talentscout_audit`, collection `audit_events`, written by the agent service (`app/audit/events.py`). MongoDB runs with authentication. The services connect as `talentscout_app`, whose role (`app/db/setup.py`, run by the one-shot `mongo-setup` service) grants `readWrite` on `talentscout` but only `find`, `insert`, `createIndex` on `talentscout_audit.audit_events`; update, replace, delete and drop return error 13 (tested in CI). Events: `model_call` {task, pii, attempt, route, model, tokensIn, tokensOut, latencyS, skippedRoutes, promptVersion}, `observation` {kind: validation_failed | outcome, …}. Metadata only, never prompt, JD, CV or reply text. Writing is fail-closed: no audit trail, no analysis (503). The requirement stores the `runId` in `analysisMeta`.
@@ -235,8 +242,9 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | POST | `/audits/:id/decisions` | delivery_lead, admin (scoped) | `{flag, decision: accept\|override, reason ≥ 5 chars}` on a flag of the latest audit version; one decision per flag and version (`audit_decisions`) |
 | GET | `/audits/scorecard?by=week\|month` | scoped | FR-AUD-9: per recruiter and ISO week or month (by submission date): submissions, average score, mismatch, duplicate and missing-CV rates, confirmed (accepted) flags. CVs lost with EC2 are left out (BR-13). Coaching only (BR-9) |
 | GET | `/audits/cleanup` | delivery_lead, admin (scoped) | BR-13: submissions whose CV was lost with EC2, total and per recruiter, listed once for clean-up |
-| POST | `/runs` | recruiter, admin (scoped) | TS-E3-06: `{requirementId}`; the requirement needs its constraints (BR-2) → 400 otherwise. Starts a supervisor run on the agents service; returns the run, usually `awaiting_approval` with `pendingApproval` (`shortlist` or `escalation`) |
+| POST | `/runs` | recruiter, admin (scoped) | TS-E3-06: `{requirementId}`; the requirement needs its constraints (BR-2) → 400 otherwise. Starts a supervisor run on the agents service and returns at once with status `running` (TS-E3-05); the graph runs in the background until it ends or waits at the gate (`awaiting_approval`, `pendingApproval`: `shortlist` or `escalation`) |
 | GET | `/runs/:runId` | scoped (via the run's requirement) | The run: status, plan, what it waits for, decision. Out of scope = 404 |
+| GET | `/runs/:runId/events` | scoped (via the run's requirement) | TS-E3-05: **Server-Sent Events**, `text/event-stream`. Each message is one run event (`id` = its `seq`, `event` = its type, `data` = `{seq, type, at, data}`); `retry: 2000`. Resumes after `Last-Event-ID` (or `?after=`), so a reconnect replays exactly what was missed. Polls the agents service every 1 s (3 s while `awaiting_approval`), `: keep-alive` every 15 s, ends with `event: end` when the run is `completed` or `failed`, and after 5 minutes (the browser reconnects). Agent service down → `event: problem`, then the stream ends. The web reads it with `fetch` (the token goes in a header), not `EventSource` |
 | POST | `/runs/:runId/decisions` | recruiter, admin (scoped); **delivery_lead → 403** | `{decisions: [{item, decision: approve\|reject, reason}]}`; every rejection needs a reason (BR-1). `decidedBy` is the logged-in user. Resumes the run; an approval record (who, when, what) is stored. Not waiting → 409 |
 | GET | `/runs/:id/events` | scoped | SSE stream of run events |
 | POST | `/runs/:id/decisions` | recruiter | Submit approval decisions |
@@ -252,7 +260,7 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | POST | `/v1/requirements/analyse` | `{requirementId, jdText, constraints}` → `RequirementAnalysis` |
 | POST | `/v1/runs` | Start graph; returns `{runId, threadId}` |
 | POST | `/v1/runs/{runId}/resume` | Resume after an interrupt with decisions |
-| GET | `/v1/runs/{runId}/events` | SSE stream |
+| GET | `/v1/runs/{runId}/events?after=&limit=` | TS-E3-05: JSON page of run events after the cursor, in order: `{runId, status, items: [{seq, type, at, data}], next}`. The API turns it into SSE |
 
 ### Graph state (LangGraph, built in Sprint 4: TS-E3-01, `services/agents/app/agents/supervisor/`)
 The drawn graph is generated from the code: [supervisor-graph.md](supervisor-graph.md) (`scripts/draw_supervisor_graph.py`; a test fails if it drifts). Built so far: `RunState` (a subset of the fields below), `FrozenConstraints` (pydantic `frozen=True`; a fingerprint is checked after every worker node, and a worker that returns changed constraints escalates the run), `make_plan` (4 steps, each with agent, goal and success criterion; stored in `runs` as soon as the supervisor makes it), `route_next`, at most 3 replans and 20 iterations, run and thread ids with a checkpointer (in memory; persistent with TS-E3-06). Workers are injected, so each later story replaces one: sourcing and bottleneck strategies (TS-E3-02), screening (TS-E3-03 checks), quality (TS-E3-04), approval with `interrupt()` (TS-E3-06). LangChain's LangSmith cloud tracing is forced off (BR-4).

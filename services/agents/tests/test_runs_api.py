@@ -32,11 +32,13 @@ def test_a_run_waits_at_the_gate_then_resumes_with_decisions(client):
         "/v1/runs", json={"requirementRef": "ats:7", "constraints": UC, "startedBy": "rec-1"}, headers=h()
     )
     assert started.status_code == 201
-    run = started.json()
-    # Stub workers find nobody, so the run escalates after 3 replans and waits for a person.
+    started_run = started.json()
+    assert started_run["status"] == "running"  # TS-E3-05: the graph runs in the background
+    # (TestClient runs background tasks before returning.) Stub workers find nobody, so the run
+    # escalates after 3 replans and waits for a person.
+    run = c.get(f"/v1/runs/{started_run['runId']}", headers=h()).json()
     assert run["status"] == "awaiting_approval" and run["pendingApproval"]["kind"] == "escalation"
     assert len(run["plan"]) == 4
-    assert c.get(f"/v1/runs/{run['runId']}", headers=h()).json()["status"] == "awaiting_approval"
     body = {
         "decidedBy": "rec-1",
         "decisions": [
@@ -64,3 +66,80 @@ def test_bad_input_and_missing_token_are_refused(client):
     no_reason = {"decidedBy": "r", "decisions": [{"item": "escalation", "decision": "reject"}]}
     assert c.post(f"/v1/runs/{run['runId']}/decisions", json=no_reason, headers=h()).status_code == 422
     assert c.get("/v1/runs/run_missing", headers=h()).status_code == 404
+
+
+def test_events_arrive_in_order_and_replay_after_a_cursor(client):
+    """TS-E3-05: plan, tool_call, observation, replan ... in order; a reader that reconnects with the
+    last seq it saw gets exactly what it missed."""
+    c, _ = client
+    run_id = c.post(
+        "/v1/runs", json={"requirementRef": "ats:7", "constraints": UC, "startedBy": "rec-1"}, headers=h()
+    ).json()["runId"]
+    page = c.get(f"/v1/runs/{run_id}/events", headers=h()).json()
+    assert page["status"] == "awaiting_approval"
+    items = page["items"]
+    assert [e["seq"] for e in items] == list(range(1, len(items) + 1))
+    types = [e["type"] for e in items]
+    assert types[:3] == ["plan", "tool_call", "observation"]
+    assert types.count("replan") == 3
+    assert types[-3:] == ["escalation", "awaiting_approval", "status"]
+    assert items[1]["data"] == {"agent": "requirement", "step": 1, "iteration": 1}
+    assert items[-1]["data"] == {"status": "awaiting_approval"}
+
+    # Reconnect after event 5: events 6.. only, same content.
+    rest = c.get(f"/v1/runs/{run_id}/events?after=5", headers=h()).json()
+    assert rest["items"] == items[5:]
+    assert c.get(f"/v1/runs/{run_id}/events?after={page['next']}", headers=h()).json()["items"] == []
+
+    body = {"decidedBy": "rec-1", "decisions": [{"item": "escalation", "decision": "approve"}]}
+    c.post(f"/v1/runs/{run_id}/decisions", json=body, headers=h())
+    after = c.get(f"/v1/runs/{run_id}/events?after={page['next']}", headers=h()).json()
+    assert [e["type"] for e in after["items"]] == ["decision", "status"]
+    decided = {"kind": "escalation", "decidedBy": "rec-1", "approved": 1, "rejected": 0}
+    assert after["items"][0]["data"] == decided
+    assert after["items"][1]["seq"] == page["next"] + 2 and after["status"] == "completed"
+    assert c.get("/v1/runs/run_missing/events", headers=h()).status_code == 404
+
+
+def test_a_failing_run_is_marked_failed_with_a_status_event(client, monkeypatch):
+    c, repo = client
+    import app.agents.supervisor.runs as runs
+
+    def boom(*a, **k):
+        raise RuntimeError("worker crashed")
+
+    monkeypatch.setattr(runs, "_stream", boom)
+    run_id = c.post(
+        "/v1/runs", json={"requirementRef": "ats:7", "constraints": UC, "startedBy": "rec-1"}, headers=h()
+    ).json()["runId"]
+    page = c.get(f"/v1/runs/{run_id}/events", headers=h()).json()
+    assert page["status"] == "failed"
+    assert page["items"][-1]["data"] == {"status": "failed", "error": "RuntimeError"}
+
+
+MONGO_URI = __import__("os").getenv("AGENTS_TEST_MONGO_ROOT_URI")
+
+
+@pytest.mark.skipif(not MONGO_URI, reason="needs MongoDB (AGENTS_TEST_MONGO_ROOT_URI)")
+def test_mongo_run_events_are_ordered_unique_and_paged():
+    import uuid
+
+    from pymongo import MongoClient
+    from pymongo.errors import BulkWriteError
+
+    from app.agents.supervisor.runs import MongoRunRepo
+
+    client = MongoClient(MONGO_URI, tz_aware=True)
+    db_name = f"ts_runs_{uuid.uuid4().hex[:8]}"
+    try:
+        repo = MongoRunRepo(client[db_name])
+        repo.add_events([{"runId": "run_a", "seq": n, "type": "plan", "data": {}} for n in (2, 1, 3)])
+        repo.add_events([{"runId": "run_b", "seq": 1, "type": "plan", "data": {}}])
+        assert [e["seq"] for e in repo.events("run_a")] == [1, 2, 3]
+        assert [e["seq"] for e in repo.events("run_a", after=1, limit=1)] == [2]
+        assert "_id" not in repo.events("run_a")[0]
+        with pytest.raises(BulkWriteError) as dup:  # one writer per run; a repeated seq is a bug
+            repo.add_events([{"runId": "run_a", "seq": 3, "type": "plan", "data": {}}])
+        assert dup.value.details["writeErrors"][0]["code"] == 11000
+    finally:
+        client.drop_database(db_name)

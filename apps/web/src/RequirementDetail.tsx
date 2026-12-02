@@ -22,7 +22,7 @@ export function RequirementDetail({ api, id, back }: { api: Api; id: number; bac
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<"" | "save" | "analyse">("");
+  const [busy, setBusy] = useState<"" | "save" | "analyse" | "run">("");
 
   const apply = useCallback((d: Detail) => {
     setR(d);
@@ -95,6 +95,19 @@ export function RequirementDetail({ api, id, back }: { api: Api; id: number; bac
     </label>
   ); // prettier-ignore
 
+  async function startRun() {
+    setBusy("run");
+    setError("");
+    try {
+      const run = await api.startRun(id);
+      window.location.hash = `#/runs/${run.runId}`;
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
   return (
     <>
       <button type="button" className="link" onClick={back}>← All requirements</button>
@@ -107,6 +120,15 @@ export function RequirementDetail({ api, id, back }: { api: Api; id: number; bac
           <summary>Job description (from the ATS, read-only)</summary>
           <pre className="jd">{r.jdText || "No JD text in the ATS."}</pre>
         </details>
+        {(api.user?.role === "recruiter" || api.user?.role === "admin") && (
+          <p>
+            {/* TS-E3-05: start a sourcing run and watch it live. */}
+            <button type="button" onClick={startRun} disabled={busy !== "" || !r.constraints}
+              title={r.constraints ? undefined : "Save the hiring constraints first"}>
+              {busy === "run" ? "Starting…" : "Start sourcing run"}
+            </button>
+          </p>
+        )}
       </section>
 
       <form className="card" onSubmit={save} aria-labelledby="constraints-heading">

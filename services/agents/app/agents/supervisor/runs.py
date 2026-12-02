@@ -7,6 +7,10 @@
   (`AGENTS_CHECKPOINT_DB`), so a run waits across restarts until a recruiter decides.
 - `resume_run`: validates the decisions (every rejection needs a reason, BR-1), stores an approval
   record with who and when in `approvals`, and resumes the graph from its checkpoint.
+- Run events (TS-E3-05, FR-AGT-10): every step is appended to `run_events` in order (`seq` 1, 2, ...):
+  plan, tool_call, observation, replan, escalation, awaiting_approval, decision, status. The live
+  run view reads them after a cursor, so a dropped connection replays what it missed. Events hold
+  agent names, goals, counts and summaries only, never candidate data.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from typing import Any, Protocol
 
 from langgraph.types import Command
 
-from app.agents.supervisor.graph import build_graph
+from app.agents.supervisor.graph import WORKERS, build_graph
 from app.agents.supervisor.state import FrozenConstraints, RunState
 
 
@@ -38,12 +42,15 @@ class RunRepo(Protocol):
     def save(self, run: dict[str, Any]) -> None: ...
     def get(self, run_id: str) -> dict[str, Any] | None: ...
     def save_approval(self, approval: dict[str, Any]) -> None: ...
+    def add_events(self, events: list[dict[str, Any]]) -> None: ...
+    def events(self, run_id: str, after: int = 0, limit: int = 200) -> list[dict[str, Any]]: ...
 
 
 class MemoryRunRepo:
     def __init__(self) -> None:
         self.runs: dict[str, dict[str, Any]] = {}
         self.approvals: list[dict[str, Any]] = []
+        self.run_events: list[dict[str, Any]] = []
 
     def save(self, run: dict[str, Any]) -> None:
         self.runs[run["_id"]] = {**self.runs.get(run["_id"], {}), **run}
@@ -55,10 +62,19 @@ class MemoryRunRepo:
     def save_approval(self, approval: dict[str, Any]) -> None:
         self.approvals.append(dict(approval))
 
+    def add_events(self, events: list[dict[str, Any]]) -> None:
+        self.run_events.extend(dict(e) for e in events)
+
+    def events(self, run_id: str, after: int = 0, limit: int = 200) -> list[dict[str, Any]]:
+        mine = [e for e in self.run_events if e["runId"] == run_id and e["seq"] > after]
+        mine.sort(key=lambda e: e["seq"])
+        return [dict(e) for e in mine[:limit]]
+
 
 class MongoRunRepo:
     def __init__(self, db: Any) -> None:
-        self.col, self.approvals = db["runs"], db["approvals"]
+        self.col, self.approvals, self.run_events = db["runs"], db["approvals"], db["run_events"]
+        self.run_events.create_index([("runId", 1), ("seq", 1)], unique=True)
 
     def save(self, run: dict[str, Any]) -> None:
         fields = {k: v for k, v in run.items() if k != "_id"}
@@ -70,6 +86,14 @@ class MongoRunRepo:
     def save_approval(self, approval: dict[str, Any]) -> None:
         self.approvals.insert_one(dict(approval))
 
+    def add_events(self, events: list[dict[str, Any]]) -> None:
+        if events:
+            self.run_events.insert_many([dict(e) for e in events], ordered=True)
+
+    def events(self, run_id: str, after: int = 0, limit: int = 200) -> list[dict[str, Any]]:
+        query = {"runId": {"$eq": str(run_id)}, "seq": {"$gt": int(after)}}
+        return list(self.run_events.find(query, {"_id": 0}).sort("seq", 1).limit(int(limit)))
+
 
 def sqlite_checkpointer(path: str):
     """Persistent checkpoints (a file on the agents volume): a paused run survives restarts."""
@@ -80,6 +104,57 @@ def sqlite_checkpointer(path: str):
 
 def new_run_id() -> str:
     return f"run_{datetime.now(UTC):%Y%m%d%H%M%S}_{uuid.uuid4().hex[:8]}"
+
+
+class EventLog:
+    """Numbers a run's events and stores each step as it happens (TS-E3-05)."""
+
+    def __init__(self, repo: RunRepo, run: dict[str, Any]) -> None:
+        self.repo, self.run = repo, run
+
+    def emit(self, type_: str, **data: Any) -> None:
+        seq = int(self.run.get("eventSeq", 0)) + 1
+        self.run["eventSeq"] = seq
+        self.repo.add_events([{"runId": self.run["_id"], "seq": seq, "type": type_,
+                               "at": datetime.now(UTC), "data": data}])  # fmt: skip
+
+    def from_update(self, node: str, update: Any) -> None:
+        """Turns one `stream_mode="updates"` chunk into events."""
+        if node == "__interrupt__":
+            for intr in update or ():
+                value = dict(getattr(intr, "value", {}) or {})
+                self.emit("awaiting_approval", kind=value.get("kind"), escalation=value.get("escalation"),
+                          qualified=value.get("qualified", 0))  # fmt: skip
+            return
+        update = update or {}
+        if node == "supervisor" and update.get("plan"):
+            steps = [{k: s.get(k) for k in ("step", "agent", "goal")} for s in update["plan"]]
+            self.emit("plan", steps=steps)
+        elif node in WORKERS:
+            step = int(update.get("step_index", 1))
+            self.emit("tool_call", agent=node, step=step, iteration=update.get("iterations"))
+            last = (update.get("observations") or [{}])[-1]
+            keep = ("agent", "qualified", "summary")
+            self.emit("observation", **{k: v for k, v in last.items() if k in keep})
+        elif node == "replan":
+            self.emit("replan", replans=update.get("replans"))
+        elif node == "escalate":
+            self.emit("escalation", reason=update.get("escalation"))
+        elif node == "approval" and update.get("decision"):
+            decision = update["decision"]
+            counts = {"approved": 0, "rejected": 0}
+            for d in decision.get("decisions") or []:
+                counts["approved" if d.get("decision") == "approve" else "rejected"] += 1
+            self.emit("decision", kind=decision.get("kind"), decidedBy=decision.get("decidedBy"), **counts)
+
+
+def _stream(graph: Any, payload: Any, config: dict[str, Any], log: EventLog, repo: RunRepo) -> None:
+    for chunk in graph.stream(payload, config, stream_mode="updates"):
+        for node, update in chunk.items():
+            if node == "supervisor" and (update or {}).get("plan") and "plan" not in log.run:
+                log.run["plan"] = update["plan"]  # stored as soon as the supervisor makes it (FR-AGT-2)
+            log.from_update(node, update)
+        repo.save(log.run)  # each step's events and the run's eventSeq move forward together
 
 
 def _pending(graph: Any, config: dict[str, Any]) -> dict[str, Any] | None:
@@ -108,6 +183,68 @@ def _finish(run: dict[str, Any], graph: Any, config: dict[str, Any]) -> dict[str
     return run
 
 
+def _close(
+    run: dict[str, Any], graph: Any, config: dict[str, Any], log: EventLog, repo: RunRepo
+) -> dict[str, Any]:
+    _finish(run, graph, config)
+    log.emit("status", status=run["status"])
+    repo.save(run)
+    return run
+
+
+def create_run(
+    requirement: dict[str, Any], repo: RunRepo, started_by: str, target_shortlist: int = 5
+) -> dict[str, Any]:
+    """Store a new run (status `running`) and return it; `execute_run` then runs the graph."""
+    constraints = FrozenConstraints.from_requirement(requirement)
+    run_id = new_run_id()
+    run = {
+        "_id": run_id,
+        "threadId": f"thread_{run_id}",
+        "requirementRef": requirement["externalRef"],
+        "startedBy": started_by,
+        "status": "running",
+        "constraints": constraints.model_dump(),
+        "targetShortlist": target_shortlist,
+        "eventSeq": 0,
+        "createdAt": datetime.now(UTC),
+    }
+    repo.save(run)
+    return run
+
+
+def execute_run(
+    run: dict[str, Any], repo: RunRepo, workers: dict | None = None, checkpointer: Any = None
+) -> dict[str, Any]:
+    """Run the graph until it ends or reaches the approval gate, recording every step as an event."""
+    if checkpointer is None:  # tests and one-off runs; the service passes the SQLite checkpointer
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        checkpointer = InMemorySaver()
+    graph = build_graph(workers, checkpointer)
+    constraints = FrozenConstraints(**run["constraints"])
+    initial: RunState = {
+        "run_id": run["_id"],
+        "requirement_ref": run["requirementRef"],
+        "constraints": constraints.model_dump(),
+        "constraints_fingerprint": constraints.fingerprint(),
+        "target_shortlist": run.get("targetShortlist", 5),
+        "replans": 0,
+        "iterations": 0,
+        "qualified": 0,
+    }
+    config = {"configurable": {"thread_id": run["threadId"]}}
+    log = EventLog(repo, run)
+    try:
+        _stream(graph, initial, config, log, repo)
+    except Exception as exc:
+        run.update(status="failed", endedAt=datetime.now(UTC), error=type(exc).__name__)
+        log.emit("status", status="failed", error=type(exc).__name__)
+        repo.save(run)
+        raise
+    return _close(run, graph, config, log, repo)
+
+
 def start_run(
     requirement: dict[str, Any],
     repo: RunRepo,
@@ -116,42 +253,9 @@ def start_run(
     checkpointer: Any = None,
     target_shortlist: int = 5,
 ) -> dict[str, Any]:
-    """Create the run, store its plan, run the graph until it ends or waits at the approval gate."""
-    constraints = FrozenConstraints.from_requirement(requirement)
-    run_id = new_run_id()
-    thread_id = f"thread_{run_id}"
-    if checkpointer is None:  # tests and one-off runs; the service passes the SQLite checkpointer
-        from langgraph.checkpoint.memory import InMemorySaver
-
-        checkpointer = InMemorySaver()
-    graph = build_graph(workers, checkpointer)
-    initial: RunState = {
-        "run_id": run_id,
-        "requirement_ref": requirement["externalRef"],
-        "constraints": constraints.model_dump(),
-        "constraints_fingerprint": constraints.fingerprint(),
-        "target_shortlist": target_shortlist,
-        "replans": 0,
-        "iterations": 0,
-        "qualified": 0,
-    }
-    run = {
-        "_id": run_id,
-        "threadId": thread_id,
-        "requirementRef": requirement["externalRef"],
-        "startedBy": started_by,
-        "status": "running",
-        "constraints": constraints.model_dump(),
-        "createdAt": datetime.now(UTC),
-    }
-    config = {"configurable": {"thread_id": thread_id}}
-    for event in graph.stream(initial, config, stream_mode="updates"):
-        planned = (event.get("supervisor") or {}).get("plan")
-        if planned and "plan" not in run:  # stored as soon as the supervisor makes it (FR-AGT-2)
-            run["plan"] = planned
-            repo.save(run)
-    repo.save(_finish(run, graph, config))
-    return run
+    """Create and execute a run in one call (tests and scripts; the service executes in the background)."""
+    run = create_run(requirement, repo, started_by, target_shortlist)
+    return execute_run(run, repo, workers, checkpointer)
 
 
 def check_decisions(kind: str, decisions: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -193,8 +297,9 @@ def resume_run(
     )
     graph = build_graph(workers, checkpointer)
     config = {"configurable": {"thread_id": run["threadId"]}}
-    graph.invoke(
-        Command(resume={"decisions": clean, "decidedBy": decided_by, "decidedAt": now.isoformat()}), config
-    )
-    repo.save(_finish(run, graph, config))
-    return run
+    log = EventLog(repo, run)
+    run.update(status="running", pendingApproval=None)
+    repo.save(run)
+    answer = {"decisions": clean, "decidedBy": decided_by, "decidedAt": now.isoformat()}
+    _stream(graph, Command(resume=answer), config, log, repo)
+    return _close(run, graph, config, log, repo)
