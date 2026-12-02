@@ -393,7 +393,23 @@ TalentScout has its own logins (separate from the ATS). Roles: `recruiter`, `del
    docker compose exec -e ADMIN_EMAIL=you@hrgp.in -e ADMIN_PASSWORD api node apps/api/dist/cli/create-admin.js
    ```
    Running it again for the same email resets that admin's password and signs them out everywhere.
-4. Further users are created by the admin (`POST /api/v1/admin/users`; the admin screen comes with TS-E1-01). For a recruiter, set `atsTeamMemberId` to their ATS team member id so they see their assigned requirements; for a delivery lead, set `clientIds` to the ATS client names they cover.
+4. **Recruiters and delivery leads.** A recruiter needs their ATS team member id (it decides which requirements and submissions are theirs). A delivery lead needs the exact ATS client names they cover. List both (read-only; names and roles only, no emails or phones):
+   ```bash
+   ops/dev/ats_team_list.sh
+   ```
+5. Create each person. Type their first password at the prompt (12+ characters) and give it to them in person or by phone; they can change it later:
+   ```bash
+   read -rs "USER_PASSWORD?First password for the new user (12+ chars): " && echo && export USER_PASSWORD
+   ```
+   A recruiter (replace the email and the id from step 4):
+   ```bash
+   docker compose exec -e USER_EMAIL=name@hrgp.in -e USER_ROLE=recruiter -e USER_TEAM_MEMBER_ID=12 -e USER_PASSWORD api node apps/api/dist/cli/create-user.js
+   ```
+   A delivery lead (client names from step 4, separated by semicolons):
+   ```bash
+   docker compose exec -e USER_EMAIL=lead@hrgp.in -e USER_ROLE=delivery_lead -e "USER_CLIENTS=Client A;Client B" -e USER_PASSWORD api node apps/api/dist/cli/create-user.js
+   ```
+   It prints `recruiter created` or `delivery_lead created`. Running it again for the same email updates the role, scope and password and signs that person out. Then `unset USER_PASSWORD`. An admin screen for this comes with TS-E1-11.
 
 ## L. Run the ATS from the scanned GHCR images (TS-EA-16)
 Every merge to `main` builds the ATS image, scans it (Trivy, critical = stop) and pushes it to GHCR as `ghcr.io/a54000/talentscout-ats:<commit>`. Running that exact image means what is live is what passed the security gate, and the Mac no longer builds from source.

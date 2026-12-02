@@ -846,6 +846,27 @@
       "jira": "TS-101"
     },
     {
+      "id": "TS-E1-11",
+      "epic": "E1",
+      "sprint": 6,
+      "points": 3,
+      "fr": [
+        "FR-AUTH-1"
+      ],
+      "title": "Admin screen for TalentScout users",
+      "story": "As an admin I want to add and manage recruiters and delivery leads on screen, picking their ATS team member or clients from lists, so that I do not need commands or ids.",
+      "ac": [
+        "Given I am an admin, when I open Users, then I see every user with role, scope (team member or clients) and whether they are disabled",
+        "Given I add a recruiter, then I pick their ATS team member from a list (name and role, no contact details); given a delivery lead, I pick one or more ATS clients",
+        "Given an existing user, when I change their role or scope, reset their password or disable them, then they are signed out everywhere and the change is audited",
+        "Given a non-admin, then the screen is not shown and the API returns 403"
+      ],
+      "status": "todo",
+      "owner": "Claude",
+      "jira": "TS-105",
+      "note": "Requested by the PO on 2026-12-02. Until then: ops/dev/ats_team_list.sh and create-user (runbook K)."
+    },
+    {
       "id": "TS-E2-01",
       "epic": "E2",
       "sprint": 3,

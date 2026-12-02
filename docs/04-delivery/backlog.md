@@ -6,7 +6,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 |---|---|---|---|
 | E0 | Inception and platform | 9 | 24 |
 | EA | HR Guru ATS restore and integration | 18 | 61 |
-| E1 | Requirement agent | 10 | 33 |
+| E1 | Requirement agent | 11 | 36 |
 | E2 | Intelligent retrieval | 7 | 29 |
 | E3 | Multi-agent orchestration | 7 | 35 |
 | E4 | MCP and memory | 5 | 21 |
@@ -15,7 +15,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 | E7 | Submission quality audit | 9 | 29 |
 | E8 | Candidate verification | 8 | 34 |
 | E9 | Client pitches and drives | 4 | 13 |
-| **Total** | | **93** | **337** |
+| **Total** | | **94** | **340** |
 
 ## E0: Inception and platform
 
@@ -421,6 +421,18 @@ Acceptance criteria:
 - Given a requirement analysis, then each clarification question names the point it affects (budget, notice, location, experience or a mandatory skill), checked against the constraints; the requirement evaluation shows no drop
 - Given an open question on a point, when a submission is audited, then the check for that point is 'unknown' with the question text as the reason and does not lower the score
 - Given the question is answered or dismissed, then the next audit checks that point normally
+
+### TS-E1-11: Admin screen for TalentScout users  (3 pts, Sprint 6, To do, Jira TS-105)
+
+*As an admin I want to add and manage recruiters and delivery leads on screen, picking their ATS team member or clients from lists, so that I do not need commands or ids.*
+
+Traces to: FR-AUTH-1
+
+Acceptance criteria:
+- Given I am an admin, when I open Users, then I see every user with role, scope (team member or clients) and whether they are disabled
+- Given I add a recruiter, then I pick their ATS team member from a list (name and role, no contact details); given a delivery lead, I pick one or more ATS clients
+- Given an existing user, when I change their role or scope, reset their password or disable them, then they are signed out everywhere and the change is audited
+- Given a non-admin, then the screen is not shown and the API returns 403
 
 ## E2: Intelligent retrieval
 
