@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import type { Api, RunView } from "./api";
+import { type Api, ApiError, REAUTH_REQUIRED, type RunView } from "./api";
 
 /** TS-E3-07: approve or reject what a run waits for (FR-AGT-8). A rejection needs a reason (BR-1). */
 export function RunDecision({ api, run, onDecided }: { api: Api; run: RunView; onDecided: (r: RunView) => void }) {
@@ -7,18 +7,31 @@ export function RunDecision({ api, run, onDecided }: { api: Api; run: RunView; o
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // TS-E5-06: when the password was entered more than 10 minutes ago, ask for it, then send.
+  const [askPassword, setAskPassword] = useState(false);
+  const [password, setPassword] = useState("");
   const kind = run.pendingApproval?.kind ?? "shortlist";
   const needsReason = decision === "reject" && reason.trim().length < 5;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!decision || needsReason) return;
+    if (!decision || needsReason || (askPassword && !password)) return;
     setBusy(true);
     setError("");
     try {
+      if (askPassword) {
+        await api.reauth(password);
+        setPassword("");
+        setAskPassword(false);
+      }
       onDecided(await api.decideRun(run.runId, [{ item: kind, decision, reason: reason.trim() }]));
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof ApiError && err.type === REAUTH_REQUIRED) {
+        setAskPassword(true);
+        setError("");
+      } else {
+        setError((err as Error).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -42,8 +55,16 @@ export function RunDecision({ api, run, onDecided }: { api: Api; run: RunView; o
         <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={2} />
       </label>
       {needsReason && <p className="hint">A rejection needs a reason.</p>}
+      {askPassword && (
+        <label>
+          For your security, enter your password again to send this decision
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+      )}
       {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={busy || !decision || needsReason}>{busy ? "Sending…" : "Send decision"}</button>
+      <button type="submit" disabled={busy || !decision || needsReason || (askPassword && !password)}>
+        {busy ? "Sending…" : askPassword ? "Confirm and send" : "Send decision"}
+      </button>
     </form>
   );
 }

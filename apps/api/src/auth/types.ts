@@ -22,6 +22,7 @@ export interface RefreshToken {
   expiresAt: Date;
   usedAt: Date | null;
   revokedAt: Date | null;
+  authAt?: Date; // TS-E5-06: when the password was last entered in this login (kept across rotation)
 }
 
 export function toPublic(user: User): PublicUser {

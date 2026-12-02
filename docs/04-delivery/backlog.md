@@ -422,7 +422,7 @@ Acceptance criteria:
 - Given an open question on a point, when a submission is audited, then the check for that point is 'unknown' with the question text as the reason and does not lower the score
 - Given the question is answered or dismissed, then the next audit checks that point normally
 
-### TS-E1-11: Admin screen for TalentScout users  (3 pts, Sprint 6, In progress, Jira TS-105)
+### TS-E1-11: Admin screen for TalentScout users  (3 pts, Sprint 6, Done, Jira TS-105)
 
 *As an admin I want to add and manage recruiters and delivery leads on screen, picking their ATS team member or clients from lists, so that I do not need commands or ids.*
 
@@ -694,7 +694,7 @@ Acceptance criteria:
 - Given no approvalId, when shortlist.finalise or memory.save_feedback is called, then it is refused and audited
 - Given an approval for a different run or candidate, then it is refused
 
-### TS-E5-06: Step-up re-authentication for approvals  (3 pts, Sprint 6, To do, Jira TS-58)
+### TS-E5-06: Step-up re-authentication for approvals  (3 pts, Sprint 6, In progress, Jira TS-58)
 
 *As a security owner I want recent authentication before approvals so that a stolen session cannot approve a shortlist or constraint relaxation.*
 

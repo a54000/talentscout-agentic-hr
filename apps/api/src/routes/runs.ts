@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requirementScope } from "../auth/scope.js";
 import type { AuthService } from "../auth/service.js";
 import type { User } from "../auth/types.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireAuth, requireRecentAuth, requireRole } from "../middleware/auth.js";
 import type { RequirementRepo } from "../requirements/repo.js";
 import type { RunClient } from "../runs/client.js";
 
@@ -207,7 +207,8 @@ export function runsRouter(
     res.end();
   });
 
-  router.post("/:runId/decisions", decides, async (req, res) => {
+  // TS-E5-06: approving or rejecting needs the password entered in the last 10 minutes.
+  router.post("/:runId/decisions", decides, requireRecentAuth(auth), async (req, res) => {
     const { runId } = RunParam.parse(req.params);
     const { decisions } = DecisionsBody.parse(req.body);
     const run = await runs.get(runId);
