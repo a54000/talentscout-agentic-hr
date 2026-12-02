@@ -49,14 +49,14 @@ def build_server(
     def agent() -> str | None:
         return (caller() or {}).get("agent")
 
-    def block(name: str, scope: str) -> None:
+    def block(name: str, scope: str, reason: str = "scope_denied") -> None:
         who = caller() or {}
         event = {
             "runId": who.get("runId") or "mcp",
             "ts": datetime.now(UTC),
             "actor": f"agent:{who.get('agent')}",
             "type": "guardrail_block",
-            "data": {"tool": name, "scope": scope, "reason": "scope_denied"},
+            "data": {"tool": name, "scope": scope, "reason": reason},
         }
         if audit_sink is None:
             log.warning("guardrail_block without an audit sink: agent=%s tool=%s", who.get("agent"), name)
@@ -91,6 +91,8 @@ def build_server(
         try:
             return _result(call(backend, name, arguments))
         except ToolError as exc:
+            if exc.code.startswith("approval_"):  # TS-E5-05: every refused side effect is audited
+                block(name, tool.scope if tool else "", reason=exc.code)
             log.info("tool %s refused: %s", name if name.isascii() and len(name) < 64 else "?", exc.code)
             return _result(exc.as_dict(), is_error=True)
 
@@ -109,6 +111,12 @@ class MongoBackend:
     def candidate(self, ref: str) -> dict[str, Any] | None:
         return self.db["candidates"].find_one({"externalRef": {"$eq": ref}}, {"_id": 0, "pii": 0})
 
+    def approval(self, approval_id: str) -> dict[str, Any] | None:
+        return self.db["approvals"].find_one({"_id": {"$eq": approval_id}})
+
+    def run(self, run_id: str) -> dict[str, Any] | None:
+        return self.db["runs"].find_one({"_id": {"$eq": run_id}}, {"requirementRef": 1, "status": 1})
+
     def funnel(self, requirement_ref: str) -> dict[str, int]:
         rows = self.db["candidates"].aggregate([
             {"$match": {"requirementRef": {"$eq": requirement_ref}}},
@@ -120,10 +128,16 @@ class MongoBackend:
 class MemoryBackend:
     """For tests: dicts keyed by ref; strips `pii` like the Mongo backend."""
 
-    def __init__(
-        self, requirements: dict[str, dict] | None = None, candidates: dict[str, dict] | None = None
-    ) -> None:
+    def __init__(self, requirements: dict | None = None, candidates: dict | None = None,
+                 approvals: dict | None = None, runs: dict | None = None) -> None:  # fmt: skip
         self.requirements, self.candidates = requirements or {}, candidates or {}
+        self.approvals, self.runs = approvals or {}, runs or {}
+
+    def approval(self, approval_id: str) -> dict[str, Any] | None:
+        return self.approvals.get(approval_id)
+
+    def run(self, run_id: str) -> dict[str, Any] | None:
+        return self.runs.get(run_id)
 
     def requirement(self, ref: str) -> dict[str, Any] | None:
         r = self.requirements.get(ref)

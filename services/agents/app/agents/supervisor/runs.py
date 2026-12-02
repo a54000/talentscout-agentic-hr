@@ -334,14 +334,20 @@ def resume_run(
     kind = run["pendingApproval"]["kind"]
     clean = check_decisions(kind, decisions)
     now = datetime.now(UTC)
-    repo.save_approval(
-        {"runId": run_id, "kind": kind, "decidedBy": decided_by, "decisions": clean, "createdAt": now}
-    )
+    # TS-E5-05: the approval's id is the token a side-effecting tool must present for this run.
+    approval_id = f"apr_{uuid.uuid4().hex}"
+    repo.save_approval({"_id": approval_id, "runId": run_id, "kind": kind, "decidedBy": decided_by,
+                        "decisions": clean, "createdAt": now})  # fmt: skip
     graph = build_graph(workers, checkpointer)
     config = {"configurable": {"thread_id": run["threadId"]}}
     log = EventLog(repo, run)
     run.update(status="running", pendingApproval=None)
     repo.save(run)
-    answer = {"decisions": clean, "decidedBy": decided_by, "decidedAt": now.isoformat()}
+    answer = {
+        "decisions": clean,
+        "decidedBy": decided_by,
+        "decidedAt": now.isoformat(),
+        "approvalId": approval_id,
+    }
     _stream(graph, Command(resume=answer), config, log, repo)
     return _close(run, graph, config, log, repo)
