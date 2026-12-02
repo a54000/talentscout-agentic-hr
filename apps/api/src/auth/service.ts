@@ -5,6 +5,9 @@ import type { AuthRepo } from "./repo.js";
 import type { Role, User } from "./types.js";
 
 export const ACCESS_TTL_SECONDS = 15 * 60; // FR-AUTH-1
+/** TS-E5-06: approvals need the password entered within this many seconds. */
+export const STEP_UP_MAX_AGE_SECONDS = 10 * 60;
+export const REAUTH_REQUIRED = "urn:talentscout:problem:reauth-required";
 export const REFRESH_TTL_SECONDS = 7 * 24 * 3600;
 // A token presented again within this many seconds of its first use is a concurrent refresh from
 // the same browser (two tabs, or React running an effect twice), not a stolen token.
@@ -25,6 +28,7 @@ export interface AccessClaims {
   sub: string;
   role: Role;
   ver: number;
+  auth_time?: number; // seconds: when the password was last entered (TS-E5-06)
 }
 
 export interface Session {
@@ -59,7 +63,20 @@ export class AuthService {
     const user = await this.repo.findUserByEmail(email.trim().toLowerCase());
     const ok = await bcrypt.compare(password, user?.passwordHash ?? this.dummyHash);
     if (!user || !ok || user.disabled) throw new AuthError(401, "Invalid email or password");
-    return this.issue(user, randomUUID());
+    return this.issue(user, randomUUID(), this.now());
+  }
+
+  /** TS-E5-06 step-up: checks the password again and returns a fresh access token marked "just
+   * authenticated". The refresh token is unchanged; a later refresh keeps the older time. */
+  async reauthenticate(user: User, password: string): Promise<{ accessToken: string; expiresIn: number }> {
+    const ok = await bcrypt.compare(password, user.passwordHash);
+    if (!ok || user.disabled) throw new AuthError(403, "Wrong password");
+    return { accessToken: await this.signAccess(user, this.now()), expiresIn: ACCESS_TTL_SECONDS };
+  }
+
+  /** Whether the password was entered within `maxAgeSeconds` (claims from `verify`). */
+  recentlyAuthenticated(claims: AccessClaims, maxAgeSeconds = STEP_UP_MAX_AGE_SECONDS): boolean {
+    return typeof claims.auth_time === "number" && Math.floor(this.now().getTime() / 1000) - claims.auth_time <= maxAgeSeconds;
   }
 
   /** Rotates the refresh token. A token used twice means it was stolen: every session of the user ends. */
@@ -82,7 +99,8 @@ export class AuthService {
     }
     const user = await this.repo.findUserById(consumed.userId);
     if (!user || user.disabled) throw new AuthError(401, "Session expired");
-    return this.issue(user, consumed.familyId);
+    // Tokens from before TS-E5-06 have no authAt: treated as long ago (the next approval asks again).
+    return this.issue(user, consumed.familyId, consumed.authAt ?? new Date(0));
   }
 
   async logout(refreshToken: string | undefined): Promise<void> {
@@ -99,6 +117,11 @@ export class AuthService {
 
   /** Verifies the access token and that the user still exists, is enabled and was not signed out. */
   async authenticate(accessToken: string): Promise<User> {
+    return (await this.verify(accessToken)).user;
+  }
+
+  /** As `authenticate`, also returning the token's claims (for step-up checks). */
+  async verify(accessToken: string): Promise<{ user: User; claims: AccessClaims }> {
     let claims: AccessClaims;
     try {
       const { payload } = await jwtVerify(accessToken, this.key, {
@@ -115,12 +138,12 @@ export class AuthService {
     if (!user || user.disabled || user.tokenVersion !== claims.ver) {
       throw new AuthError(401, "Invalid or expired access token");
     }
-    return user;
+    return { user, claims };
   }
 
-  private async issue(user: User, familyId: string): Promise<Session> {
+  private signAccess(user: User, authAt: Date): Promise<string> {
     const now = this.now();
-    const accessToken = await new SignJWT({ role: user.role, ver: user.tokenVersion })
+    return new SignJWT({ role: user.role, ver: user.tokenVersion, auth_time: Math.floor(authAt.getTime() / 1000) })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setSubject(user.id)
       .setIssuer(ISSUER)
@@ -128,6 +151,11 @@ export class AuthService {
       .setIssuedAt(Math.floor(now.getTime() / 1000))
       .setExpirationTime(Math.floor(now.getTime() / 1000) + ACCESS_TTL_SECONDS)
       .sign(this.key);
+  }
+
+  private async issue(user: User, familyId: string, authAt: Date): Promise<Session> {
+    const now = this.now();
+    const accessToken = await this.signAccess(user, authAt);
     const refreshToken = randomBytes(32).toString("base64url");
     await this.repo.insertRefresh({
       hash: sha256(refreshToken),
@@ -136,6 +164,7 @@ export class AuthService {
       expiresAt: new Date(now.getTime() + REFRESH_TTL_SECONDS * 1000),
       usedAt: null,
       revokedAt: null,
+      authAt,
     });
     return { accessToken, expiresIn: ACCESS_TTL_SECONDS, refreshToken, user };
   }

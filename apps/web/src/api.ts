@@ -170,11 +170,15 @@ export function parseSse(buffer: string): { messages: { id?: string; event: stri
   return { messages, rest };
 }
 
+/** TS-E5-06: the server wants the password again before this action. */
+export const REAUTH_REQUIRED = "urn:talentscout:problem:reauth-required";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly fields: { field: string; message: string }[] = [],
+    readonly type?: string, // problem type, e.g. REAUTH_REQUIRED (TS-E5-06)
   ) {
     super(message);
   }
@@ -198,7 +202,7 @@ export class Api {
     if (res.status === 401 && retry && (await this.refresh())) return this.call<T>(path, init, false);
     if (res.status === 204) return undefined as T;
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(res.status, body.detail ?? body.title ?? `Request failed (${res.status})`, body.errors);
+    if (!res.ok) throw new ApiError(res.status, body.detail ?? body.title ?? `Request failed (${res.status})`, body.errors, body.type);
     return body as T;
   }
 
@@ -238,6 +242,12 @@ export class Api {
     }
     this.accept(await res.json());
     return true;
+  }
+
+  /** TS-E5-06: enter the password again before an approval; the new access token counts as fresh. */
+  async reauth(password: string): Promise<void> {
+    const body = await this.call<{ accessToken: string }>("/auth/reauth", { method: "POST", body: JSON.stringify({ password }) });
+    this.token = body.accessToken;
   }
 
   async logout(): Promise<void> {

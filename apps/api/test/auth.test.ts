@@ -261,3 +261,43 @@ describe("configuration", () => {
     ).not.toThrow();
   });
 });
+
+describe("step-up re-authentication for approvals (TS-E5-06)", () => {
+  const RUN = "/api/v1/runs/run_20270104090000_0a1b2c3d/decisions";
+  const DECIDE = { decisions: [{ item: "escalation", decision: "approve" }] };
+  const later = (minutes: number) => (clock = new Date(clock.getTime() + minutes * 60_000));
+
+  it("a session whose password is older than 10 minutes must re-enter it before approving", async () => {
+    const first = await login("rec@example.com");
+    const token = `Bearer ${first.body.accessToken}`;
+    // Fresh login: the step-up check passes (the fake run service then says the run is unknown).
+    expect((await request(app).post(RUN).set("Authorization", token).send(DECIDE)).status).toBe(404);
+
+    later(11);
+    const stale = await request(app).post(RUN).set("Authorization", token).send(DECIDE);
+    expect(stale.status).toBe(403);
+    expect(stale.body.type).toBe("urn:talentscout:problem:reauth-required");
+
+    // A refresh does not count as entering the password.
+    const refreshed = await request(app).post("/api/v1/auth/refresh").set("Cookie", refreshCookie(first));
+    const viaRefresh = `Bearer ${refreshed.body.accessToken}`;
+    expect((await request(app).post(RUN).set("Authorization", viaRefresh).send(DECIDE)).status).toBe(403);
+
+    const wrong = await request(app).post("/api/v1/auth/reauth").set("Authorization", viaRefresh).send({ password: "not it" });
+    expect(wrong.status).toBe(403);
+    const ok = await request(app).post("/api/v1/auth/reauth").set("Authorization", viaRefresh).send({ password: PASSWORD });
+    expect(ok.status).toBe(200);
+    expect(ok.body.expiresIn).toBe(15 * 60);
+    expect((await request(app).post(RUN).set("Authorization", `Bearer ${ok.body.accessToken}`).send(DECIDE)).status).toBe(404);
+
+    later(11); // and it lapses again
+    expect((await request(app).post(RUN).set("Authorization", `Bearer ${ok.body.accessToken}`).send(DECIDE)).status).toBe(403);
+  });
+
+  it("re-authentication needs a valid session and only checks the signed-in user's own password", async () => {
+    expect((await request(app).post("/api/v1/auth/reauth").send({ password: PASSWORD })).status).toBe(401);
+    const admin = `Bearer ${(await login("admin@example.com")).body.accessToken}`;
+    expect((await request(app).post("/api/v1/auth/reauth").set("Authorization", admin).send({ password: PASSWORD })).status).toBe(200);
+    expect((await request(app).post("/api/v1/auth/reauth").set("Authorization", admin).send({ password: "" })).status).toBe(400);
+  });
+});

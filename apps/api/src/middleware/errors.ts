@@ -28,7 +28,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   const status = typeof err?.status === "number" && err.status >= 400 && err.status < 600 ? err.status : 500;
   if (status >= 500) req.log?.error({ err }, "request failed");
   res.status(status).type("application/problem+json").json({
-    type: "about:blank",
+    // A machine-readable type when the client must act (e.g. step-up re-authentication, TS-E5-06).
+    type: status < 500 && typeof err?.type === "string" ? err.type : "about:blank",
     title: status === 500 ? "Internal Server Error" : String(err?.message ?? "Error"),
     status,
     instance: req.originalUrl,

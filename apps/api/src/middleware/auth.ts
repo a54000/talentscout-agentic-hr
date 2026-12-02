@@ -1,10 +1,11 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import { AuthError, type AuthService } from "../auth/service.js";
+import { type AccessClaims, AuthError, type AuthService, REAUTH_REQUIRED } from "../auth/service.js";
 import type { Role, User } from "../auth/types.js";
 
 declare module "express-serve-static-core" {
   interface Request {
     user?: User;
+    claims?: AccessClaims;
   }
 }
 
@@ -14,8 +15,20 @@ export function requireAuth(auth: AuthService): RequestHandler {
     const header = req.get("authorization") ?? "";
     const token = /^Bearer ([A-Za-z0-9._-]+)$/.exec(header)?.[1];
     if (!token) return next(new AuthError(401, "Missing access token"));
-    req.user = await auth.authenticate(token);
+    const { user, claims } = await auth.verify(token);
+    req.user = user;
+    req.claims = claims;
     next();
+  };
+}
+
+/** TS-E5-06: approvals need the password entered in the last 10 minutes. Otherwise 403 with the
+ * problem type REAUTH_REQUIRED; the client asks for the password (POST /auth/reauth) and retries. */
+export function requireRecentAuth(auth: AuthService): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.claims) return next(new AuthError(401, "Missing access token"));
+    if (auth.recentlyAuthenticated(req.claims)) return next();
+    next(Object.assign(new AuthError(403, "Enter your password again to approve"), { type: REAUTH_REQUIRED }));
   };
 }
 

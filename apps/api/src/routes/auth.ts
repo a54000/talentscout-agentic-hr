@@ -46,6 +46,14 @@ export function authRouter(auth: AuthService, opts: { secureCookies: boolean; or
     }
   });
 
+  // TS-E5-06: step-up before approvals. Same rate limit as login (password guessing).
+  router.post("/reauth", loginLimit, requireAuth(auth), async (req, res) => {
+    const { password } = z.object({ password: z.string().min(1).max(200) }).strict().parse(req.body);
+    const fresh = await auth.reauthenticate(req.user!, password);
+    req.log?.info({ userId: req.user!.id }, "re-authenticated");
+    res.json(fresh);
+  });
+
   router.post("/logout", sameOrigin(opts.origins), async (req, res) => {
     await auth.logout(readCookie(req, REFRESH_COOKIE));
     res.setHeader("Set-Cookie", cookie("", 0));

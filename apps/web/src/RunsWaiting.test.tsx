@@ -66,3 +66,41 @@ describe("approval screen (TS-E3-07)", () => {
     expect(screen.queryByRole("heading", { name: "Your decision" })).not.toBeInTheDocument();
   });
 });
+
+describe("step-up before a decision (TS-E5-06)", () => {
+  it("asks for the password when the server wants it, then sends the decision", async () => {
+    const { fetcher: base, posted } = fakeApi("recruiter");
+    let fresh = false;
+    const reauths: string[] = [];
+    const fetcher = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const path = new URL(String(input), "http://x").pathname.replace("/api/v1", "");
+      if (path === "/auth/reauth") {
+        const { password } = JSON.parse(String(init.body));
+        reauths.push(password);
+        if (password !== "correct horse battery")
+          return new Response(JSON.stringify({ type: "about:blank", title: "Wrong password", status: 403 }), { status: 403 });
+        fresh = true;
+        return new Response(JSON.stringify({ accessToken: "fresh", expiresIn: 900 }));
+      }
+      if (path.endsWith("/decisions") && !fresh)
+        return new Response(JSON.stringify({ type: "urn:talentscout:problem:reauth-required", title: "Enter your password again to approve", status: 403 }), { status: 403 });
+      return base(input, init);
+    }) as typeof fetch;
+    window.location.hash = `#/runs/${RUN_ID}`;
+    render(<App fetcher={fetcher} />);
+    fireEvent.click(await screen.findByLabelText("Approve"));
+    fireEvent.click(screen.getByRole("button", { name: "Send decision" }));
+
+    const pw = await screen.findByLabelText(/enter your password again/);
+    expect(posted).toEqual([]);
+    fireEvent.change(pw, { target: { value: "not it" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong password");
+
+    fireEvent.change(screen.getByLabelText(/enter your password again/), { target: { value: "correct horse battery" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm and send" }));
+    await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("completed"));
+    expect(posted).toEqual([{ decisions: [{ item: "escalation", decision: "approve", reason: "" }] }]);
+    expect(reauths).toEqual(["not it", "correct horse battery"]);
+  });
+});
