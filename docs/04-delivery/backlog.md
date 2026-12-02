@@ -879,7 +879,7 @@ Acceptance criteria:
 - Given an inbound WhatsApp message, then it is available through an authenticated endpoint with sender, time and text
 - Given user text in logs, then it is escaped (fixes the CodeQL log-injection alerts)
 
-### TS-E8-02: Opt-out and contact-consent registry  (3 pts, Sprint 5, To do, Jira TS-84)
+### TS-E8-02: Opt-out and contact-consent registry  (3 pts, Sprint unscheduled, Deferred, Jira TS-84)
 
 *As a candidate I want STOP to end all messages so that I am not contacted again.*
 
