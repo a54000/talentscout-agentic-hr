@@ -1163,7 +1163,7 @@
         "Given the agent service, when it starts, then it discovers tools from the MCP server",
         "Given the MCP server is down, then the run pauses with a clear error instead of crashing"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-49"
     },

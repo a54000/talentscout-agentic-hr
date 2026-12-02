@@ -11,6 +11,17 @@ TOKEN = "test-service-token-0123456789abcdef"  # noqa: S105 - test-only value
 UC = {"budgetMaxLpa": 45, "noticeMaxDays": 30, "locations": ["Gurgaon"], "mandatorySkills": ["AWS"]}
 
 
+class FakeTools:
+    """Stands in for the MCP tool server: answers requirement.get."""
+
+    def list(self):
+        return [{"name": "requirement.get"}]
+
+    def call(self, name, arguments):
+        assert name == "requirement.get"
+        return {"constraints": UC, "openQuestions": []}
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTS_SERVICE_TOKEN", TOKEN)
@@ -18,6 +29,7 @@ def client(tmp_path, monkeypatch):
     repo, saver = MemoryRunRepo(), sqlite_checkpointer(str(tmp_path / "runs.sqlite"))
     monkeypatch.setattr(main, "get_run_repo", lambda: repo)
     monkeypatch.setattr(main, "get_checkpointer", lambda: saver)
+    monkeypatch.setattr(main, "get_tools", lambda: FakeTools())  # TS-E4-02: the MCP tool server
     yield TestClient(main.app), repo
     get_settings.cache_clear()
 

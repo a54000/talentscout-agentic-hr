@@ -29,7 +29,7 @@ if [ -f .env ]; then
   if [ "$env_ok" -eq 1 ]; then echo ".env     ok"; else fail=1; fi
 fi
 
-SERVICES=(mongo redis agents api web)
+SERVICES=(mongo redis mcp-tools agents api web)
 for svc in "${SERVICES[@]}"; do
   id=$(docker compose ps -q "$svc" 2>/dev/null || true)
   if [ -z "$id" ]; then

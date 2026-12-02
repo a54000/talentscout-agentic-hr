@@ -43,6 +43,7 @@ def test_ready_is_ok_when_ollama_has_both_models_and_mongo_answers(monkeypatch):
 
     monkeypatch.setattr(httpx, "get", FakeTags(["llama3.1:8b", "nomic-embed-text:latest", "gemma3:4b"]))
     monkeypatch.setattr(main, "_check_mongo", lambda uri: {"ok": True})
+    monkeypatch.setattr(main, "_check_tools", lambda: {"ok": True, "tools": 12})  # TS-E4-02
     res = client.get("/ready")
     assert res.status_code == 200 and res.json()["status"] == "ok"
     assert res.json()["checks"]["ollama"]["models"] == {"llama3.1:8b": True, "nomic-embed-text": True}

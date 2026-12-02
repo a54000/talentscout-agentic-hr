@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 52 | 4 | 0 | 34 | 4 | 94 |
+| 52 | 5 | 0 | 33 | 4 | 94 |
 
 ## Your actions (outside the backlog)
 
@@ -98,7 +98,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E1-11 Admin screen for TalentScout users**: To add and manage recruiters and delivery leads on screen, picking their ATS team member or clients from lists,, so that I do not need commands or ids. _(3 pts, owner: Claude, Jira TS-105)_
 - [x] **TS-E3-07 Approval screen for runs waiting at the gate**: To approve or reject a waiting shortlist or escalation on screen, with a reason,, so that runs do not stall and I stay accountable. _(3 pts, owner: Claude, Jira TS-102)_
 - [ ] **TS-E4-01 MCP server with recruitment tools** **[In progress]**: Recruitment capabilities exposed as MCP tools, so that any compliant agent can use them through one contract. _(5 pts, owner: Claude, Jira TS-48)_
-- [ ] **TS-E4-02 Agents consume tools via MCP client**: Agents to discover tools at runtime, so that adding a tool needs no agent code change. _(3 pts, owner: Claude, Jira TS-49)_
+- [ ] **TS-E4-02 Agents consume tools via MCP client** **[In progress]**: Agents to discover tools at runtime, so that adding a tool needs no agent code change. _(3 pts, owner: Claude, Jira TS-49)_
 - [ ] **TS-E4-03 Per-agent tool scopes**: Each agent limited to its tools, so that a compromised agent cannot act beyond its role. _(3 pts, owner: Claude, Jira TS-50)_
 - [ ] **TS-E4-04 Durable execution with MongoDB checkpointer**: An interrupted run to continue where it stopped, so that work and quota are not wasted. _(5 pts, owner: Claude, Jira TS-51)_
 - [ ] **TS-E5-04 Loop, time and token limits**: Hard limits, so that runaway agents cannot burn quota or time. _(3 pts, owner: Claude, Jira TS-56)_

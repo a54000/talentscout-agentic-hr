@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     app_db: str = "talentscout"
     # Run checkpoints (TS-E3-06): a SQLite file on the agents volume, so paused runs survive restarts.
     checkpoint_db: str = "/data/checkpoints/runs.sqlite"
+    # TS-E4-02: agents use tools only through the MCP tool server (same service token).
+    mcp_url: str = "http://mcp-tools:8100/mcp"
 
 
 @lru_cache

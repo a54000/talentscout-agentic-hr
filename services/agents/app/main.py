@@ -4,11 +4,13 @@ Sprint 2: health and the Requirement agent. Sprint 4 adds the LangGraph supervis
 (see docs/03-architecture/LLD.md).
 """
 
+import contextlib
 import hmac
 import logging
 from functools import lru_cache
 from typing import Annotated, Any
 
+import anyio
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,7 +22,34 @@ from app.llm.router import AllRoutesFailed, Router, router_from_settings
 from app.tools.parsers import JD_MAX_CHARS, ParseError
 
 log = logging.getLogger("talentscout.agents")
-app = FastAPI(title="TalentScout Agent Service", version="0.2.0", docs_url="/docs")
+
+
+@lru_cache
+def get_tools() -> Any:
+    """TS-E4-02: the agents' only way to tools: the MCP tool server."""
+    from app.mcp.client import McpTools
+
+    s = get_settings()
+    return McpTools(s.mcp_url, s.service_token)
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app_: FastAPI):
+    """TS-E4-02: discover the tools at start. A missing tool server is not fatal: runs that need it
+    pause until it is back, and /ready reports it."""
+    from app.mcp.client import ToolsUnavailable
+
+    try:
+        with anyio.fail_after(10):
+            app_.state.tools = await get_tools().alist()
+        log.info("discovered %d tools from the MCP tool server", len(app_.state.tools))
+    except (ToolsUnavailable, TimeoutError):
+        app_.state.tools = []
+        log.warning("MCP tool server not reachable at start; runs will pause until it is")
+    yield
+
+
+app = FastAPI(title="TalentScout Agent Service", version="0.2.0", docs_url="/docs", lifespan=lifespan)
 
 
 @lru_cache
@@ -90,6 +119,16 @@ def _check_mongo(uri: str) -> dict[str, Any]:
         client.close()
 
 
+def _check_tools() -> dict[str, Any]:
+    """TS-E4-02: the MCP tool server answers and lists its tools."""
+    from app.mcp.client import ToolsUnavailable
+
+    try:
+        return {"ok": True, "tools": len(get_tools().list())}
+    except ToolsUnavailable as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 @app.get("/ready")
 def ready() -> Any:
     """TS-E0-05: can this service do its work? Ollama on the Mac with both models, and MongoDB.
@@ -98,7 +137,7 @@ def ready() -> Any:
 
     s = get_settings()
     checks = {"ollama": _check_ollama(s.ollama_url, [s.local_model, s.embedding_model]),
-              "mongo": _check_mongo(s.mongodb_uri)}  # fmt: skip
+              "mongo": _check_mongo(s.mongodb_uri), "tools": _check_tools()}  # fmt: skip
     ok = all(c["ok"] for c in checks.values())
     return JSONResponse(
         {"status": "ok" if ok else "degraded", "checks": checks}, status_code=200 if ok else 503
@@ -180,15 +219,18 @@ class DecisionsBody(BaseModel):
 
 def _public_run(run: dict[str, Any]) -> dict[str, Any]:
     keys = ("_id", "requirementRef", "startedBy", "status", "plan", "pendingApproval", "escalation",
-            "iterations", "replans", "decision", "createdAt", "endedAt")  # fmt: skip
+            "iterations", "replans", "decision", "pauseReason", "createdAt", "endedAt")  # fmt: skip
     return {("runId" if k == "_id" else k): run.get(k) for k in keys}
 
 
 def _execute_in_background(run: dict[str, Any]) -> None:
     from app.agents.supervisor.runs import execute_run
+    from app.agents.supervisor.workers import default_workers
 
     try:
-        execute_run(run, get_run_repo(), checkpointer=get_checkpointer())
+        execute_run(
+            run, get_run_repo(), workers=default_workers(get_tools()), checkpointer=get_checkpointer()
+        )
     except Exception:  # recorded on the run as status failed with a `status` event; ids only in the log
         log.exception("run %s failed", run["_id"])
 
@@ -224,11 +266,33 @@ def supervisor_run_events(
 
 @app.get("/v1/runs", dependencies=[Depends(require_service_token)])
 def list_supervisor_runs(
-    status: str = Query(pattern=r"^(running|awaiting_approval|completed|failed)$"),
+    status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed)$"),
     limit: int = Query(default=200, ge=1, le=500),
 ) -> dict[str, Any]:
     """TS-E3-07: runs with a status, oldest first (the API filters them to the caller's scope)."""
     return {"items": [_public_run(r) for r in get_run_repo().list(status, limit)]}
+
+
+def _retry_in_background(run_id: str) -> None:
+    from app.agents.supervisor.runs import retry_run
+    from app.agents.supervisor.workers import default_workers
+
+    try:
+        retry_run(run_id, get_run_repo(), get_checkpointer(), workers=default_workers(get_tools()))
+    except Exception:
+        log.exception("retry of run %s failed", run_id)
+
+
+@app.post("/v1/runs/{run_id}/retry", dependencies=[Depends(require_service_token)], status_code=202)
+def retry_supervisor_run(run_id: str, background: BackgroundTasks) -> dict[str, Any]:
+    """TS-E4-02: continue a run that paused because the tool server was down."""
+    run = get_run_repo().get(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="run not found")
+    if run.get("status") != "paused":
+        raise HTTPException(status_code=409, detail=f"run is {run.get('status')}, not paused")
+    background.add_task(_retry_in_background, run_id)
+    return {**_public_run(run), "status": "running"}
 
 
 @app.get("/v1/runs/{run_id}", dependencies=[Depends(require_service_token)])

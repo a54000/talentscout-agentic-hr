@@ -159,6 +159,7 @@ services:
     environment:
       AGENTS_OLLAMA_URL: http://host.docker.internal:11434
       AGENTS_MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin   # audit events (TS-E1-06)
+      AGENTS_MCP_URL: http://mcp-tools:8100/mcp   # TS-E4-02: agents use tools only through the MCP server
     extra_hosts: ["host.docker.internal:host-gateway"]
     # TS-E3-06: run checkpoints (SQLite) on a volume, so a run waiting for a recruiter survives restarts.
     volumes: ["agents-checkpoints:/data/checkpoints"]
@@ -166,6 +167,27 @@ services:
     depends_on:
       mongo-setup: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      # Started first so the agents discover the tools; if it stops later, runs pause until it is back.
+      mcp-tools: { condition: service_healthy }
+
+  # TS-E4-01/02: the recruitment tool catalogue over MCP (streamable HTTP, service token required).
+  # Same image as the agents; reads TalentScout's MongoDB, never the ATS. Internal only: no port.
+  mcp-tools:
+    build: ./services/agents
+    command: ["python", "-m", "app.mcp.server", "--http"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AGENTS_MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz')"]
+      interval: 30s
+      timeout: 3s
+      start_period: 20s
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    restart: unless-stopped
 
   # TS-EA-08: reads the ATS through the SELECT-only talentscout_reader role and syncs into MongoDB
   # every 5 minutes. Create the role first (runbook section J), then:

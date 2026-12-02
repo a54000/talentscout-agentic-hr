@@ -246,15 +246,45 @@ def execute_run(
         "qualified": 0,
     }
     config = {"configurable": {"thread_id": run["threadId"]}}
-    log = EventLog(repo, run)
+    return _drive(run, graph, initial, config, EventLog(repo, run), repo)
+
+
+def _drive(run: dict[str, Any], graph: Any, payload: Any, config: dict[str, Any], log: EventLog,
+           repo: RunRepo) -> dict[str, Any]:  # fmt: skip
+    """Stream until the end or the gate. Tool server down (TS-E4-02): the run pauses with the reason,
+    its checkpoint intact, and `retry_run` continues it; any other error fails the run."""
+    from app.mcp.client import ToolsUnavailable
+
     try:
-        _stream(graph, initial, config, log, repo)
+        _stream(graph, payload, config, log, repo)
+    except ToolsUnavailable as exc:
+        reason = f"Paused: the tool server is not reachable ({exc}). Retry when it is back."
+        run.update(status="paused", pauseReason=reason)
+        log.emit("status", status="paused", reason=reason)
+        repo.save(run)
+        return run
     except Exception as exc:
         run.update(status="failed", endedAt=datetime.now(UTC), error=type(exc).__name__)
         log.emit("status", status="failed", error=type(exc).__name__)
         repo.save(run)
         raise
+    run.pop("pauseReason", None)
     return _close(run, graph, config, log, repo)
+
+
+def retry_run(run_id: str, repo: RunRepo, checkpointer: Any, workers: dict | None = None) -> dict[str, Any]:
+    """Continue a paused run from its last checkpoint (the step that could not reach its tools)."""
+    run = repo.get(run_id)
+    if not run:
+        raise RunNotFound(run_id)
+    if run.get("status") != "paused":
+        raise RunNotWaiting(f"run {run_id} is {run.get('status')}, not paused")
+    run.update(status="running", pauseReason=None)
+    repo.save(run)
+    graph = build_graph(workers, checkpointer)
+    return _drive(
+        run, graph, None, {"configurable": {"thread_id": run["threadId"]}}, EventLog(repo, run), repo
+    )
 
 
 def start_run(
