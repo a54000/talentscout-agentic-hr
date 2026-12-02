@@ -1632,9 +1632,9 @@
     {
       "id": "TS-E8-02",
       "epic": "E8",
-      "sprint": 5,
+      "sprint": null,
       "points": 3,
-      "status": "todo",
+      "status": "deferred",
       "owner": "Claude",
       "fr": [
         "FR-VER-7"
@@ -1645,7 +1645,8 @@
         "Given a STOP reply on any channel, then the candidate is opted out on all channels and gets one confirmation",
         "Given an opted-out candidate, then drafting and sending refuse them"
       ],
-      "jira": "TS-84"
+      "jira": "TS-84",
+      "note": "Removed from scope by the PO on 2026-12-02: not required (no WhatsApp channel; TS-E8-01 also removed)."
     },
     {
       "id": "TS-E8-03",
