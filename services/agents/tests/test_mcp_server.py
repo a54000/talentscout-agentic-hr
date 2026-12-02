@@ -55,10 +55,24 @@ CAND = {
 }
 
 
+@pytest.fixture(autouse=True)
+def every_scope(monkeypatch):
+    """These tests exercise the whole catalogue; per-agent scopes are tested in test_mcp_scopes.py."""
+    from app.mcp.catalogue import AGENT_SCOPES
+
+    monkeypatch.setitem(AGENT_SCOPES, "test-all", frozenset(t.scope for t in CATALOGUE))
+
+
+def everything():
+    return {"agent": "test-all"}
+
+
 def run(fn):
     async def go():
         backend = MemoryBackend({"ats:7": REQ}, {"ats:1": CAND})
-        async with create_connected_server_and_client_session(build_server(backend)) as client:
+        async with create_connected_server_and_client_session(
+            build_server(backend, caller=everything)
+        ) as client:
             return await fn(client)
 
     return anyio.run(go)
@@ -168,7 +182,7 @@ def test_nothing_is_written_on_an_error():
     before = json.dumps([backend.requirements, backend.candidates], sort_keys=True)
 
     async def go():
-        async with create_connected_server_and_client_session(build_server(backend)) as c:
+        async with create_connected_server_and_client_session(build_server(backend, caller=everything)) as c:
             await c.call_tool("memory.save_feedback", {"requirementRef": "ats:7", "text": "x"})
             await c.call_tool("shortlist.finalise", {"approvalId": "", "runId": "bad", "candidateRefs": []})
 

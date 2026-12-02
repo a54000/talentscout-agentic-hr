@@ -43,9 +43,11 @@ def tool_server():
 
 
 def test_the_agents_discover_the_catalogue_and_call_a_tool(tool_server):
-    tools = McpTools(tool_server, TOKEN)
+    tools = McpTools(tool_server, TOKEN, agent="supervisor")
     listed = {t["name"]: t for t in tools.list()}
-    assert len(listed) == 12 and listed["requirement.get"]["scope"] == "requirements:read"
+    # The supervisor's session (TS-E4-03): its 10 tools, not policy.check or memory.search_feedback.
+    assert len(listed) == 10 and "policy.check" not in listed
+    assert listed["requirement.get"]["scope"] == "requirements:read"
     assert listed["shortlist.finalise"]["sideEffecting"] is True
     req = tools.call("requirement.get", {"requirementRef": "ats:7"})
     assert req["constraints"]["mandatorySkills"] == ["AWS", "Terraform"]

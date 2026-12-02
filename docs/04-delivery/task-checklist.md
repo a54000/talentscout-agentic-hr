@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 52 | 5 | 0 | 33 | 4 | 94 |
+| 52 | 6 | 0 | 32 | 4 | 94 |
 
 ## Your actions (outside the backlog)
 
@@ -99,7 +99,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E3-07 Approval screen for runs waiting at the gate**: To approve or reject a waiting shortlist or escalation on screen, with a reason,, so that runs do not stall and I stay accountable. _(3 pts, owner: Claude, Jira TS-102)_
 - [ ] **TS-E4-01 MCP server with recruitment tools** **[In progress]**: Recruitment capabilities exposed as MCP tools, so that any compliant agent can use them through one contract. _(5 pts, owner: Claude, Jira TS-48)_
 - [ ] **TS-E4-02 Agents consume tools via MCP client** **[In progress]**: Agents to discover tools at runtime, so that adding a tool needs no agent code change. _(3 pts, owner: Claude, Jira TS-49)_
-- [ ] **TS-E4-03 Per-agent tool scopes**: Each agent limited to its tools, so that a compromised agent cannot act beyond its role. _(3 pts, owner: Claude, Jira TS-50)_
+- [ ] **TS-E4-03 Per-agent tool scopes** **[In progress]**: Each agent limited to its tools, so that a compromised agent cannot act beyond its role. _(3 pts, owner: Claude, Jira TS-50)_
 - [ ] **TS-E4-04 Durable execution with MongoDB checkpointer**: An interrupted run to continue where it stopped, so that work and quota are not wasted. _(5 pts, owner: Claude, Jira TS-51)_
 - [ ] **TS-E5-04 Loop, time and token limits**: Hard limits, so that runaway agents cannot burn quota or time. _(3 pts, owner: Claude, Jira TS-56)_
 - [ ] **TS-E5-05 Approval-token gate on side-effecting tools**: Side-effecting tools to be impossible to run without approval, so that there are zero unauthorised actions. _(3 pts, owner: Claude, Jira TS-57)_

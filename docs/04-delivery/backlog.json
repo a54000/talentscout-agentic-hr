@@ -1180,7 +1180,7 @@
       "ac": [
         "Given the Sourcing agent session, when it calls shortlist.finalise, then the call is denied and a guardrail_block audit event is written"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-50"
     },

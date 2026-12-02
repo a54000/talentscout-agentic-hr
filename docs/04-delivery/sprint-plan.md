@@ -128,7 +128,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E3-07 | Approval screen for runs waiting at the gate | 3 | Done |
 | TS-E4-01 | MCP server with recruitment tools | 5 | In progress |
 | TS-E4-02 | Agents consume tools via MCP client | 3 | In progress |
-| TS-E4-03 | Per-agent tool scopes | 3 | To do |
+| TS-E4-03 | Per-agent tool scopes | 3 | In progress |
 | TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | To do |
 | TS-E5-04 | Loop, time and token limits | 3 | To do |
 | TS-E5-05 | Approval-token gate on side-effecting tools | 3 | To do |
