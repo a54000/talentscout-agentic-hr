@@ -121,6 +121,21 @@ export function runsRouter(
     res.status(201).json(run);
   });
 
+  // TS-E3-07: runs waiting for a decision, in the caller's scope, oldest first, with the requirement.
+  router.get("/", async (req, res) => {
+    const { status } = z.object({ status: z.literal("awaiting_approval") }).parse(req.query);
+    const all = await runs.list(status);
+    const refs = new Map<string, { title: string; client: string } | null>();
+    for (const ref of new Set(all.map((r) => r.requirementRef))) {
+      const r = await requirements.get(atsId(ref), requirementScope(req.user!));
+      refs.set(ref, r ? { title: r.title, client: r.client } : null);
+    }
+    const items = all
+      .filter((r) => refs.get(r.requirementRef))
+      .map((r) => ({ ...r, requirement: refs.get(r.requirementRef) }));
+    res.json({ items });
+  });
+
   router.get("/:runId", async (req, res) => {
     const { runId } = RunParam.parse(req.params);
     const run = await runs.get(runId);

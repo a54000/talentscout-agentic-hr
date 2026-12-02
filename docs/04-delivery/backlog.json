@@ -1130,7 +1130,7 @@
         "Given a waiting run, when I approve or reject each item, then a rejection needs a reason, the decision is sent and the live run view shows the run resuming",
         "Given a delivery lead, then the screen is read-only (decisions are 403 in the API)"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-102",
       "note": "Added at the Sprint 5 review (2026-12-02): the gate (TS-E3-06) works through the API only."

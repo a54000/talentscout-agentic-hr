@@ -6,6 +6,7 @@ import { Login } from "./Login";
 import { RequirementDetail } from "./RequirementDetail";
 import { RequirementList } from "./RequirementList";
 import { RunLive } from "./RunLive";
+import { RunsWaiting } from "./RunsWaiting";
 import { Scorecard } from "./Scorecard";
 import { type ServiceStatus, useHealth } from "./useHealth";
 
@@ -18,11 +19,12 @@ interface Route {
   runId?: string;
 }
 
-/** Hash routes: #/requirements[/<atsId>], #/audits[/<candidate atsId>], #/scorecard, #/runs/<runId>. */
+/** Hash routes: #/requirements[/<atsId>], #/audits[/<candidate atsId>], #/scorecard, #/runs[/<runId>]. */
 function useRoute(): [Route, (view: View, id?: number | null) => void] {
   const read = (): Route => {
     const run = /^#\/runs\/(run_\d{14}_[0-9a-f]{8})$/.exec(window.location.hash);
     if (run) return { view: "runs", id: null, runId: run[1] };
+    if (window.location.hash === "#/runs") return { view: "runs", id: null };
     const m = /^#\/(requirements|audits|scorecard)(?:\/(\d+))?$/.exec(window.location.hash);
     return m ? { view: m[1] as View, id: m[2] ? Number(m[2]) : null } : { view: "requirements", id: null };
   };
@@ -35,7 +37,7 @@ function useRoute(): [Route, (view: View, id?: number | null) => void] {
   return [route, (view, id = null) => (window.location.hash = id === null ? `#/${view}` : `#/${view}/${id}`)];
 }
 
-const TABS: [View, string][] = [["requirements", "Requirements"], ["audits", "Review queue"], ["scorecard", "Scorecard"]];
+const TABS: [View, string][] = [["requirements", "Requirements"], ["audits", "Review queue"], ["scorecard", "Scorecard"], ["runs", "Runs"]];
 
 export function App({ fetcher }: { fetcher?: typeof fetch }) {
   const api = useMemo(() => new Api(fetcher), [fetcher]);
@@ -81,7 +83,8 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
             (id === null ? <AuditQueue api={api} open={(n) => go("audits", n)} />
               : <AuditDetail api={api} id={id} back={() => go("audits")} />)}
           {view === "scorecard" && <Scorecard api={api} />}
-          {view === "runs" && runId && <RunLive key={runId} api={api} runId={runId} back={() => window.history.back()} />}
+          {view === "runs" && runId && <RunLive key={runId} api={api} runId={runId} back={() => go("runs")} />}
+          {view === "runs" && !runId && <RunsWaiting api={api} open={(r) => (window.location.hash = `#/runs/${r}`)} />}
         </>
       )}
     </main>
