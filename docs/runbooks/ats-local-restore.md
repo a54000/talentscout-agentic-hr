@@ -604,5 +604,27 @@ The full procedure (identity check, the ATS deletion, confirming to the person) 
 
 Retention needs nothing from you: the connector erases TalentScout's copy 12 months after a candidate's last ATS activity (`AGENTS_RETENTION_DAYS`) and logs `retention purged N candidate(s)`.
 
+## Q. The verification mailbox (TS-E8-04)
+Verification emails go out from one mailbox HR Guru chooses (for example a Google Workspace or Microsoft 365 account used only for this), sent by the `mcp-tools` container over SMTP with TLS. Until it is set, approved batches wait and nothing is sent.
+
+1. In the mailbox's settings, create an **app password** (with two-step verification on). Note the SMTP host and port (Google: `smtp.gmail.com`, 587; Microsoft 365: `smtp.office365.com`, 587).
+2. Add the settings to the root `.env` (the password is generated elsewhere, so paste it at the prompt `env_add.sh` gives; never in chat):
+   ```bash
+   ops/dev/env_add.sh AGENTS_SMTP_HOST smtp.gmail.com
+   ```
+   ```bash
+   ops/dev/env_add.sh AGENTS_SMTP_USER verify@yourdomain
+   ```
+   ```bash
+   ops/dev/env_add.sh AGENTS_MAIL_FROM verify@yourdomain
+   ```
+   ```bash
+   ops/dev/env_add.sh AGENTS_SMTP_PASSWORD
+   ```
+3. Restart the tool server: `docker compose up -d mcp-tools`.
+4. Check with one approved batch of synthetic test records only, sent to your own address first.
+
+Limits: 30 emails an hour and 150 a day (`AGENTS_MAIL_PER_HOUR`, `AGENTS_MAIL_PER_DAY`); the rest wait and go in the next rounds (every 5 minutes).
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.

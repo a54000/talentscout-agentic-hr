@@ -3,17 +3,22 @@
 # file without a final newline was glued onto the tunnel token, and the ATS went offline).
 #   ops/dev/env_add.sh NAME VALUE          # e.g. ops/dev/env_add.sh MONGO_HOSTNAME 1a2b3c4d5e6f
 #   ops/dev/env_add.sh NAME --random N     # a random secret of N bytes (hex), never shown
+#   ops/dev/env_add.sh NAME                # asks for the value without echoing it (passwords: kept out of shell history)
 # Always starts on a new line, refuses a NAME that is already set, and never prints the value.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ENV_FILE=".env"
 
 name="${1:-}"
-if [[ ! "$name" =~ ^[A-Z][A-Z0-9_]*$ ]] || [ $# -lt 2 ]; then
-  echo "usage: ops/dev/env_add.sh NAME VALUE | NAME --random BYTES" >&2
+if [[ ! "$name" =~ ^[A-Z][A-Z0-9_]*$ ]]; then
+  echo "usage: ops/dev/env_add.sh NAME [VALUE | --random BYTES]" >&2
   exit 2
 fi
-if [ "$2" = "--random" ]; then
+if [ $# -lt 2 ]; then
+  read -r -s -p "value for $name (not shown): " value
+  echo
+  if [ -z "$value" ]; then echo "no value given: nothing changed" >&2; exit 2; fi
+elif [ "$2" = "--random" ]; then
   value="$(openssl rand -hex "${3:-24}")"
 else
   value="$2"
