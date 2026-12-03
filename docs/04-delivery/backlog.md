@@ -13,9 +13,9 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 | E5 | Responsible AI and LLMOps | 9 | 31 |
 | E6 | Interoperability, delivery and pilot | 7 | 27 |
 | E7 | Submission quality audit | 9 | 29 |
-| E8 | Candidate verification | 8 | 34 |
+| E8 | Candidate verification | 9 | 36 |
 | E9 | Client pitches and drives | 4 | 13 |
-| **Total** | | **94** | **340** |
+| **Total** | | **95** | **342** |
 
 ## E0: Inception and platform
 
@@ -948,7 +948,7 @@ Acceptance criteria:
 - Given a versioned template, then each draft fills role, client or industry, location and the recruiter-entered CTC, ECTC and notice
 - Given an unapproved batch, then nothing is sent
 
-### TS-E8-04: message.send tool with approval token, rate limits and email fallback  (5 pts, Sprint 7, To do, Jira TS-86)
+### TS-E8-04: message.send tool (email) with approval token and rate limits  (5 pts, Sprint 7, To do, Jira TS-86)
 
 *As a security owner I want sending to be impossible without an approval token so that no candidate is contacted without a named approver.*
 
@@ -956,18 +956,18 @@ Traces to: FR-VER-3, FR-VER-6
 
 Acceptance criteria:
 - Given a send without a valid approval token, then the tool refuses and logs the attempt (KPI-5 = 0)
-- Given more than 30 messages per hour on a channel, then the rest are queued
-- Given the WhatsApp relay is down, then the batch switches to email and the admin is alerted
+- Given more than 30 emails in an hour (or 150 in a day), then the rest are queued
+- Given a send that repeats an idempotency key (a resumed run), then no second email goes out
 
-### TS-E8-05: Reply capture from WhatsApp and email  (3 pts, Sprint 7, To do, Jira TS-87)
+### TS-E8-05: Reply capture from email  (3 pts, Sprint 7, To do, Jira TS-87)
 
 *As a delivery lead I want candidate replies collected automatically so that I do not chase them by hand.*
 
 Traces to: FR-VER-5
 
 Acceptance criteria:
-- Given a WhatsApp or email reply, then it is linked to the right verification message within 10 minutes
-- Given a bounced email or invalid number, then the outcome is unreachable
+- Given an email reply, then it is linked to the right verification message within 10 minutes
+- Given a bounced email, then the outcome is unreachable
 
 ### TS-E8-06: Local reply classification and outcome comparison  (5 pts, Sprint 7, To do, Jira TS-88)
 
@@ -988,7 +988,7 @@ Acceptance criteria:
 Traces to: FR-VER-10, FR-VER-11
 
 Acceptance criteria:
-- Given no WhatsApp reply in 48 h, then exactly one email follow-up is sent; after a further 72 h the outcome is no_response
+- Given no reply in 72 h, then exactly one email follow-up is sent; after a further 72 h the outcome is no_response
 - Given not_contacted or wrong_role, then the lead sees the message, the reply and the recruiter's entry side by side and records a decision with a reason
 - Given any outcome, then no automatic action is taken against the recruiter (BR-11)
 
@@ -1000,6 +1000,17 @@ Traces to: FR-VER-12
 
 Acceptance criteria:
 - Given the synthetic reply set (incl. Hinglish, partial answers and injection attempts), then outcome accuracy is reported in CI and gates prompt changes
+
+### TS-E8-09: Email opt-out: STOP ends all verification messages  (2 pts, Sprint 7, To do, Jira TS-106)
+
+*As a candidate I want to reply STOP (or use the unsubscribe link) so that TalentScout never contacts me again.*
+
+Traces to: FR-VER-7, NFR-2
+
+Acceptance criteria:
+- Given a reply whose first word is STOP (any case), or a click on the unsubscribe link in a verification email, then the candidate is opted out and gets exactly one confirmation email
+- Given an opted-out candidate, then batch drafting leaves them out and message.send refuses them (and logs the attempt)
+- Given an opt-out, then it is kept as a hashed contact (no plain email) so it survives re-imports from the ATS
 
 ## E9: Client pitches and drives
 

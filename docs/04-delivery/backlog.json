@@ -52,10 +52,10 @@
     },
     {
       "id": 7,
-      "name": "Sprint 7 - Candidate verification (UC-003)",
+      "name": "Sprint 7 - Candidate verification by email (UC-003)",
       "start": "2027-03-15",
       "end": "2027-03-26",
-      "goal": "Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off."
+      "goal": "Leads approve verification batches; emails go out within rate limits; STOP opts a candidate out; replies are classified locally and compared with recruiter entries; one follow-up and escalations work; DPDP pack ready for sign-off."
     },
     {
       "id": 8,
@@ -1766,14 +1766,15 @@
         "FR-VER-3",
         "FR-VER-6"
       ],
-      "title": "message.send tool with approval token, rate limits and email fallback",
+      "title": "message.send tool (email) with approval token and rate limits",
       "story": "As a security owner I want sending to be impossible without an approval token so that no candidate is contacted without a named approver.",
       "ac": [
         "Given a send without a valid approval token, then the tool refuses and logs the attempt (KPI-5 = 0)",
-        "Given more than 30 messages per hour on a channel, then the rest are queued",
-        "Given the WhatsApp relay is down, then the batch switches to email and the admin is alerted"
+        "Given more than 30 emails in an hour (or 150 in a day), then the rest are queued",
+        "Given a send that repeats an idempotency key (a resumed run), then no second email goes out"
       ],
-      "jira": "TS-86"
+      "jira": "TS-86",
+      "note": "Email only (PO decision 2026-12-03: WhatsApp out of scope)."
     },
     {
       "id": "TS-E8-05",
@@ -1785,13 +1786,14 @@
       "fr": [
         "FR-VER-5"
       ],
-      "title": "Reply capture from WhatsApp and email",
+      "title": "Reply capture from email",
       "story": "As a delivery lead I want candidate replies collected automatically so that I do not chase them by hand.",
       "ac": [
-        "Given a WhatsApp or email reply, then it is linked to the right verification message within 10 minutes",
-        "Given a bounced email or invalid number, then the outcome is unreachable"
+        "Given an email reply, then it is linked to the right verification message within 10 minutes",
+        "Given a bounced email, then the outcome is unreachable"
       ],
-      "jira": "TS-87"
+      "jira": "TS-87",
+      "note": "Email only (PO decision 2026-12-03: WhatsApp out of scope)."
     },
     {
       "id": "TS-E8-06",
@@ -1828,11 +1830,12 @@
       "title": "Follow-up replanning, escalation and results view",
       "story": "As a delivery lead I want unanswered candidates followed up once and possible false submissions escalated with evidence so that I can decide fairly.",
       "ac": [
-        "Given no WhatsApp reply in 48 h, then exactly one email follow-up is sent; after a further 72 h the outcome is no_response",
+        "Given no reply in 72 h, then exactly one email follow-up is sent; after a further 72 h the outcome is no_response",
         "Given not_contacted or wrong_role, then the lead sees the message, the reply and the recruiter's entry side by side and records a decision with a reason",
         "Given any outcome, then no automatic action is taken against the recruiter (BR-11)"
       ],
-      "jira": "TS-89"
+      "jira": "TS-89",
+      "note": "Email only (PO decision 2026-12-03: WhatsApp out of scope)."
     },
     {
       "id": "TS-E8-08",
@@ -1850,6 +1853,27 @@
         "Given the synthetic reply set (incl. Hinglish, partial answers and injection attempts), then outcome accuracy is reported in CI and gates prompt changes"
       ],
       "jira": "TS-90"
+    },
+    {
+      "id": "TS-E8-09",
+      "epic": "E8",
+      "sprint": 7,
+      "points": 2,
+      "fr": [
+        "FR-VER-7",
+        "NFR-2"
+      ],
+      "title": "Email opt-out: STOP ends all verification messages",
+      "story": "As a candidate I want to reply STOP (or use the unsubscribe link) so that TalentScout never contacts me again.",
+      "ac": [
+        "Given a reply whose first word is STOP (any case), or a click on the unsubscribe link in a verification email, then the candidate is opted out and gets exactly one confirmation email",
+        "Given an opted-out candidate, then batch drafting leaves them out and message.send refuses them (and logs the attempt)",
+        "Given an opt-out, then it is kept as a hashed contact (no plain email) so it survives re-imports from the ATS"
+      ],
+      "status": "todo",
+      "owner": "Claude",
+      "jira": "TS-106",
+      "note": "PO decision 2026-12-03: verification by email only, with an opt-out (replaces TS-E8-02)."
     },
     {
       "id": "TS-E9-01",
