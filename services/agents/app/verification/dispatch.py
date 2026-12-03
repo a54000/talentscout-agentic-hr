@@ -55,8 +55,13 @@ def dispatch_batch(store: Any, tools: Any, batch_id: str) -> dict[str, int]:
     return counts
 
 
-def dispatch_pending(store: Any, tools: Any) -> int:
-    """One round over every approved batch that still has messages to send."""
+def dispatch_pending(store: Any, tools: Any, mailer: Any = None) -> int:
+    """One round over every approved batch that still has messages to send, and any opt-out
+    confirmation that could not go out at the time (TS-E8-09)."""
+    if mailer is not None:
+        from app.verification.optout import retry_confirmations
+
+        retry_confirmations(store, mailer)
     rounds = 0
     for batch in store.recent_batches(50):
         if batch.get("status") == "approved":

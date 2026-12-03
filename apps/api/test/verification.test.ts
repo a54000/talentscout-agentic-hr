@@ -20,7 +20,7 @@ let created: (string[] | null)[];
 let approved: string[];
 
 const batch = (id: string, refs: string[] | null, status = "draft"): Batch => ({
-  batchId: id, weekStart: "2026-12-07", status, createdBy: "u", createdAt: "2026-12-08T09:00:00Z", templateVersion: "verify-email@1",
+  batchId: id, weekStart: "2026-12-07", status, createdBy: "u", createdAt: "2026-12-08T09:00:00Z", templateVersion: "verify-email@2",
   counts: { messages: 2, flagged: 1, sample: 1, leftOut: {} }, requirementRefs: refs,
   messages: [{ messageId: "vm_1", submissionRef: "ats:1", requirementRef: "ats:7", ownerKey: "tm:12", reason: "flagged",
     to: "person1@example.com", subject: "s", body: "b", status }],

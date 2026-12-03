@@ -102,7 +102,16 @@ def _notice(sub: dict[str, Any]) -> str:
     return f"{days} days" if isinstance(days, int | float) else MISSING
 
 
-def draft(sub: dict[str, Any], req: dict[str, Any], reference: str) -> dict[str, str]:
+def _unsubscribe_line(message_id: str | None) -> str:
+    from app.verification.optout import unsubscribe_url
+
+    url = unsubscribe_url(message_id) if message_id else None
+    return f"\nOr unsubscribe with this link: {url}" if url else ""
+
+
+def draft(
+    sub: dict[str, Any], req: dict[str, Any], reference: str, message_id: str | None = None
+) -> dict[str, str]:
     """Fill the template. Values are the recruiter's entries, so the candidate confirms or corrects them."""
     name = str(((sub.get("pii") or {}).get("name")) or "").strip()
     locations = ((req.get("constraints") or {}).get("locations")) or []
@@ -115,6 +124,7 @@ def draft(sub: dict[str, Any], req: dict[str, Any], reference: str) -> dict[str,
         "ectc": _lpa(sub.get("expectedCtcLpa")),
         "notice": _notice(sub),
         "reference": reference,
+        "unsubscribe": _unsubscribe_line(message_id),  # TS-E8-09
     }
     return {"subject": TEMPLATE["subject"].format(**values), "body": TEMPLATE["body"].format(**values)}
 
@@ -157,7 +167,7 @@ def build_batch(
         if ref not in requirements:
             requirements[ref] = store.requirement(ref) or {}
         message_id = f"vm_{uuid.uuid4().hex[:16]}"
-        text = draft(sub, requirements[ref], reference=message_id[3:11].upper())
+        text = draft(sub, requirements[ref], reference=message_id[3:11].upper(), message_id=message_id)
         audit = audits.get(sub["externalRef"]) or {}
         messages.append({
             "_id": message_id, "batchId": batch_id, "submissionRef": sub["externalRef"],

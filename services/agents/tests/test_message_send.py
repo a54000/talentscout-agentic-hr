@@ -94,12 +94,13 @@ def test_draft_or_opted_out_messages_are_refused():
     with pytest.raises(ToolCallFailed) as err:
         send(b)
     assert err.value.code == "not_approved"
-    b = backend()
+    b, sink = backend(), MemoryAuditSink()
     b.opted_out.add("person1@example.com")
     with pytest.raises(ToolCallFailed) as err:
-        send(b)
+        send(b, sink=sink)
     assert err.value.code == "opted_out" and b.messages["vm_0000000000000001"]["status"] == "opted_out"
     assert b.outbox == []
+    assert [e["data"]["reason"] for e in sink.events] == ["opted_out"]  # TS-E8-09: the attempt is logged
 
 
 def test_over_30_an_hour_the_rest_are_queued_and_go_out_later(monkeypatch):

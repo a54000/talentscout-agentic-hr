@@ -621,10 +621,24 @@ Verification emails go out from one mailbox HR Guru chooses (for example a Googl
    ```bash
    ops/dev/env_add.sh AGENTS_SMTP_PASSWORD
    ```
-3. Restart the tool server: `docker compose up -d mcp-tools`.
+3. Restart the tool server and the agents service (which sends opt-out confirmations): `docker compose up -d mcp-tools agents`.
 4. Check with one approved batch of synthetic test records only, sent to your own address first.
 
 Limits: 30 emails an hour and 150 a day (`AGENTS_MAIL_PER_HOUR`, `AGENTS_MAIL_PER_DAY`); the rest wait and go in the next rounds (every 5 minutes).
+
+### Q1. The unsubscribe link (TS-E8-09, optional)
+Without it, candidates opt out by replying STOP (every email says so, and mail clients show an Unsubscribe button that writes that reply). To add a link as well:
+
+1. Publish **only** the path `/api/v1/unsubscribe` of the TalentScout API on a public https hostname (for example a Cloudflare Tunnel public hostname `talentscout.hrgp.in` with a path rule `^/api/v1/unsubscribe`, service `http://api:4000`). Nothing else of TalentScout should be public.
+2. Add the settings (the secret is random and never shown):
+   ```bash
+   ops/dev/env_add.sh AGENTS_UNSUBSCRIBE_BASE_URL https://talentscout.hrgp.in/api/v1/unsubscribe
+   ```
+   ```bash
+   ops/dev/env_add.sh AGENTS_UNSUBSCRIBE_SECRET --random 32
+   ```
+3. Restart: `docker compose up -d agents mcp-tools`. Batches drafted from then on carry the link.
+4. Opt-outs are in MongoDB `opt_outs` as hashes only. To check whether an address is opted out, hash it locally (`printf %s "person@example.com" | tr A-Z a-z | shasum -a 256`) and look up that `_id`.
 
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.

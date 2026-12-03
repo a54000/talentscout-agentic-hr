@@ -77,6 +77,33 @@ class MongoVerificationStore:
     def save_approval(self, approval: dict[str, Any]) -> None:
         self.db["approvals"].insert_one(dict(approval))
 
+    # TS-E8-09: opt-outs, keyed by the address hash (never the address)
+    def message(self, message_id: str) -> dict[str, Any] | None:
+        return self.db["verification_messages"].find_one({"_id": {"$eq": message_id}})
+
+    def add_opt_out(self, record: dict[str, Any]) -> bool:
+        from pymongo.errors import DuplicateKeyError
+
+        try:
+            self.db["opt_outs"].insert_one(dict(record))
+        except DuplicateKeyError:
+            return False
+        return True
+
+    def cancel_unsent(self, to: str) -> int:
+        res = self.db["verification_messages"].update_many(
+            {"to": {"$eq": to.strip().lower()}, "status": {"$in": ["draft", "approved", "queued"]}},
+            {"$set": {"status": "opted_out"}},
+        )
+        return int(res.modified_count)
+
+    def set_opt_out(self, key: str, fields: dict[str, Any]) -> None:
+        self.db["opt_outs"].update_one({"_id": {"$eq": key}}, {"$set": fields})
+
+    def pending_confirmations(self) -> list[dict[str, Any]]:
+        rows = self.db["opt_outs"].find({"confirmation": "pending"}, {"_id": 1, "messageId": 1})
+        return list(rows.limit(50))
+
 
 class MemoryVerificationStore:
     def __init__(self, submissions=None, audits=None, requirements=None, opted_out=None, erased=None) -> None:
@@ -86,6 +113,7 @@ class MemoryVerificationStore:
         self.batches: dict[str, dict] = {}
         self.msgs: dict[str, dict] = {}
         self.approvals: list[dict] = []
+        self.opt_out_records: dict[str, dict] = {}
 
     def submissions_created(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
         lo, hi = start.strftime(ATS_TIME), end.strftime(ATS_TIME)
@@ -135,3 +163,27 @@ class MemoryVerificationStore:
 
     def save_approval(self, approval) -> None:
         self.approvals.append(dict(approval))
+
+    def message(self, message_id):
+        m = self.msgs.get(message_id)
+        return dict(m) if m else None
+
+    def add_opt_out(self, record) -> bool:
+        if record["_id"] in self._opted_out:
+            return False
+        self._opted_out.add(record["_id"])
+        self.opt_out_records[record["_id"]] = dict(record)
+        return True
+
+    def cancel_unsent(self, to) -> int:
+        n = 0
+        for m in self.msgs.values():
+            if m["to"] == to.strip().lower() and m["status"] in ("draft", "approved", "queued"):
+                m["status"], n = "opted_out", n + 1
+        return n
+
+    def set_opt_out(self, key, fields) -> None:
+        self.opt_out_records[key].update(fields)
+
+    def pending_confirmations(self):
+        return [dict(r) for r in self.opt_out_records.values() if r.get("confirmation") == "pending"]
