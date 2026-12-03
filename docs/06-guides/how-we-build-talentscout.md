@@ -1,6 +1,6 @@
 # How We Build TalentScout
 
-A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-11-30** (end of day): Sprints 0–4 are complete. The **submission quality audit (UC-002)** runs live on the Mac from the ATS through the connector, CV parsing and the audit checks to a lead review queue and recruiter scorecards, measured on labelled data with the real local model. The UC-001 agent graph skeleton is built. 42 of 89 stories (147 of 326 points) are done, about 9 weeks ahead of the plan.
+A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-12-03**: Sprints 0–6 are complete. The **submission quality audit (UC-002)** runs live on the Mac, now evidence-checked by a Quality agent, fair to sourcers, and aware of open client questions. The **UC-001 agent graph** runs with an approval gate, a live view, hard limits and crash recovery, and its agents reach tools only through an MCP server with per-agent scopes and approval tokens. Sprint 7 (candidate verification by email, UC-003) is planned. 60 of 91 stories (207 of 329 points) are done, about 13 weeks ahead of the plan; 4 stories were removed from scope.
 
 Contents:
 1. [What we are building](#1-what-we-are-building)
@@ -75,7 +75,11 @@ TalentScout:  ATS connector (every 5 min): sync → CV parse → audit → embed
                                                  │
                                    Models: local Ollama (llama3.1:8b, nomic-embed-text) for anything with
                                    candidate data; free cloud tiers only for JDs and synthetic data
-              Planned: LangGraph supervisor (UC-001), MCP tool server, Redis queues, Langfuse traces
+                                                 │  LangGraph supervisor (UC-001): plan → workers → approval gate
+                                                 ▼
+                                   MCP tool server (mcp-tools): 12 recruitment tools, per-agent scopes,
+                                   approval tokens, idempotency keys; never returns contact details
+              Planned: Redis queues, Langfuse traces
 ```
 
 Key decisions are recorded as ADRs (architecture decision records):
@@ -92,7 +96,7 @@ Key decisions are recorded as ADRs (architecture decision records):
 | [0008](../03-architecture/adr/0008-candidate-verification-outreach.md) | Verification messages go only through the ATS's own channels, each batch approved by a lead |
 | [0009](../03-architecture/adr/0009-ats-parser-reuse.md) | Reuse the ATS JD and CV parsers as a vendored library behind `jd.parse` / `resume.parse`, with a quality floor in CI |
 
-ADR-0004 has an addendum from the model spike: **`llama3.1:8b`** is the default local model (best valid-JSON rate and recall on the Mac), and `nomic-embed-text` (768 dimensions) the embedding model.
+ADR-0002 has two addenda: run checkpoints live in SQLite on a volume (the MongoDB saver pulls in the whole LangChain stack), and the MCP SDK is pinned to 1.30.0 (2.x rewrote its server API). ADR-0004 has an addendum from the model spike: **`llama3.1:8b`** is the default local model (best valid-JSON rate and recall on the Mac), and `nomic-embed-text` (768 dimensions) the embedding model.
 
 ### 3.3 Security and privacy by design
 - **[Threat model](../03-architecture/threat-model.md):** STRIDE plus the OWASP Top 10 for LLM applications, covering for example prompt injection inside CVs and candidate replies, spoofed replies, and identity leaks in pitch packs.
@@ -231,16 +235,61 @@ The first live audit marked 9,983 of 9,985 submissions `invalid_no_cv`: 1,090 wh
 ### 4.23 The UC-001 agent graph (Sprint 4, PR #68)
 A LangGraph supervisor hands work to requirement, sourcing, screening and quality nodes, which report back; one function, `route_next`, decides the next step, approval, a replan (at most 3) or an escalation, with a 20-step hard stop. A run stores its plan (4 steps, each with a goal and a measurable success criterion) before any worker acts. The hiring constraints are frozen: after every node a fingerprint proves no worker changed them, and a test where a worker raises the budget shows the run stopping and escalating. The diagram in the docs is generated from the code, and CI fails if it drifts. LangChain's cloud tracing (LangSmith) is forced off, so run data stays on the Mac. The workers are stubs for now; sourcing, the bottleneck diagnosis and the approval gate are the next stories.
 
+### 4.24 Must-have checks on hard cases (Sprint 5, PRs #70, #71)
+The first audit evaluation only had CVs that name every skill, so it measured the lexical step, not the model. 144 new labelled cases cover skills written out, described in other words ("container orchestration" for Kubernetes) and truly absent. The model's replies were recorded on the Mac once and replayed in CI. They showed the model never claimed a skill falsely (0% false `met`), but its "not in the CV" was right only 71% of the time. So a model-only `not_met` no longer counts against a recruiter: it becomes "not found, please check" for the lead.
+
+### 4.25 Privacy enforced on every model call (Sprint 5, PR #74)
+Every model request now declares whether it carries personal data (`pii=`), and a code scan fails CI if any call does not. Candidate tasks (audit, CV, reply, screening, verification) are forced to the local model or refused. Anything bound for a cloud model is masked (emails, phone numbers). One test suite proves no candidate email, phone or name reaches a cloud-bound prompt from any agent.
+
+### 4.26 The Quality agent (Sprint 5, PR #75)
+A last, rules-only pass before a lead sees an audit. Every quote behind a `met` or a `mismatch` must be in the stored CV and support the claim. Anything unsupported is removed and flagged `quality: unsupported evidence`. It has no model, so it cannot itself invent anything. Tested with fabricated quotes and manipulated replies.
+
+### 4.27 The approval gate (Sprint 5, PR #76)
+The graph's approval node calls `interrupt()`: a run waits (`awaiting_approval`) for a recruiter's decisions on a shortlist or an escalation. Checkpoints live in a SQLite file on a Docker volume, so a waiting run survives restarts (ADR-0002 addendum). Each decision is stored with who and when, and every rejection needs a reason (BR-1). Delivery leads can see runs but get 403 on decisions.
+
+### 4.28 Open client questions (Sprints 5–6, PRs #77, #89)
+Requirements show an "N open questions" badge and filter; leads get a panel of questions open more than 2 working days. Then the audit learned to respect them (TS-E1-10). Plain rules on the question text map it to budget, notice, location or a named mandatory skill. A check on that point that would count against the submission becomes "unknown" with the question as the reason and is left out of the score, while a clear pass stands. Answering the question re-audits the submission.
+
+### 4.29 Watching a run live (Sprint 5, PR #81)
+Every graph step is stored in order (`run_events`: plan, tool_call, observation, replan, escalation, decision, status). The API streams them to the browser as Server-Sent Events; each message's id is its sequence number, so a dropped connection reconnects with `Last-Event-ID` and gets exactly what it missed. The browser reads the stream with `fetch`, because the access token goes in a header. Starting a run now returns at once and the graph runs in the background.
+
+### 4.30 Scope changes: WhatsApp out (Sprint 5, PRs #78, #79, #80)
+The WhatsApp relay hardening (TS-E8-01) was built and tested before the PO confirmed WhatsApp is not used; the PR was closed unmerged and the story removed, together with the WhatsApp opt-out registry (TS-E8-02). Lesson 17 below. On 2026-12-03 the PO chose **email only** for candidate verification, with a new email opt-out story (TS-E8-09).
+
+### 4.31 Fairer audits (Sprint 6, PRs #84, #85)
+- **Count against the sourcer.** About 4,487 submissions were uploaded by the admin account. Audits, the queue and scorecards now belong to the ATS sourcer, and fall back to the uploader (marked as such) only when no sourcer is recorded. The read-only database role was given just three columns of the ATS team table (id, name, role): never emails, phones or stored keys. A contract test proves it.
+- **"Met (inferred)".** A model `met` whose quote is in the CV but describes the skill in other words now counts, shown with its quote and open to a lead's override. Recognition of such skills went from 0% to 73%, with false `met` still at 0%. A test CV with a planted instruction showed the looser rule could be abused, so three guards went in first: at least 4 words, nothing instruction-like, one quote per skill.
+
+### 4.32 People and approvals on screen (Sprint 6, PRs #83, #86, #87, #88)
+- **Users screen (admins):** add a recruiter by picking their ATS team member, or a lead by ticking clients; edit, reset a password, disable. Every change is recorded in `admin_actions`, never with a password. Before the screen existed, a read-only team-list script and a `create-user` command did the same.
+- **Runs tab:** lists runs waiting for a decision, oldest first. A recruiter approves or rejects on the run page; leads see it read-only.
+- **Step-up re-authentication:** approving needs the password entered in the last 10 minutes. The access token carries `auth_time`, and a refresh keeps the original time, so a stolen session cookie can never approve.
+
+### 4.33 Agents use tools only through MCP (Sprint 6, PRs #90–#93)
+- **The server:** the recruitment catalogue (12 tools) served over the Model Context Protocol, each tool with a JSON Schema, a scope and a side-effect flag. Invalid arguments get a structured error naming each field, never echoing values, and nothing is read or written. Candidate tools never return contact details.
+- **The client:** the server runs as its own container (`mcp-tools`, service token required). The agents service discovers the tools at start-up. If the server is down, a run **pauses** with a clear reason instead of failing, and a retry continues it from its checkpoint.
+- **Per-agent scopes:** each request names its agent; each agent sees and may call only its own tools. Write tools belong to the supervisor alone. A refused call is a `guardrail_block` audit event.
+- **Approval tokens:** finalising a shortlist or saving feedback needs the id of a recruiter's approval that covers exactly that run and those candidates. Every refusal is audited.
+
+### 4.34 Limits and crash recovery (Sprint 6, PRs #94, #95)
+- **Hard limits (FR-AGT-5):** 13 agent steps (PO decision: room for a 4-step pass plus 3 replans; the FRD said 12), 5 tool calls per step, 10 minutes of working time (time spent paused does not count), and a token budget. A breach ends the run as `stopped_limit` with what it found so far. Limits stop further work, but a finished plan still reaches its approval or escalation.
+- **Durable execution:** at start-up, runs left `running` by a crash continue from their last checkpoint; finished steps are not redone. Tools that change data take an idempotency key built from the run, step and call. The tool server stores each key with its result, so a repeated step gets the stored result instead of acting twice. Tested by killing a run mid-step and restarting it.
+
+### 4.35 Keeping the stack safe (Sprints 5–6, PRs #72, #73, #76)
+- **Dependencies:** two critical `cross-spawn` advisories. One was in our dependencies (#72). The other was inside the npm bundled with the Node base image, so the runtime images now remove npm after installing.
+- **The `.env` file:** after a glued `.env` line took the public site down (issue 33 below), `ops/dev/env_add.sh` replaced every `echo >> .env` in the runbook, and the stack check now inspects `.env` (glued lines, duplicates, final newline, readable tunnel token), printing names only.
+
 ## 5. Testing
 
 | Layer | What | Where it runs |
 |---|---|---|
-| Unit and component tests | Agents service 138 (router policy, Requirement agent, connector, CV ingest, embeddings, audit checks, supervisor graph), API 46 (auth, requirements, audits), web 11 (requirement and audit screens), ATS helpers, the no-cloud-AI guard | Every PR |
+| Unit and component tests | Agents service 212 (router policy, Requirement agent, connector, CV ingest, embeddings, audit checks, Quality agent, supervisor graph, runs, MCP server, client, scopes, approval gate, limits, crash recovery), API 67 (auth and step-up, requirements, audits, runs and the event stream, users), web 23 (requirement, audit, run, approval and user screens), ATS helpers, the no-cloud-AI guard | Every PR |
 | ATS smoke and crash tests | Real ATS on SQLite, PostgreSQL and gunicorn × 3: health, login, pages, retired routes return 410, a bulk upload end to end, and a worker killed mid-job that resumes without duplicates | Every PR |
 | Contract tests on real PostgreSQL | The reader role cannot write or read private tables; new, changed and deleted rows sync; **ATS table checksums are unchanged after a sync and audit** | Every PR |
 | MongoDB tests | Auth storage and parallel refreshes; append-only audit events (an update must be refused); vector and text search on atlas-local; audit repository | Every PR |
-| Agent quality gates | Parser quality floor; **golden JD gate** (recorded `llama3.1:8b` replies replayed, recall drop > 10 points fails); **golden audit evaluation** on 55 labelled submissions (recorded `llama3.1:8b` replies replayed; status accuracy, precision and recall per flag kind; a drop of more than 10 points fails); the supervisor graph diagram must match the code | Every PR |
-| Privacy tests | Personal data never routed to a cloud model, even by a plan or env override; no email, phone or name in prompts, audit records, events or logs; prompt injection inside a CV cannot create evidence | Every PR, release-blocking |
+| Agent quality gates | Parser quality floor; **must-have golden cases** (144 skill cases; false `met` must stay 0%, other-words recognition must not drop); **golden JD gate** (recorded `llama3.1:8b` replies replayed, recall drop > 10 points fails); **golden audit evaluation** on 55 labelled submissions (recorded `llama3.1:8b` replies replayed; status accuracy, precision and recall per flag kind; a drop of more than 10 points fails); the supervisor graph diagram must match the code | Every PR |
+| Privacy tests | Personal data never routed to a cloud model, even by a plan or env override; every model call declares `pii`; no email, phone or name in cloud-bound prompts, audit records, events, logs or tool results; prompt injection inside a CV cannot create evidence or inferred skills | Every PR, release-blocking |
+| Agent safety tests | Each agent lists and calls only its own tools; side-effecting tools refuse without a matching approval; every refusal is audited; a run killed mid-step resumes without redoing finished steps; a repeated idempotency key never acts twice; hard limits stop runaway runs | Every PR |
 | Local stack | `docker compose up --wait` of the whole TalentScout stack and `stack_check.sh` | Every PR |
 | Security | CodeQL (security-extended), Semgrep, gitleaks, npm audit, pip-audit, Trivy (files and images) | Every PR; images (amd64 and arm64) also on merge |
 | Load test | 25 simulated recruiters on 10,000 synthetic candidates, with and without a 100-CV upload | Ad hoc, never on the live ATS |
@@ -264,8 +313,8 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 ```
 
 **Live runtime on the Mac:**
-- **ATS:** `ats` (3 web processes), `ats-worker` (bulk uploads) and `ats-db` (PostgreSQL, no open port), plus `ats-scheduler` and `whatsapp-relay` for the reports. Recruiters reach it at `https://ats.hrgp.in` through Cloudflare Tunnel.
-- **TalentScout:** `mongo` (atlas-local with logins and a fixed hostname), `mongo-setup`, `redis`, `agents`, `api`, `web` (http://localhost:8080, this Mac only) and `ats-connector` (sync, CV parse, audit and embeddings every 5 minutes). Ollama runs natively for the Metal GPU.
+- **ATS:** `ats` (3 web processes), `ats-worker` (bulk uploads) and `ats-db` (PostgreSQL, no open port), plus `ats-scheduler` and `whatsapp-relay` for the WhatsApp reports (on hold since 2026-11-30). Recruiters reach it at `https://ats.hrgp.in` through Cloudflare Tunnel.
+- **TalentScout:** `mongo` (atlas-local with logins and a fixed hostname), `mongo-setup`, `redis`, `mcp-tools` (the agents' tool server, internal only), `agents` (resumes interrupted runs at start-up), `api`, `web` (http://localhost:8080, this Mac only) and `ats-connector` (sync, CV parse, audit and embeddings every 5 minutes). Ollama runs natively for the Metal GPU. After pulling: `docker compose up -d --build`; after a change to the reader role's grants, re-run its SQL once (runbook J1a).
 - **Safety nets:** nightly backups at 21:00, UptimeRobot alerts, deploy log and automatic rollback, and every published port bound to `127.0.0.1`. Day-to-day steps are in the [runbook](../runbooks/ats-local-restore.md).
 
 **Known gaps:** no staging copy (the CI contract and stack tests are the safety net); TalentScout is reachable only on the Mac until the pilot; the EC2 CV files are lost (PO decision 2026-11-30); no free-tier cloud accounts yet, so JD analysis also runs on the local model.
@@ -306,6 +355,14 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 | 30 | **The model marked listed skills as missing.** In the first real audit evaluation `llama3.1:8b` called 7% of skills a CV lists `not_met` and 35% `unknown` | Clean submissions would have been flagged; status accuracy 80% | CV lines that name the skill decide first, the model only the rest; replaying the recorded replies proved 100% (4.21) |
 | 31 | **8,898 historical submissions never had a CV** | The review queue and scorecards would have been unusable | The audit go-live date: history is audited but not queued or scored (4.22) |
 | 32 | **A rebuilt container still ran old code.** `git pull` updates files, not the running image | The fix seemed not to work on the Mac | Rebuild the service after every pull; the connector log line (`audited`, `detail`) shows which code ran |
+| 33 | **ats.hrgp.in went offline (Cloudflare 1033).** A password appended with `echo >> .env` to a file without a final newline was glued onto the tunnel-token line | Recruiters could not reach the ATS | Token line split and the tunnel recreated the same day, checking names only, no secret shown. Prevention: `ops/dev/env_add.sh` and a `.env` check in the stack check (I-04) |
+| 34 | **A critical advisory inside the Node base image** (the npm it bundles), not in our code | The image scan blocked a PR | npm removed from the runtime images after install; only what runs stays |
+| 35 | **The model's "not in the CV" was wrong 29% of the time** on skills described in other words | Recruiters would have been marked down unfairly | A model-only `not_met` became "not found, please check" for the lead (4.24) |
+| 36 | **A WhatsApp story was built before confirming WhatsApp was wanted** | About half a day of work closed unmerged | Stories touching an external channel now get a one-line PO check before they start |
+| 37 | **A looser skill rule could be abused** by a planted instruction in a CV | Every skill would have counted as met | Three guards before merge, and the hostile test is now part of every rule that relaxes a check (4.31) |
+| 38 | **Two requirements contradicted each other:** 12 steps (FR-AGT-5) versus 3 replans (UC-001) needs 13 | Unmet runs stopped instead of escalating | Built as written, which made the conflict visible in one test; the PO chose 13 the same day |
+| 39 | **The newest MCP SDK (2.x) had rewritten its server API** | Building on an unfamiliar API was risky | Pinned 1.30.0 behind one small module, recorded in an ADR addendum, upgrade contained |
+| 40 | **Generated backlog pages conflicted between parallel PRs** and stories were left "in progress" after merge | Merge conflicts; a misleading backlog | Conflicts are solved by regenerating, never by hand; the merge-ready PR marks its story done |
 
 ## 8. Where we are and what is next
 
@@ -315,10 +372,12 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 - **Sprint 2:** parser reuse (ADR-0009), read-only connector, logins and roles, model router, Requirement agent (10/10 valid, 100% recall on `llama3.1:8b`), requirement screens, ATS from scanned images.
 - **Sprint 3:** safe deploys with rollback, golden JD gate, append-only audit trail, clarification questions, synthetic data with labels, CV parsing, masking and embedding, search indexes, one-command local stack.
 - **Sprint 4:** the full submission audit (UC-002) with the CV rule and go-live date, review queue and scorecards, live on the Mac; the golden audit evaluation on the real model (80% → 100% after a fix); the UC-001 supervisor graph skeleton.
+- **Sprint 5 (21 points):** must-have golden cases on hard cases, privacy enforced on every model call, the Quality agent, the approval gate with persistent checkpoints, open-question reminders, the live run view. WhatsApp relay and opt-out removed from scope.
+- **Sprint 6 (39 points):** audits count against the sourcer, "met (inferred)", open questions held out of the score, the approval screen with step-up re-authentication, the Users screen, the MCP tool server with per-agent scopes and approval tokens, hard run limits and crash recovery.
 
 **Next:**
-- **Sprint 5 (audit quality and verification groundwork):** must-have test cases for skills in other words or missing (TS-E7-07), privacy enforcement across all agents, the Quality agent's evidence check, the approval gate with persistent checkpoints, open-question reminders, the WhatsApp relay and the opt-out registry.
-- **Sprints 6–10:** MCP tools, memory and durable runs → candidate verification (UC-003) → pool search and UC-001 replanning → client pitches (UC-004) → dashboard, performance and the recruiter pilot (ending 2027-05-07).
+- **Sprint 7 (candidate verification by email, UC-003; 31 points + 5 stretch):** the DPDP pack, verification batches approved by a lead, `message.send` by email with approval tokens and rate limits, an email opt-out (STOP), reply capture, a labelled reply set first, local reply classification, one follow-up and escalations. Needs a mailbox from the PO.
+- **Sprints 8–10:** pool search and the real UC-001 sourcing and screening agents → client pitches (UC-004) → dashboard, performance and the recruiter pilot (ending 2027-05-07).
 
 The live view of every task is the [task checklist](../04-delivery/task-checklist.md) and the [sprint plan](../04-delivery/sprint-plan.md).
 
@@ -340,3 +399,8 @@ The live view of every task is the [task checklist](../04-delivery/task-checklis
 14. **Keep the human decision explicit.** Flags are suggestions with evidence; a lead accepts or overrides each one with a reason, and scorecards are for coaching only.
 15. **One real-model run is worth a hundred mocked tests.** Every unit test passed with stand-in models; only the recorded `llama3.1:8b` run showed the must-have check would flag clean submissions. Recording the replies made the fix verifiable in seconds and turned it into a permanent gate.
 16. **Look at the live counts before switching a rule on.** The CV rule was right, but applied to historical data it would have flooded the queue; a go-live date kept the rule strict and the screen usable.
+17. **Ask "is this needed?" before building an integration.** A WhatsApp story was built and tested before the PO confirmed WhatsApp is not used. A one-line check would have saved half a day.
+18. **Measure the model's "no" as well as its "yes".** The model almost never claimed a skill falsely, but its "not in the CV" was wrong 29% of the time. Only labelled hard cases showed it.
+19. **Write the hostile test before relaxing a rule.** A planted instruction in a CV showed "met (inferred)" could be abused; the guards went in before merge, not after an incident.
+20. **Build exactly what is written, then ask.** Two requirements contradicted each other (12 steps, 3 replans); building to the letter made the conflict visible in one test, and the PO decided it the same day.
+21. **Agents get the least power, enforced outside the agent.** Scopes, approval tokens and idempotency keys live in the tool server, not in agent code, so a confused or manipulated agent still cannot act beyond its role or act twice.

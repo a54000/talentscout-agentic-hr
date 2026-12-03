@@ -11,7 +11,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | 4 | 2027-02-01 → 2027-02-12 | Every new ATS submission is audited within 1 hour: must-have evidence, detail accuracy, constraint fit, duplicates and completeness, with a quality score, a lead review queue and recruiter scorecards. | 29 | +3 over (stretch items flagged in planning) |
 | 5 | 2027-02-15 → 2027-02-26 | Audit flags are evidence-checked and measured, leads approve agent results through a real gate, privacy is enforced end to end, and runs can be watched live. (WhatsApp relay and opt-out registry removed from scope, 2026-12-02.) | 24 | OK |
 | 6 | 2027-03-01 → 2027-03-12 | Audits count against the sourcer and recognise skills in other words; recruiters decide waiting runs on screen with step-up re-authentication; agents use tools only through the MCP server with per-agent scopes and approval tokens. | 39 | +13 over (stretch items flagged in planning) |
-| 7 | 2027-03-15 → 2027-03-26 | Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off. | 34 | +8 over (stretch items flagged in planning) |
+| 7 | 2027-03-15 → 2027-03-26 | Leads approve verification batches; emails go out within rate limits; STOP opts a candidate out; replies are classified locally and compared with recruiter entries; one follow-up and escalations work; DPDP pack ready for sign-off. | 36 | +10 over (stretch items flagged in planning) |
 | 8 | 2027-03-29 → 2027-04-09 | Hybrid search over the ATS pool beats keyword search; the UC-001 replan and escalation works end to end; prompt-injection defence and tracing are in place. | 30 | +4 over (stretch items flagged in planning) |
 | 9 | 2027-04-12 → 2027-04-23 | Anonymised pitch packs and drive summaries are built from audited, verified candidates; evaluation gate in CI; tamper-evident audit trail; LiteLLM routing. | 29 | +3 over (stretch items flagged in planning) |
 | 10 | 2027-04-26 → 2027-05-07 | Agent execution dashboard with audit, verification and pitch KPIs; performance targets met; 2-week recruiter pilot report against the baseline. | 22 | OK |
@@ -123,34 +123,35 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
-| TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | In progress |
+| TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | Done |
 | TS-E1-11 | Admin screen for TalentScout users | 3 | Done |
 | TS-E3-07 | Approval screen for runs waiting at the gate | 3 | Done |
-| TS-E4-01 | MCP server with recruitment tools | 5 | In progress |
-| TS-E4-02 | Agents consume tools via MCP client | 3 | In progress |
-| TS-E4-03 | Per-agent tool scopes | 3 | In progress |
-| TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | In progress |
+| TS-E4-01 | MCP server with recruitment tools | 5 | Done |
+| TS-E4-02 | Agents consume tools via MCP client | 3 | Done |
+| TS-E4-03 | Per-agent tool scopes | 3 | Done |
+| TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | Done |
 | TS-E5-04 | Loop, time and token limits | 3 | Done |
-| TS-E5-05 | Approval-token gate on side-effecting tools | 3 | In progress |
-| TS-E5-06 | Step-up re-authentication for approvals | 3 | In progress |
+| TS-E5-05 | Approval-token gate on side-effecting tools | 3 | Done |
+| TS-E5-06 | Step-up re-authentication for approvals | 3 | Done |
 | TS-E7-08 | Must-have: skills in other words count as 'met (inferred)' | 2 | Done |
 | TS-E7-09 | Audits and scorecards count against the sourcer, not the uploader | 3 | Done |
 
-## Sprint 7 - Candidate verification (UC-003)
+## Sprint 7 - Candidate verification by email (UC-003)
 
 **Dates:** 2027-03-15 → 2027-03-26  
-**Goal:** Leads approve verification batches; WhatsApp and email messages go out within rate limits; replies are classified locally and compared with recruiter entries; follow-ups and escalations work; DPDP pack ready for sign-off.
+**Goal:** Leads approve verification batches; emails go out within rate limits; STOP opts a candidate out; replies are classified locally and compared with recruiter entries; one follow-up and escalations work; DPDP pack ready for sign-off.
 
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-E4-05 | Long-term feedback memory | 5 | To do |
 | TS-E5-10 | DPDP compliance pack | 3 | To do |
 | TS-E8-03 | Verification batches, templates and drafting | 5 | To do |
-| TS-E8-04 | message.send tool with approval token, rate limits and email fallback | 5 | To do |
-| TS-E8-05 | Reply capture from WhatsApp and email | 3 | To do |
+| TS-E8-04 | message.send tool (email) with approval token and rate limits | 5 | To do |
+| TS-E8-05 | Reply capture from email | 3 | To do |
 | TS-E8-06 | Local reply classification and outcome comparison | 5 | To do |
 | TS-E8-07 | Follow-up replanning, escalation and results view | 5 | To do |
 | TS-E8-08 | Verification evaluation set | 3 | To do |
+| TS-E8-09 | Email opt-out: STOP ends all verification messages | 2 | To do |
 
 ## Sprint 8 - Pool retrieval, replanning and AI safety
 
