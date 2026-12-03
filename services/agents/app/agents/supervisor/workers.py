@@ -12,26 +12,45 @@ from typing import Any
 from app.agents.supervisor.state import MAX_TOOL_CALLS_PER_STEP, LimitExceeded
 from app.mcp.client import ToolCallFailed, Tools
 
+SIDE_EFFECTING = frozenset({"shortlist.finalise", "memory.save_feedback"})
+
 
 class CountedTools:
-    """FR-AGT-5: at most `limit` tool calls in one agent step (a fresh counter per step)."""
+    """One agent step's tool session.
 
-    def __init__(self, tools: Tools, limit: int = MAX_TOOL_CALLS_PER_STEP) -> None:
-        self.tools, self.limit, self.calls = tools, limit, 0
+    - FR-AGT-5: at most `limit` tool calls in the step (TS-E5-04).
+    - TS-E4-04: calls that change data carry an idempotency key `<run>:<step>:<tool>:<n>`. A step
+      that runs again after a crash makes the same calls in the same order, so it sends the same
+      keys, and the tool server returns the stored results instead of acting twice.
+    """
+
+    def __init__(
+        self, tools: Tools, limit: int = MAX_TOOL_CALLS_PER_STEP, run_id: str = "", step: int = 0
+    ) -> None:
+        self.tools, self.limit, self.calls, self.run_id, self.step = tools, limit, 0, run_id, step
+        self.per_tool: dict[str, int] = {}
 
     def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if self.calls >= self.limit:
             raise LimitExceeded(f"more than {self.limit} tool calls in one step")
         self.calls += 1
+        if name in SIDE_EFFECTING and "idempotencyKey" not in arguments:
+            n = self.per_tool[name] = self.per_tool.get(name, 0) + 1
+            arguments = {**arguments, "idempotencyKey": f"{self.run_id}:{self.step}:{name}:{n}"}
         return self.tools.call(name, arguments)
+
+
+def step_session(tools: Tools, agent: str, state: dict[str, Any]) -> CountedTools:
+    """The session a worker uses for one step: its own agent's scopes (TS-E4-03), the step's tool-call
+    limit (TS-E5-04) and deterministic idempotency keys (TS-E4-04)."""
+    run_id = state.get("run_id", "")
+    limit = (state.get("limits") or {}).get("maxToolCallsPerStep", MAX_TOOL_CALLS_PER_STEP)
+    return CountedTools(tools.for_agent(agent, run_id), limit, run_id, state.get("iterations", 0) + 1)
 
 
 def requirement_worker(tools: Tools):
     def worker(state: dict[str, Any]) -> dict[str, Any]:
-        limit = (state.get("limits") or {}).get("maxToolCallsPerStep", MAX_TOOL_CALLS_PER_STEP)
-        session = CountedTools(
-            tools.for_agent("requirement", state.get("run_id", "")), limit
-        )  # TS-E4-03/E5-04
+        session = step_session(tools, "requirement", state)
         try:
             req = session.call("requirement.get", {"requirementRef": state["requirement_ref"]})
         except ToolCallFailed as exc:  # the tool answered: the run carries on and says why

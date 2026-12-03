@@ -290,6 +290,33 @@ def _drive(run: dict[str, Any], graph: Any, payload: Any, config: dict[str, Any]
     return _close(run, graph, config, log, repo)
 
 
+def recover_runs(repo: RunRepo, checkpointer: Any, workers: dict | None = None) -> list[str]:
+    """TS-E4-04 (FR-AGT-9): at start-up, runs still marked `running` were cut off by a crash or a
+    restart. Each continues from its last checkpoint: completed steps are not redone; the step that
+    was interrupted runs again, and its side effects are protected by idempotency keys.
+    One agents instance only (ADR-0002 addendum): at start-up nothing else is running these runs."""
+    resumed = []
+    for run in repo.list("running"):
+        tail = repo.events(run["_id"], after=int(run.get("eventSeq", 0)))
+        if tail:  # events were written but the run document was not saved before the crash
+            run["eventSeq"] = tail[-1]["seq"]
+        graph = build_graph(workers, checkpointer)
+        config = {"configurable": {"thread_id": run["threadId"]}}
+        log = EventLog(repo, run)
+        if not graph.get_state(config).values:  # cut off before the first checkpoint: start over
+            log.emit("status", status="resumed", fromCheckpoint=False)
+            execute_run(run, repo, workers, checkpointer)
+        else:
+            log.emit("status", status="resumed", fromCheckpoint=True)
+            repo.save(run)
+            # Downtime does not count against the run's working time (FR-AGT-5).
+            limits = graph.get_state(config).values.get("limits") or default_limits()
+            graph.update_state(config, {"deadline": time.time() + limits["maxSeconds"]})
+            _drive(run, graph, None, config, log, repo)
+        resumed.append(run["_id"])
+    return resumed
+
+
 def retry_run(run_id: str, repo: RunRepo, checkpointer: Any, workers: dict | None = None) -> dict[str, Any]:
     """Continue a paused run from its last checkpoint (the step that could not reach its tools)."""
     run = repo.get(run_id)

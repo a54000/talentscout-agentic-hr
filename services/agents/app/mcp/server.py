@@ -114,6 +114,22 @@ class MongoBackend:
     def approval(self, approval_id: str) -> dict[str, Any] | None:
         return self.db["approvals"].find_one({"_id": {"$eq": approval_id}})
 
+    def done_call(self, key: str) -> dict[str, Any] | None:
+        return self.db["tool_calls"].find_one({"_id": {"$eq": key}})
+
+    def record_call(self, key: str, tool: str, result: dict[str, Any]) -> dict[str, Any]:
+        """The key is the document id, so two racing calls cannot both record: the loser returns
+        the winner's result."""
+        from pymongo.errors import DuplicateKeyError
+
+        try:
+            self.db["tool_calls"].insert_one(
+                {"_id": key, "tool": tool, "result": result, "at": datetime.now(UTC)}
+            )
+        except DuplicateKeyError:
+            return {**self.db["tool_calls"].find_one({"_id": {"$eq": key}})["result"], "replayed": True}
+        return result
+
     def run(self, run_id: str) -> dict[str, Any] | None:
         return self.db["runs"].find_one({"_id": {"$eq": run_id}}, {"requirementRef": 1, "status": 1})
 
@@ -132,9 +148,17 @@ class MemoryBackend:
                  approvals: dict | None = None, runs: dict | None = None) -> None:  # fmt: skip
         self.requirements, self.candidates = requirements or {}, candidates or {}
         self.approvals, self.runs = approvals or {}, runs or {}
+        self.calls: dict[str, dict[str, Any]] = {}
 
     def approval(self, approval_id: str) -> dict[str, Any] | None:
         return self.approvals.get(approval_id)
+
+    def done_call(self, key: str) -> dict[str, Any] | None:
+        return self.calls.get(key)
+
+    def record_call(self, key: str, tool: str, result: dict[str, Any]) -> dict[str, Any]:
+        self.calls[key] = {"tool": tool, "result": result}
+        return result
 
     def run(self, run_id: str) -> dict[str, Any] | None:
         return self.runs.get(run_id)
