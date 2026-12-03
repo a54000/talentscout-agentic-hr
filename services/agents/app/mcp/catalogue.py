@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 REF = r"^ats:\d+$"
 APPROVAL_ID_PATTERN = r"^apr_[0-9a-f]{32}$"  # TS-E5-05: an approval record's id
+IDEMPOTENCY_KEY = r"^[A-Za-z0-9:_.-]{8,160}$"  # TS-E4-04: e.g. <runId>:<step>:<tool>:<n>
 
 
 class Backend(Protocol):
@@ -33,6 +34,9 @@ class Backend(Protocol):
     def funnel(self, requirement_ref: str) -> dict[str, int]: ...
     def approval(self, approval_id: str) -> dict[str, Any] | None: ...
     def run(self, run_id: str) -> dict[str, Any] | None: ...
+    # TS-E4-04: side effects run once per idempotency key, even when a resumed run repeats a step.
+    def done_call(self, key: str) -> dict[str, Any] | None: ...
+    def record_call(self, key: str, tool: str, result: dict[str, Any]) -> dict[str, Any]: ...
 
 
 class ToolError(Exception):
@@ -126,6 +130,9 @@ class FeedbackSaveIn(Strict):
     )
     requirementRef: str = Field(pattern=REF)
     text: str = Field(min_length=1, max_length=2000)
+    idempotencyKey: str = Field(
+        pattern=IDEMPOTENCY_KEY, description="Same key = same call: it runs once (TS-E4-04)"
+    )
 
 
 class ShortlistIn(Strict):
@@ -134,6 +141,9 @@ class ShortlistIn(Strict):
     )
     runId: str = Field(pattern=r"^run_\d{14}_[0-9a-f]{8}$")
     candidateRefs: list[str] = Field(min_length=1, max_length=50)
+    idempotencyKey: str = Field(
+        pattern=IDEMPOTENCY_KEY, description="Same key = same call: it runs once (TS-E4-04)"
+    )
 
 
 # --- handlers --------------------------------------------------------------------------------------
@@ -402,4 +412,14 @@ def call(backend: Backend, name: str, arguments: dict[str, Any] | None) -> dict[
             for e in exc.errors()
         ]
         raise ToolError("invalid_arguments", f"invalid arguments for {name}", fields) from None
-    return tool.handler(backend, args)
+    if not tool.side_effecting:
+        return tool.handler(backend, args)
+    # TS-E4-04: a side effect runs once per key; a repeat (a resumed run redoing its step) gets the
+    # stored result back and changes nothing.
+    key = args.idempotencyKey
+    prior = backend.done_call(key)
+    if prior is not None:
+        if prior.get("tool") != name:
+            raise ToolError("idempotency_conflict", "this idempotency key was used for another tool")
+        return {**prior["result"], "replayed": True}
+    return backend.record_call(key, name, tool.handler(backend, args))

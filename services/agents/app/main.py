@@ -46,7 +46,23 @@ async def lifespan(app_: FastAPI):
     except (ToolsUnavailable, TimeoutError):
         app_.state.tools = []
         log.warning("MCP tool server not reachable at start; runs will pause until it is")
+    # TS-E4-04: runs cut off by a crash or restart continue from their checkpoints, in the background.
+    import threading
+
+    threading.Thread(target=_recover_runs, name="recover-runs", daemon=True).start()
     yield
+
+
+def _recover_runs() -> None:
+    from app.agents.supervisor.runs import recover_runs
+    from app.agents.supervisor.workers import default_workers
+
+    try:
+        resumed = recover_runs(get_run_repo(), get_checkpointer(), workers=default_workers(get_tools()))
+        if resumed:
+            log.info("resumed %d interrupted run(s) from their checkpoints", len(resumed))
+    except Exception:  # never stops the service; the runs stay `running` and are tried at next start
+        log.exception("could not resume interrupted runs")
 
 
 app = FastAPI(title="TalentScout Agent Service", version="0.2.0", docs_url="/docs", lifespan=lifespan)

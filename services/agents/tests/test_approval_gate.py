@@ -67,7 +67,15 @@ def test_with_the_matching_approval_the_gate_lets_it_through():
     sink = MemoryAuditSink()
     # The gate passes; the tool itself is built with the sourcing stories, so it answers not_available.
     assert (
-        finalise({"approvalId": APPROVED, "runId": RUN, "candidateRefs": ["ats:1", "ats:2"]}, sink)
+        finalise(
+            {
+                "approvalId": APPROVED,
+                "runId": RUN,
+                "candidateRefs": ["ats:1", "ats:2"],
+                "idempotencyKey": f"{RUN}:13:f:1",
+            },
+            sink,
+        )
         == "not_available"
     )
     feedback = {
@@ -75,6 +83,7 @@ def test_with_the_matching_approval_the_gate_lets_it_through():
         "approvalId": APPROVED,
         "requirementRef": "ats:7",
         "text": "x",
+        "idempotencyKey": f"{RUN}:13:m:1",
     }
     assert finalise(feedback, sink) == "not_available"
     assert sink.events == []
