@@ -50,6 +50,8 @@ async def lifespan(app_: FastAPI):
     import threading
 
     threading.Thread(target=_recover_runs, name="recover-runs", daemon=True).start()
+    if get_settings().mongodb_uri:  # TS-E8-04: queued verification email goes out as the limits allow
+        threading.Thread(target=_dispatch_loop, name="verification-dispatch", daemon=True).start()
     yield
 
 
@@ -357,14 +359,44 @@ class ApproveBody(BaseModel):
 
 
 @app.post("/v1/verification/batches/{batch_id}/approve", dependencies=[Depends(require_service_token)])
-def approve_verification_batch(batch_id: str, body: ApproveBody) -> dict[str, Any]:
+def approve_verification_batch(
+    batch_id: str, body: ApproveBody, background: BackgroundTasks
+) -> dict[str, Any]:
     from app.verification.batches import BatchError, approve_batch
 
     try:
-        return _public_batch(approve_batch(get_verification_store(), batch_id, body.decidedBy))
+        approved = approve_batch(get_verification_store(), batch_id, body.decidedBy)
     except BatchError as exc:
         code = 404 if "no such" in str(exc) else 409
         raise HTTPException(status_code=code, detail=str(exc)) from None
+    # TS-E8-04: sending starts at once, within the rate limits; the rest go in later rounds.
+    background.add_task(_dispatch_batch, batch_id)
+    return _public_batch(approved)
+
+
+def _dispatch_batch(batch_id: str) -> None:
+    from app.verification.dispatch import dispatch_batch
+
+    try:
+        dispatch_batch(get_verification_store(), get_tools(), batch_id)
+    except Exception:
+        log.exception("sending batch %s failed", batch_id)
+
+
+def _dispatch_loop() -> None:
+    """TS-E8-04: every few minutes, send what the rate limits held back (AGENTS_MAIL_DISPATCH_SECONDS)."""
+    import os
+    import time
+
+    from app.verification.dispatch import dispatch_pending
+
+    every = max(60, int(os.getenv("AGENTS_MAIL_DISPATCH_SECONDS", "300")))
+    while True:
+        time.sleep(every)
+        try:
+            dispatch_pending(get_verification_store(), get_tools())
+        except Exception:  # never stops the loop; nothing is sent twice (idempotency keys)
+            log.exception("verification dispatch round failed")
 
 
 # --- DPDP erasure (TS-E5-10) -------------------------------------------------------------------------

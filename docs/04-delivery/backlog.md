@@ -948,7 +948,7 @@ Acceptance criteria:
 - Given a versioned template, then each draft fills role, client or industry, location and the recruiter-entered CTC, ECTC and notice
 - Given an unapproved batch, then nothing is sent
 
-### TS-E8-04: message.send tool (email) with approval token and rate limits  (5 pts, Sprint 7, To do, Jira TS-86)
+### TS-E8-04: message.send tool (email) with approval token and rate limits  (5 pts, Sprint 7, Done, Jira TS-86)
 
 *As a security owner I want sending to be impossible without an approval token so that no candidate is contacted without a named approver.*
 

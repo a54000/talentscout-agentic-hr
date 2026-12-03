@@ -102,8 +102,31 @@ def build_server(
 class MongoBackend:
     """Reads TalentScout's MongoDB. Candidate documents never leave with `pii`."""
 
-    def __init__(self, db: Any) -> None:
+    def __init__(self, db: Any, mailer: Any = None) -> None:
         self.db = db
+        self.mailer = mailer
+
+    # TS-E8-04: verification email. Addresses and text stay in MongoDB and the mail; never logged.
+    def message(self, message_id: str) -> dict[str, Any] | None:
+        return self.db["verification_messages"].find_one({"_id": {"$eq": message_id}})
+
+    def mark_message(self, message_id: str, fields: dict[str, Any]) -> None:
+        self.db["verification_messages"].update_one({"_id": {"$eq": message_id}}, {"$set": fields})
+
+    def sent_count(self, since: datetime) -> int:
+        return self.db["verification_messages"].count_documents({"status": "sent", "sentAt": {"$gte": since}})
+
+    def is_opted_out(self, email: str) -> bool:
+        from app.verification.batches import email_hash
+
+        return self.db["opt_outs"].find_one({"_id": {"$eq": email_hash(email)}}) is not None
+
+    def send_email(self, to: str, subject: str, body: str, message_id: str) -> str:
+        from app.verification.mailer import MailNotConfigured
+
+        if self.mailer is None:
+            raise MailNotConfigured("no mailer")
+        return self.mailer.send(to, subject, body, message_id)
 
     def requirement(self, ref: str) -> dict[str, Any] | None:
         return self.db["requirements"].find_one({"externalRef": {"$eq": ref}}, {"_id": 0, "jdText": 0})
@@ -149,6 +172,31 @@ class MemoryBackend:
         self.requirements, self.candidates = requirements or {}, candidates or {}
         self.approvals, self.runs = approvals or {}, runs or {}
         self.calls: dict[str, dict[str, Any]] = {}
+        self.messages: dict[str, dict[str, Any]] = {}
+        self.opted_out: set[str] = set()
+        self.outbox: list[dict[str, str]] = []
+        self.mail_down = False
+
+    def message(self, message_id: str) -> dict[str, Any] | None:
+        m = self.messages.get(message_id)
+        return dict(m) if m else None
+
+    def mark_message(self, message_id: str, fields: dict[str, Any]) -> None:
+        self.messages[message_id].update(fields)
+
+    def sent_count(self, since: datetime) -> int:
+        return sum(1 for m in self.messages.values() if m.get("status") == "sent" and m["sentAt"] >= since)
+
+    def is_opted_out(self, email: str) -> bool:
+        return email.strip().lower() in self.opted_out
+
+    def send_email(self, to: str, subject: str, body: str, message_id: str) -> str:
+        from app.verification.mailer import MailError
+
+        if self.mail_down:
+            raise MailError("SMTPServerDisconnected")
+        self.outbox.append({"to": to, "subject": subject, "messageId": message_id})
+        return f"<{message_id}@test>"
 
     def approval(self, approval_id: str) -> dict[str, Any] | None:
         return self.approvals.get(approval_id)
@@ -232,8 +280,11 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover - process e
     settings = get_settings()
     db = MongoClient(settings.mongodb_uri, tz_aware=True)[settings.app_db]
     from app.audit.events import MongoAuditSink
+    from app.verification.mailer import SmtpMailer
 
-    server = build_server(MongoBackend(db), MongoAuditSink(settings.mongodb_uri, settings.audit_db))
+    server = build_server(
+        MongoBackend(db, SmtpMailer()), MongoAuditSink(settings.mongodb_uri, settings.audit_db)
+    )
     if "--http" in (argv if argv is not None else sys.argv[1:]):
         import uvicorn
 

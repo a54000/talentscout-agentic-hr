@@ -23,6 +23,7 @@ LLD_TOOLS = {
     "memory.save_feedback",
     "policy.check",
     "shortlist.finalise",
+    "message.send",  # TS-E8-04
 }
 REQ = {
     "externalRef": "ats:7",

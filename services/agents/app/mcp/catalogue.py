@@ -37,6 +37,12 @@ class Backend(Protocol):
     # TS-E4-04: side effects run once per idempotency key, even when a resumed run repeats a step.
     def done_call(self, key: str) -> dict[str, Any] | None: ...
     def record_call(self, key: str, tool: str, result: dict[str, Any]) -> dict[str, Any]: ...
+    # TS-E8-04: verification email
+    def message(self, message_id: str) -> dict[str, Any] | None: ...
+    def mark_message(self, message_id: str, fields: dict[str, Any]) -> None: ...
+    def sent_count(self, since: datetime) -> int: ...
+    def is_opted_out(self, email: str) -> bool: ...
+    def send_email(self, to: str, subject: str, body: str, message_id: str) -> str: ...
 
 
 class ToolError(Exception):
@@ -132,6 +138,18 @@ class FeedbackSaveIn(Strict):
     text: str = Field(min_length=1, max_length=2000)
     idempotencyKey: str = Field(
         pattern=IDEMPOTENCY_KEY, description="Same key = same call: it runs once (TS-E4-04)"
+    )
+
+
+class MessageSendIn(Strict):
+    approvalId: str = Field(
+        pattern=APPROVAL_ID_PATTERN, description="The lead's approval of the batch (BR-5)"
+    )
+    messageId: str = Field(
+        pattern=r"^vm_[0-9a-f]{16}$", description="A drafted, approved verification message"
+    )
+    idempotencyKey: str = Field(
+        pattern=IDEMPOTENCY_KEY, description="Same key = same send: it goes once (TS-E4-04)"
     )
 
 
@@ -236,6 +254,51 @@ def _policy_check(b: Backend, a: PolicyIn) -> dict[str, Any]:
     return {"items": items, "allWithin": all(v["result"] == "within" for v in items.values())}
 
 
+MAIL_PER_HOUR, MAIL_PER_DAY = 30, 150  # FR-VER-6; AGENTS_MAIL_PER_HOUR / AGENTS_MAIL_PER_DAY override
+
+
+def _mail_limits() -> tuple[int, int]:
+    import os
+
+    return (int(os.getenv("AGENTS_MAIL_PER_HOUR", str(MAIL_PER_HOUR))),
+            int(os.getenv("AGENTS_MAIL_PER_DAY", str(MAIL_PER_DAY))))  # fmt: skip
+
+
+def _message_send(b: Backend, a: MessageSendIn) -> dict[str, Any]:
+    """TS-E8-04: send one approved verification email. A message already sent is not sent again;
+    an opted-out address is refused; over the hourly or daily cap the message waits (`queued`).
+    Only a real send is recorded under the idempotency key, so a queued or failed message can be
+    tried again. The result never contains the address or the text."""
+    from datetime import timedelta
+
+    from app.verification.mailer import MailError, MailNotConfigured
+
+    m = b.message(a.messageId)
+    if m is None:
+        raise ToolError("not_found", f"message {a.messageId} not found")
+    if m.get("status") == "sent":
+        return {"messageId": a.messageId, "status": "sent", "alreadySent": True}
+    if m.get("status") not in ("approved", "queued"):
+        raise ToolError("not_approved", f"message is {m.get('status')}, not approved")
+    if b.is_opted_out(m["to"]):
+        b.mark_message(a.messageId, {"status": "opted_out"})
+        raise ToolError("opted_out", "the candidate has opted out; nothing was sent")
+    now = datetime.now(UTC)
+    per_hour, per_day = _mail_limits()
+    if b.sent_count(now - timedelta(hours=1)) >= per_hour or b.sent_count(now - timedelta(days=1)) >= per_day:
+        b.mark_message(a.messageId, {"status": "queued"})
+        raise ToolError("rate_limited", f"over {per_hour} an hour or {per_day} a day; the message is queued")
+    try:
+        provider_id = b.send_email(m["to"], m["subject"], m["body"], a.messageId)
+    except MailNotConfigured:
+        raise ToolError("mail_not_configured", "no mailbox is configured; nothing was sent") from None
+    except MailError as exc:
+        b.mark_message(a.messageId, {"lastError": str(exc)})
+        raise ToolError("send_failed", "the mail server did not accept it; it will be retried") from None
+    b.mark_message(a.messageId, {"status": "sent", "sentAt": now, "providerMessageId": provider_id})
+    return {"messageId": a.messageId, "status": "sent"}
+
+
 def _not_available(story: str) -> Callable[[Backend, Any], dict[str, Any]]:
     def handler(_: Backend, __: Any) -> dict[str, Any]:
         raise ToolError("not_available", f"this tool is built in {story}")
@@ -336,6 +399,14 @@ CATALOGUE: tuple[Tool, ...] = (
         side_effecting=True,
     ),
     Tool(
+        "message.send",
+        "Send one approved verification email (needs the lead's batch approval; rate-limited).",
+        MessageSendIn,
+        "messages:send",
+        _message_send,
+        side_effecting=True,
+    ),
+    Tool(
         "shortlist.finalise",
         "Finalise an approved shortlist (needs the recruiter's approval id).",
         ShortlistIn,
@@ -355,7 +426,9 @@ AGENT_SCOPES: dict[str, frozenset[str]] = {
     "sourcing": frozenset({"requirements:read", "candidates:read", "memory:read"}),
     "screening": frozenset({"requirements:read", "candidates:read", "policy:check"}),
     "quality": frozenset({"candidates:read", "policy:check"}),
-    "supervisor": frozenset({"requirements:read", "candidates:read", "shortlist:write", "memory:write"}),
+    "supervisor": frozenset(
+        {"requirements:read", "candidates:read", "shortlist:write", "memory:write", "messages:send"}
+    ),
 }
 
 
@@ -390,6 +463,15 @@ def check_approval(backend: Backend, tool: Tool, args: dict[str, Any]) -> None:
             raise ToolError(
                 "approval_mismatch", "the approval does not cover every candidate in this shortlist"
             )
+    elif tool.name == "message.send":  # TS-E8-04: the lead approved this very message's batch
+        message = backend.message(str(args.get("messageId")))
+        same_batch = message is not None and message.get("batchId") == approval.get("batchId")
+        if (
+            approval.get("kind") != "verification_batch"
+            or not same_batch
+            or args.get("messageId") not in approved
+        ):
+            raise ToolError("approval_mismatch", "the approval does not cover this message")
     elif tool.name == "memory.save_feedback":
         run = backend.run(str(approval.get("runId")))
         if run is None or run.get("requirementRef") != args.get("requirementRef"):
