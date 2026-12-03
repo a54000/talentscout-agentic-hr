@@ -45,11 +45,12 @@ describe("unsubscribe link (TS-E8-09)", () => {
     const page = await request(app).get(`/api/v1/unsubscribe?m=${M}&t=${T}`);
     expect(page.status).toBe(200);
     expect(page.text).toContain('<form method="post">');
+    expect(page.text).not.toContain(T); // the link is not echoed back
     expect(calls).toEqual([]); // a mail scanner opening the link changes nothing
     const done = await request(app)
-      .post("/api/v1/unsubscribe")
+      .post(`/api/v1/unsubscribe?m=${M}&t=${T}`) // the form posts back to the link's own URL
       .type("form")
-      .send({ m: M, t: T });
+      .send("");
     expect(done.status).toBe(200);
     expect(done.text).toContain("You are unsubscribed");
     expect(calls).toEqual([[M, T]]);
@@ -71,9 +72,9 @@ describe("unsubscribe link (TS-E8-09)", () => {
     expect(bad.status).toBe(404);
     expect(bad.text).not.toContain("<script>");
     const wrong = await request(app)
-      .post("/api/v1/unsubscribe")
+      .post(`/api/v1/unsubscribe?m=${M}&t=${"b".repeat(32)}`)
       .type("form")
-      .send({ m: M, t: "b".repeat(32) });
+      .send("");
     expect(wrong.status).toBe(404);
     expect(wrong.text).toContain("Link not recognised");
     expect(calls).toEqual([[M, "b".repeat(32)]]);

@@ -7,9 +7,6 @@ const Link = z.object({
   t: z.string().regex(/^[0-9a-f]{32}$/),
 });
 
-const escape = (v: string) =>
-  v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // defence in depth: values are hex already
-
 /** Plain, self-contained pages: no script, no style sheet, no candidate data. */
 function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1>${body}<p>HR Guru recruitment team</p></main></body></html>`;
@@ -37,18 +34,18 @@ export function unsubscribeRouter(client: VerificationClient) {
       res.status(404).send(NOT_RECOGNISED);
       return;
     }
-    const { m, t } = link.data; // shapes checked above: hex and "vm_" only, safe in HTML
     res.send(
       page(
         "Stop verification emails",
-        `<p>Press the button and HR Guru will not email you again to verify an application.</p><form method="post"><input type="hidden" name="m" value="${escape(m)}"><input type="hidden" name="t" value="${escape(t)}"><button type="submit">Unsubscribe</button></form>`,
+        `<p>Press the button and HR Guru will not email you again to verify an application.</p><form method="post"><button type="submit">Unsubscribe</button></form>`,
       ),
     );
   });
 
   router.post("/", async (req, res) => {
-    // One-click POSTs carry m and t in the query string; the form posts them in the body.
-    const link = Link.safeParse({ ...req.query, ...(req.body ?? {}) });
+    // The link's m and t stay in the query string: the button's form has no action, so it posts
+    // back to the same URL (and RFC 8058 one-click POSTs do the same). The page never echoes them.
+    const link = Link.safeParse(req.query);
     res.type("html");
     if (!link.success || !client.unsubscribe) {
       res.status(404).send(NOT_RECOGNISED);
