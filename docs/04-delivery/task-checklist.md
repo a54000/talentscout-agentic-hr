@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 64 | 1 | 0 | 26 | 4 | 95 |
+| 65 | 1 | 0 | 25 | 4 | 95 |
 
 ## Your actions (outside the backlog)
 
@@ -113,7 +113,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E5-10 DPDP compliance pack**: Consent, retention and erasure implemented, so that the pilot can use real data lawfully. _(3 pts, owner: Claude, Jira TS-61)_
 - [x] **TS-E8-03 Verification batches, templates and drafting**: The agent to draft verification messages for a sample I choose, so that I can review them before anything is sent. _(5 pts, owner: Claude, Jira TS-85)_
 - [x] **TS-E8-04 message.send tool (email) with approval token and rate limits**: Sending to be impossible without an approval token, so that no candidate is contacted without a named approver. _(5 pts, owner: Claude, Jira TS-86)_
-- [ ] **TS-E8-05 Reply capture from email**: Candidate replies collected automatically, so that I do not chase them by hand. _(3 pts, owner: Claude, Jira TS-87)_
+- [x] **TS-E8-05 Reply capture from email**: Candidate replies collected automatically, so that I do not chase them by hand. _(3 pts, owner: Claude, Jira TS-87)_
 - [ ] **TS-E8-06 Local reply classification and outcome comparison**: Each reply turned into an outcome compared with what the recruiter entered, so that false or wrong submissions stand out. _(5 pts, owner: Claude, Jira TS-88)_
 - [ ] **TS-E8-07 Follow-up replanning, escalation and results view**: Unanswered candidates followed up once and possible false submissions escalated with evidence, so that I can decide fairly. _(5 pts, owner: Claude, Jira TS-89)_
 - [ ] **TS-E8-08 Verification evaluation set**: Synthetic replies with known outcomes, so that classification accuracy is measured. _(3 pts, owner: Claude, Jira TS-90)_

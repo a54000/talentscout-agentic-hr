@@ -621,10 +621,16 @@ Verification emails go out from one mailbox HR Guru chooses (for example a Googl
    ```bash
    ops/dev/env_add.sh AGENTS_SMTP_PASSWORD
    ```
+   Replies are read from the same mailbox over IMAP (TS-E8-05; Google: `imap.gmail.com`, Microsoft 365: `outlook.office365.com`; IMAP must be enabled in the mailbox settings):
+   ```bash
+   ops/dev/env_add.sh AGENTS_IMAP_HOST imap.gmail.com
+   ```
 3. Restart the tool server and the agents service (which sends opt-out confirmations): `docker compose up -d mcp-tools agents`.
 4. Check with one approved batch of synthetic test records only, sent to your own address first.
 
 Limits: 30 emails an hour and 150 a day (`AGENTS_MAIL_PER_HOUR`, `AGENTS_MAIL_PER_DAY`); the rest wait and go in the next rounds (every 5 minutes).
+
+Replies: every 5 minutes the agents service reads unread mail in the mailbox's INBOX, links each reply or bounce to its verification message and marks it read. Mail it cannot link (not a reply to a verification email) is marked read and **starred**, and nothing of it is stored: look at starred mail now and then. Do not move or delete unread mail before it has been read. The log shows counts only (`verification inbox: {'reply': 2, 'bounce': 1}`).
 
 ### Q1. The unsubscribe link (TS-E8-09, optional)
 Without it, candidates opt out by replying STOP (every email says so, and mail clients show an Unsubscribe button that writes that reply). To add a link as well:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -12,6 +13,9 @@ class MongoVerificationStore:
     def __init__(self, db: Any) -> None:
         self.db = db
         self.db["verification_messages"].create_index("batchId")
+        self.db["verification_replies"].create_index("messageId")
+        # TS-E8-05: replies are kept 12 months after receipt (DPDP pack section 4)
+        self.db["verification_replies"].create_index("retentionUntil", expireAfterSeconds=0)
 
     def submissions_created(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
         query = {
@@ -81,6 +85,24 @@ class MongoVerificationStore:
     def message(self, message_id: str) -> dict[str, Any] | None:
         return self.db["verification_messages"].find_one({"_id": {"$eq": message_id}})
 
+    # TS-E8-05: replies
+    def message_by_reference(self, reference: str) -> dict[str, Any] | None:
+        if not re.fullmatch(r"[0-9a-f]{8}", reference):
+            return None
+        return self.db["verification_messages"].find_one({"_id": {"$regex": f"^vm_{reference}"}})
+
+    def save_reply(self, reply: dict[str, Any]) -> bool:
+        from pymongo.errors import DuplicateKeyError
+
+        try:
+            self.db["verification_replies"].insert_one(dict(reply))
+        except DuplicateKeyError:
+            return False
+        return True
+
+    def mark_message(self, message_id: str, fields: dict[str, Any]) -> None:
+        self.db["verification_messages"].update_one({"_id": {"$eq": message_id}}, {"$set": fields})
+
     def add_opt_out(self, record: dict[str, Any]) -> bool:
         from pymongo.errors import DuplicateKeyError
 
@@ -114,6 +136,7 @@ class MemoryVerificationStore:
         self.msgs: dict[str, dict] = {}
         self.approvals: list[dict] = []
         self.opt_out_records: dict[str, dict] = {}
+        self.replies: dict[str, dict] = {}
 
     def submissions_created(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
         lo, hi = start.strftime(ATS_TIME), end.strftime(ATS_TIME)
@@ -167,6 +190,18 @@ class MemoryVerificationStore:
     def message(self, message_id):
         m = self.msgs.get(message_id)
         return dict(m) if m else None
+
+    def message_by_reference(self, reference):
+        return next((dict(m) for k, m in sorted(self.msgs.items()) if k.startswith(f"vm_{reference}")), None)
+
+    def save_reply(self, reply) -> bool:
+        if reply["_id"] in self.replies:
+            return False
+        self.replies[reply["_id"]] = dict(reply)
+        return True
+
+    def mark_message(self, message_id, fields) -> None:
+        self.msgs[message_id].update(fields)
 
     def add_opt_out(self, record) -> bool:
         if record["_id"] in self._opted_out:

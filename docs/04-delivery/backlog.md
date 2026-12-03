@@ -959,7 +959,7 @@ Acceptance criteria:
 - Given more than 30 emails in an hour (or 150 in a day), then the rest are queued
 - Given a send that repeats an idempotency key (a resumed run), then no second email goes out
 
-### TS-E8-05: Reply capture from email  (3 pts, Sprint 7, To do, Jira TS-87)
+### TS-E8-05: Reply capture from email  (3 pts, Sprint 7, Done, Jira TS-87)
 
 *As a delivery lead I want candidate replies collected automatically so that I do not chase them by hand.*
 

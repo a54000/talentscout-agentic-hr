@@ -183,7 +183,8 @@ class MongoStore:
     # Every collection that holds a copy of, or something derived from, one candidate (TS-E5-10).
     ERASE = (("candidates", "externalRef"), ("resume_chunks", "candidateRef"),
              ("submission_audits", "submissionRef"), ("audit_decisions", "submissionRef"),
-             ("feedback_memory", "candidateRef"))  # fmt: skip
+             ("feedback_memory", "candidateRef"), ("verification_messages", "submissionRef"),
+             ("verification_replies", "submissionRef"))  # fmt: skip
 
     def erase_candidate(self, ref: str) -> dict[str, int]:
         return {
