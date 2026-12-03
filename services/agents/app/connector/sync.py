@@ -56,10 +56,20 @@ def sync_table(
             "(wrong or empty ATS database?)"
         )
     created = sum(1 for i in changed if i not in ours)
+    erased = store.erasures() if table == "candidates" else {}
+    suppressed = 0
     for row in source.fetch(table, changed):
         doc = MAPPERS[table](row, row.pop("_hash"))
-        if table == "candidates" and doc["cv"]:
-            doc["cv"]["available"] = cv_available(doc["cv"], uploads_dir)
+        if table == "candidates":
+            from app.privacy.dpdp import may_import, retention_until
+
+            # TS-E5-10: an erased candidate is not copied again (a retention purge: only after new activity).
+            if not may_import(erased.get(doc["externalRef"]), doc["sourceHash"]):
+                suppressed += 1
+                continue
+            doc["retentionUntil"] = retention_until(doc)
+            if doc["cv"]:
+                doc["cv"]["available"] = cv_available(doc["cv"], uploads_dir)
         store.upsert(table, doc)
     deleted = store.delete(table, gone)
     return {
@@ -68,6 +78,7 @@ def sync_table(
         "updated": len(changed) - created,
         "deleted": deleted,
         "missingColumns": source.missing_columns(table),
+        **({"erasedNotCopied": suppressed} if suppressed else {}),
     }
 
 
@@ -214,6 +225,14 @@ def main(argv: list[str] | None = None) -> int:
         # Counts only: no names, emails or other row content in the log (BR-4).
         (log.info if stats["ok"] else log.error)("sync %s", json.dumps(stats))
         if stats["ok"]:
+            try:  # TS-E5-10: retention (default 12 months after the last ATS activity); counts only
+                from app.privacy.dpdp import purge_expired
+
+                purged = purge_expired(store, audit_sink=sink)
+                if purged:
+                    log.info("retention purged %d candidate(s)", purged)
+            except Exception as exc:
+                log.error("retention purge failed: %s", type(exc).__name__)
             if cfg["parse_limit"]:
                 try:  # counts only in the log, never CV content
                     log.info("cv-parse %s", json.dumps(parse_cvs(store, cfg["uploads"], cfg["parse_limit"])))

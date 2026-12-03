@@ -290,6 +290,38 @@ def list_supervisor_runs(
     return {"items": [_public_run(r) for r in get_run_repo().list(status, limit)]}
 
 
+# --- DPDP erasure (TS-E5-10) -------------------------------------------------------------------------
+@lru_cache
+def get_privacy_store() -> Any:
+    from app.connector.store import MongoStore
+
+    s = get_settings()
+    if not s.mongodb_uri:
+        raise HTTPException(status_code=503, detail="store not configured")
+    return MongoStore(s.mongodb_uri, s.app_db)
+
+
+class ErasureBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    candidateRef: str = Field(pattern=r"^ats:\d+$")
+    requestedBy: str = Field(min_length=1, max_length=64)
+
+
+@app.post("/v1/privacy/erasures", dependencies=[Depends(require_service_token)], status_code=201)
+def erase_candidate(body: ErasureBody) -> dict[str, Any]:
+    """Delete every TalentScout copy of one candidate on request and stop the connector copying it
+    again (NFR-2). Fail-closed: no audit trail, no erasure."""
+    from app.privacy.dpdp import erase
+
+    try:
+        record = erase(
+            get_privacy_store(), body.candidateRef, "request", f"user:{body.requestedBy}", get_audit_sink()
+        )
+    except AuditUnavailable:
+        raise HTTPException(status_code=503, detail="audit log unavailable; nothing was erased") from None
+    return {"candidateRef": record["_id"], "at": record["at"], "counts": record["counts"]}
+
+
 def _retry_in_background(run_id: str) -> None:
     from app.agents.supervisor.runs import retry_run
     from app.agents.supervisor.workers import default_workers

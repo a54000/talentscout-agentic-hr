@@ -1382,7 +1382,7 @@
         "Given an erasure request, when executed, then the candidate, chunks, embeddings and memory references are deleted and logged",
         "Given retentionUntil has passed, when the job runs, then records are purged"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-61"
     },

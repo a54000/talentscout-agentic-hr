@@ -724,7 +724,7 @@ Acceptance criteria:
 - Given a PR touching prompts or agents, when CI runs, then golden, hallucination and fairness (name-swap) evals run on synthetic data
 - Given a regression beyond threshold, then the check fails
 
-### TS-E5-10: DPDP compliance pack  (3 pts, Sprint 7, To do, Jira TS-61)
+### TS-E5-10: DPDP compliance pack  (3 pts, Sprint 7, Done, Jira TS-61)
 
 *As a data protection contact I want consent, retention and erasure implemented so that the pilot can use real data lawfully.*
 

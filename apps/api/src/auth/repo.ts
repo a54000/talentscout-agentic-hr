@@ -20,7 +20,7 @@ export interface AuthRepo {
 }
 
 export interface AdminAction {
-  action: "user_created" | "user_updated";
+  action: "user_created" | "user_updated" | "candidate_erased";
   userId: string;
   fields: string[];
   by: string;

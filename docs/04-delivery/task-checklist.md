@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 53 | 8 | 0 | 29 | 4 | 94 |
+| 54 | 8 | 0 | 28 | 4 | 94 |
 
 ## Your actions (outside the backlog)
 
@@ -110,7 +110,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 7 - Candidate verification (UC-003) (2027-03-15 → 2027-03-26)
 
 - [ ] **TS-E4-05 Long-term feedback memory**: My rejection reasons remembered, so that future searches avoid the same mistakes. _(5 pts, owner: Claude, Jira TS-52)_
-- [ ] **TS-E5-10 DPDP compliance pack**: Consent, retention and erasure implemented, so that the pilot can use real data lawfully. _(3 pts, owner: Claude, Jira TS-61)_
+- [x] **TS-E5-10 DPDP compliance pack**: Consent, retention and erasure implemented, so that the pilot can use real data lawfully. _(3 pts, owner: Claude, Jira TS-61)_
 - [ ] **TS-E8-03 Verification batches, templates and drafting**: The agent to draft verification messages for a sample I choose, so that I can review them before anything is sent. _(5 pts, owner: Claude, Jira TS-85)_
 - [ ] **TS-E8-04 message.send tool with approval token, rate limits and email fallback**: Sending to be impossible without an approval token, so that no candidate is contacted without a named approver. _(5 pts, owner: Claude, Jira TS-86)_
 - [ ] **TS-E8-05 Reply capture from WhatsApp and email**: Candidate replies collected automatically, so that I do not chase them by hand. _(3 pts, owner: Claude, Jira TS-87)_

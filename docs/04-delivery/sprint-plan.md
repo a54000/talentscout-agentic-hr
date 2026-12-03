@@ -144,7 +144,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-E4-05 | Long-term feedback memory | 5 | To do |
-| TS-E5-10 | DPDP compliance pack | 3 | To do |
+| TS-E5-10 | DPDP compliance pack | 3 | Done |
 | TS-E8-03 | Verification batches, templates and drafting | 5 | To do |
 | TS-E8-04 | message.send tool with approval token, rate limits and email fallback | 5 | To do |
 | TS-E8-05 | Reply capture from WhatsApp and email | 3 | To do |
