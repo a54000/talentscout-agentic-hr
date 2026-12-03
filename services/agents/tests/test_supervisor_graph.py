@@ -53,15 +53,25 @@ def test_starting_a_run_stores_a_plan_with_steps_and_success_criteria():
 
 def test_nodes_and_conditional_edges_match_the_lld():
     g = build_graph().get_graph()
-    assert set(g.nodes) == {"__start__", "__end__", "supervisor", *WORKERS, "replan", "escalate", "approval"}
+    assert set(g.nodes) == {
+        "__start__",
+        "__end__",
+        "supervisor",
+        *WORKERS,
+        "replan",
+        "escalate",
+        "approval",
+        "stop",
+    }
     edges = {(e.source, e.target, e.conditional) for e in g.edges}
     from_supervisor = {t for s, t, c in edges if s == "supervisor" and c}
-    assert from_supervisor == {*WORKERS, "replan", "escalate", "approval"}  # all chosen by route_next
+    assert from_supervisor == {*WORKERS, "replan", "escalate", "approval", "stop"}  # all chosen by route_next
     assert {(w, "supervisor", False) for w in WORKERS} <= edges  # every worker reports back
     assert {
         ("replan", "supervisor", False),
         ("escalate", "approval", False),
         ("approval", "__end__", False),
+        ("stop", "__end__", False),  # TS-E5-04: a hard limit ends the run, no approval
         ("__start__", "supervisor", False),
     } <= edges
 
@@ -77,7 +87,7 @@ def test_route_next_continues_replans_escalates_or_asks_for_approval():
     done = {"plan": plan, "step_index": 4, "qualified": 2, "target_shortlist": 5, "replans": MAX_REPLANS}
     assert route_next(done) == "escalate"
     assert route_next({"plan": plan, "step_index": 1, "escalation": "x"}) == "escalate"
-    assert route_next({"plan": plan, "step_index": 1, "iterations": 20}) == "escalate"
+    assert route_next({"plan": plan, "step_index": 1, "iterations": 13}) == "stop"  # FR-AGT-5
 
 
 def test_an_unmet_objective_replans_at_most_three_times_then_escalates():

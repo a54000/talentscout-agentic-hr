@@ -35,7 +35,8 @@ export interface RunEvent {
     | "escalation"
     | "awaiting_approval"
     | "decision"
-    | "status";
+    | "status"
+    | "limit"; // TS-E5-04: a hard limit ended the run
   at: string;
   data: Record<string, unknown>;
 }

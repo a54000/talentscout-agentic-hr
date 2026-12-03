@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 52 | 7 | 0 | 31 | 4 | 94 |
+| 53 | 7 | 0 | 30 | 4 | 94 |
 
 ## Your actions (outside the backlog)
 
@@ -101,7 +101,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [ ] **TS-E4-02 Agents consume tools via MCP client** **[In progress]**: Agents to discover tools at runtime, so that adding a tool needs no agent code change. _(3 pts, owner: Claude, Jira TS-49)_
 - [ ] **TS-E4-03 Per-agent tool scopes** **[In progress]**: Each agent limited to its tools, so that a compromised agent cannot act beyond its role. _(3 pts, owner: Claude, Jira TS-50)_
 - [ ] **TS-E4-04 Durable execution with MongoDB checkpointer**: An interrupted run to continue where it stopped, so that work and quota are not wasted. _(5 pts, owner: Claude, Jira TS-51)_
-- [ ] **TS-E5-04 Loop, time and token limits**: Hard limits, so that runaway agents cannot burn quota or time. _(3 pts, owner: Claude, Jira TS-56)_
+- [x] **TS-E5-04 Loop, time and token limits**: Hard limits, so that runaway agents cannot burn quota or time. _(3 pts, owner: Claude, Jira TS-56)_
 - [ ] **TS-E5-05 Approval-token gate on side-effecting tools** **[In progress]**: Side-effecting tools to be impossible to run without approval, so that there are zero unauthorised actions. _(3 pts, owner: Claude, Jira TS-57)_
 - [ ] **TS-E5-06 Step-up re-authentication for approvals** **[In progress]**: Recent authentication before approvals, so that a stolen session cannot approve a shortlist or constraint relaxation. _(3 pts, owner: Claude, Jira TS-58)_
 - [x] **TS-E7-08 Must-have: skills in other words count as 'met (inferred)'**: A skill the CV describes in other words to count as met, clearly marked as inferred with its quote,, so that good candidates are not flagged for wording alone. _(2 pts, owner: Claude, Jira TS-103)_
