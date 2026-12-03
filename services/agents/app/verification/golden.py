@@ -130,7 +130,6 @@ def compare(results: list[dict[str, Any]], baseline: dict[str, Any]) -> list[str
     return fails
 
 
-
 def always_confirmed(case: dict[str, Any]) -> dict[str, Any]:
     """A trivial reference ("believe every recruiter"): what a classifier must clearly beat. It is
     not a baseline for the gate: that comes from the local model's recorded replies (TS-E8-06)."""
