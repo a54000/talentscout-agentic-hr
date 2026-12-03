@@ -13,9 +13,9 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Edit the JSON, not
 | E5 | Responsible AI and LLMOps | 9 | 31 |
 | E6 | Interoperability, delivery and pilot | 7 | 27 |
 | E7 | Submission quality audit | 9 | 29 |
-| E8 | Candidate verification | 8 | 34 |
+| E8 | Candidate verification | 9 | 36 |
 | E9 | Client pitches and drives | 4 | 13 |
-| **Total** | | **94** | **340** |
+| **Total** | | **95** | **342** |
 
 ## E0: Inception and platform
 
@@ -411,7 +411,7 @@ Acceptance criteria:
 - Given all questions are answered or dismissed, or the requirement is re-analysed with none left, then the badge and the reminder disappear
 - Given open questions, then nothing is blocked: the analysis, the audit and the agents keep working (linking a check to the question it depends on is TS-E1-10)
 
-### TS-E1-10: Checks that depend on an open question show 'unknown' with that question  (3 pts, Sprint 6, In progress, Jira TS-101)
+### TS-E1-10: Checks that depend on an open question show 'unknown' with that question  (3 pts, Sprint 6, Done, Jira TS-101)
 
 *As a delivery lead I want a check that depends on an unanswered client question to say so so that a vague brief is not mistaken for a weak candidate.*
 
@@ -592,7 +592,7 @@ Acceptance criteria:
 
 MCP tool server, scopes, durable execution, long-term memory, live run view.
 
-### TS-E4-01: MCP server with recruitment tools  (5 pts, Sprint 6, In progress, Jira TS-48)
+### TS-E4-01: MCP server with recruitment tools  (5 pts, Sprint 6, Done, Jira TS-48)
 
 *As an architect I want recruitment capabilities exposed as MCP tools so that any compliant agent can use them through one contract.*
 
@@ -602,7 +602,7 @@ Acceptance criteria:
 - Given the MCP server, when a client lists tools, then the catalogue in the LLD is returned with JSON Schemas
 - Given invalid tool arguments, then a structured error is returned and nothing is written
 
-### TS-E4-02: Agents consume tools via MCP client  (3 pts, Sprint 6, In progress, Jira TS-49)
+### TS-E4-02: Agents consume tools via MCP client  (3 pts, Sprint 6, Done, Jira TS-49)
 
 *As a developer I want agents to discover tools at runtime so that adding a tool needs no agent code change.*
 
@@ -612,7 +612,7 @@ Acceptance criteria:
 - Given the agent service, when it starts, then it discovers tools from the MCP server
 - Given the MCP server is down, then the run pauses with a clear error instead of crashing
 
-### TS-E4-03: Per-agent tool scopes  (3 pts, Sprint 6, In progress, Jira TS-50)
+### TS-E4-03: Per-agent tool scopes  (3 pts, Sprint 6, Done, Jira TS-50)
 
 *As a security owner I want each agent limited to its tools so that a compromised agent cannot act beyond its role.*
 
@@ -621,7 +621,7 @@ Traces to: NFR-1
 Acceptance criteria:
 - Given the Sourcing agent session, when it calls shortlist.finalise, then the call is denied and a guardrail_block audit event is written
 
-### TS-E4-04: Durable execution with MongoDB checkpointer  (5 pts, Sprint 6, In progress, Jira TS-51)
+### TS-E4-04: Durable execution with MongoDB checkpointer  (5 pts, Sprint 6, Done, Jira TS-51)
 
 *As a recruiter I want an interrupted run to continue where it stopped so that work and quota are not wasted.*
 
@@ -685,7 +685,7 @@ Acceptance criteria:
 - Given a run that reaches 13 agent steps (or 5 tool calls in one step, 10 minutes of work, or its token budget), then it stops with status stopped_limit and a partial result
 - Given an objective that is never met, then the run escalates to a recruiter after 3 replans, within the 13-step limit (PO decision 2026-12-03; was 12 iterations)
 
-### TS-E5-05: Approval-token gate on side-effecting tools  (3 pts, Sprint 6, In progress, Jira TS-57)
+### TS-E5-05: Approval-token gate on side-effecting tools  (3 pts, Sprint 6, Done, Jira TS-57)
 
 *As a director I want side-effecting tools to be impossible to run without approval so that there are zero unauthorised actions.*
 
@@ -695,7 +695,7 @@ Acceptance criteria:
 - Given no approvalId, when shortlist.finalise or memory.save_feedback is called, then it is refused and audited
 - Given an approval for a different run or candidate, then it is refused
 
-### TS-E5-06: Step-up re-authentication for approvals  (3 pts, Sprint 6, In progress, Jira TS-58)
+### TS-E5-06: Step-up re-authentication for approvals  (3 pts, Sprint 6, Done, Jira TS-58)
 
 *As a security owner I want recent authentication before approvals so that a stolen session cannot approve a shortlist or constraint relaxation.*
 
@@ -948,7 +948,7 @@ Acceptance criteria:
 - Given a versioned template, then each draft fills role, client or industry, location and the recruiter-entered CTC, ECTC and notice
 - Given an unapproved batch, then nothing is sent
 
-### TS-E8-04: message.send tool with approval token, rate limits and email fallback  (5 pts, Sprint 7, To do, Jira TS-86)
+### TS-E8-04: message.send tool (email) with approval token and rate limits  (5 pts, Sprint 7, To do, Jira TS-86)
 
 *As a security owner I want sending to be impossible without an approval token so that no candidate is contacted without a named approver.*
 
@@ -956,18 +956,18 @@ Traces to: FR-VER-3, FR-VER-6
 
 Acceptance criteria:
 - Given a send without a valid approval token, then the tool refuses and logs the attempt (KPI-5 = 0)
-- Given more than 30 messages per hour on a channel, then the rest are queued
-- Given the WhatsApp relay is down, then the batch switches to email and the admin is alerted
+- Given more than 30 emails in an hour (or 150 in a day), then the rest are queued
+- Given a send that repeats an idempotency key (a resumed run), then no second email goes out
 
-### TS-E8-05: Reply capture from WhatsApp and email  (3 pts, Sprint 7, To do, Jira TS-87)
+### TS-E8-05: Reply capture from email  (3 pts, Sprint 7, To do, Jira TS-87)
 
 *As a delivery lead I want candidate replies collected automatically so that I do not chase them by hand.*
 
 Traces to: FR-VER-5
 
 Acceptance criteria:
-- Given a WhatsApp or email reply, then it is linked to the right verification message within 10 minutes
-- Given a bounced email or invalid number, then the outcome is unreachable
+- Given an email reply, then it is linked to the right verification message within 10 minutes
+- Given a bounced email, then the outcome is unreachable
 
 ### TS-E8-06: Local reply classification and outcome comparison  (5 pts, Sprint 7, To do, Jira TS-88)
 
@@ -988,7 +988,7 @@ Acceptance criteria:
 Traces to: FR-VER-10, FR-VER-11
 
 Acceptance criteria:
-- Given no WhatsApp reply in 48 h, then exactly one email follow-up is sent; after a further 72 h the outcome is no_response
+- Given no reply in 72 h, then exactly one email follow-up is sent; after a further 72 h the outcome is no_response
 - Given not_contacted or wrong_role, then the lead sees the message, the reply and the recruiter's entry side by side and records a decision with a reason
 - Given any outcome, then no automatic action is taken against the recruiter (BR-11)
 
@@ -1000,6 +1000,17 @@ Traces to: FR-VER-12
 
 Acceptance criteria:
 - Given the synthetic reply set (incl. Hinglish, partial answers and injection attempts), then outcome accuracy is reported in CI and gates prompt changes
+
+### TS-E8-09: Email opt-out: STOP ends all verification messages  (2 pts, Sprint 7, To do, Jira TS-106)
+
+*As a candidate I want to reply STOP (or use the unsubscribe link) so that TalentScout never contacts me again.*
+
+Traces to: FR-VER-7, NFR-2
+
+Acceptance criteria:
+- Given a reply whose first word is STOP (any case), or a click on the unsubscribe link in a verification email, then the candidate is opted out and gets exactly one confirmation email
+- Given an opted-out candidate, then batch drafting leaves them out and message.send refuses them (and logs the attempt)
+- Given an opt-out, then it is kept as a hashed contact (no plain email) so it survives re-imports from the ATS
 
 ## E9: Client pitches and drives
 
