@@ -992,7 +992,7 @@ Acceptance criteria:
 - Given not_contacted or wrong_role, then the lead sees the message, the reply and the recruiter's entry side by side and records a decision with a reason
 - Given any outcome, then no automatic action is taken against the recruiter (BR-11)
 
-### TS-E8-08: Verification evaluation set  (3 pts, Sprint 7, To do, Jira TS-90)
+### TS-E8-08: Verification evaluation set  (3 pts, Sprint 7, Done, Jira TS-90)
 
 *As a QA owner I want synthetic replies with known outcomes so that classification accuracy is measured.*
 
