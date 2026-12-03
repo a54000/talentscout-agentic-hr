@@ -304,6 +304,20 @@ Stored in the run state (`limits`, `deadline`, `tokens`) and checked by `route_n
 
 **Decided (PO, 2026-12-03):** 13 steps, not 12, so a 4-step pass plus 3 replans (4 + 3 × 3) fits and a run that never meets its objective escalates to a recruiter instead of stopping.
 
+### Durable execution (TS-E4-04, FR-AGT-9, NFR-4)
+
+- **Checkpoints:** every finished graph step is checkpointed in the SQLite file on the `agents-checkpoints` volume (ADR-0002 addendum: chosen over the MongoDB saver; the backlog title still says MongoDB).
+- **Resume after a crash:** at start-up the agents service resumes, in a background thread, every run still marked `running`, which means it was cut off by a crash or restart (`recover_runs` in `runs.py`).
+  - Finished steps are not redone; the interrupted step runs again.
+  - A `status` event `resumed` (`fromCheckpoint`) marks the restart in the run's event log, which continues without gaps.
+  - The working-time deadline is reset, so downtime does not count.
+  - A run with no checkpoint yet starts over.
+- **One instance only:** recovery assumes a single agents instance. With more than one, a shared checkpoint store and a run lease would be needed (ADR-0002 addendum).
+- **Idempotency:** `shortlist.finalise` and `memory.save_feedback` require `idempotencyKey`. Workers add `<runId>:<step>:<tool>:<n>` automatically (`step_session` in `workers.py`), so a repeated step sends the same keys.
+  - The tool server records each key with its result in `tool_calls`; the key is the document id, so a race has exactly one winner.
+  - A repeat returns the stored result with `replayed: true` and does nothing.
+  - The same key used for a different tool → `idempotency_conflict`.
+
 ### LLM router v0 (TS-E1-03, ADR-0004, `services/agents/app/llm/router.py`)
 - Every call is an `LLMRequest(task, pii, messages, json_output)`. Agents never call a model directly.
 - **Routes:** `local` (Ollama, model from `AGENTS_LOCAL_MODEL`; the choice comes from spike TS-E0-06), `groq` and `gemini` (OpenAI-compatible APIs; keys from `GROQ_API_KEY` / `GEMINI_API_KEY`, only the variable name is in code). A route marked `local` must point at this machine (`localhost`, `127.0.0.1`, `host.docker.internal`, `ollama`), or the router refuses to start.

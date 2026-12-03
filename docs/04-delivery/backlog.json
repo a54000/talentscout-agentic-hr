@@ -1199,7 +1199,7 @@
         "Given the agent process is killed mid-run, when restarted, then the run resumes from the last checkpoint",
         "Given a resumed run, then no tool call with the same idempotency key is executed twice"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-51"
     },

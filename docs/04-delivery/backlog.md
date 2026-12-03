@@ -621,7 +621,7 @@ Traces to: NFR-1
 Acceptance criteria:
 - Given the Sourcing agent session, when it calls shortlist.finalise, then the call is denied and a guardrail_block audit event is written
 
-### TS-E4-04: Durable execution with MongoDB checkpointer  (5 pts, Sprint 6, To do, Jira TS-51)
+### TS-E4-04: Durable execution with MongoDB checkpointer  (5 pts, Sprint 6, In progress, Jira TS-51)
 
 *As a recruiter I want an interrupted run to continue where it stopped so that work and quota are not wasted.*
 

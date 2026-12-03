@@ -68,3 +68,25 @@ def test_a_run_cut_off_before_its_first_checkpoint_starts_over(tmp_path):
     run = create_run(UC001, repo, "rec-1")  # created, then the process died before the graph ran
     assert recover_runs(repo, sqlite_checkpointer(str(tmp_path / "runs.sqlite"))) == [run["_id"]]
     assert repo.get(run["_id"])["status"] == "awaiting_approval"
+
+
+def test_a_step_that_runs_again_sends_the_same_idempotency_keys():
+    from app.agents.supervisor.workers import step_session
+
+    sent = []
+
+    class Tools:
+        def for_agent(self, agent, run_id=""):
+            return self
+
+        def call(self, name, args):
+            sent.append(args.get("idempotencyKey"))
+            return {}
+
+    state = {"run_id": "run_20261203080000_0a1b2c3d", "iterations": 12}
+    for _attempt in range(2):  # the first attempt was cut off; the resumed run repeats the step
+        session = step_session(Tools(), "supervisor", state)
+        session.call("shortlist.finalise", {"approvalId": "apr_x"})
+        session.call("requirement.get", {"requirementRef": "ats:7"})  # reads carry no key
+    key = "run_20261203080000_0a1b2c3d:13:shortlist.finalise:1"
+    assert sent == [key, None, key, None]

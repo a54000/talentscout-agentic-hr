@@ -309,6 +309,9 @@ def recover_runs(repo: RunRepo, checkpointer: Any, workers: dict | None = None) 
         else:
             log.emit("status", status="resumed", fromCheckpoint=True)
             repo.save(run)
+            # Downtime does not count against the run's working time (FR-AGT-5).
+            limits = graph.get_state(config).values.get("limits") or default_limits()
+            graph.update_state(config, {"deadline": time.time() + limits["maxSeconds"]})
             _drive(run, graph, None, config, log, repo)
         resumed.append(run["_id"])
     return resumed
