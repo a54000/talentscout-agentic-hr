@@ -123,16 +123,16 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
-| TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | In progress |
+| TS-E1-10 | Checks that depend on an open question show 'unknown' with that question | 3 | Done |
 | TS-E1-11 | Admin screen for TalentScout users | 3 | Done |
 | TS-E3-07 | Approval screen for runs waiting at the gate | 3 | Done |
-| TS-E4-01 | MCP server with recruitment tools | 5 | In progress |
-| TS-E4-02 | Agents consume tools via MCP client | 3 | In progress |
-| TS-E4-03 | Per-agent tool scopes | 3 | In progress |
-| TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | In progress |
+| TS-E4-01 | MCP server with recruitment tools | 5 | Done |
+| TS-E4-02 | Agents consume tools via MCP client | 3 | Done |
+| TS-E4-03 | Per-agent tool scopes | 3 | Done |
+| TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | Done |
 | TS-E5-04 | Loop, time and token limits | 3 | Done |
-| TS-E5-05 | Approval-token gate on side-effecting tools | 3 | In progress |
-| TS-E5-06 | Step-up re-authentication for approvals | 3 | In progress |
+| TS-E5-05 | Approval-token gate on side-effecting tools | 3 | Done |
+| TS-E5-06 | Step-up re-authentication for approvals | 3 | Done |
 | TS-E7-08 | Must-have: skills in other words count as 'met (inferred)' | 2 | Done |
 | TS-E7-09 | Audits and scorecards count against the sourcer, not the uploader | 3 | Done |
 

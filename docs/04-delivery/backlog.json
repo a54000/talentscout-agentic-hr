@@ -841,7 +841,7 @@
         "Given an open question on a point, when a submission is audited, then the check for that point is 'unknown' with the question text as the reason and does not lower the score",
         "Given the question is answered or dismissed, then the next audit checks that point normally"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-101"
     },
@@ -1147,7 +1147,7 @@
         "Given the MCP server, when a client lists tools, then the catalogue in the LLD is returned with JSON Schemas",
         "Given invalid tool arguments, then a structured error is returned and nothing is written"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-48"
     },
@@ -1163,7 +1163,7 @@
         "Given the agent service, when it starts, then it discovers tools from the MCP server",
         "Given the MCP server is down, then the run pauses with a clear error instead of crashing"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-49"
     },
@@ -1180,7 +1180,7 @@
       "ac": [
         "Given the Sourcing agent session, when it calls shortlist.finalise, then the call is denied and a guardrail_block audit event is written"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-50"
     },
@@ -1199,7 +1199,7 @@
         "Given the agent process is killed mid-run, when restarted, then the run resumes from the last checkpoint",
         "Given a resumed run, then no tool call with the same idempotency key is executed twice"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-51"
     },
@@ -1310,7 +1310,7 @@
         "Given no approvalId, when shortlist.finalise or memory.save_feedback is called, then it is refused and audited",
         "Given an approval for a different run or candidate, then it is refused"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-57"
     },
@@ -1327,7 +1327,7 @@
       "ac": [
         "Given a session older than 10 minutes, when approving a shortlist or a constraint relaxation, then password re-entry is required"
       ],
-      "status": "in_progress",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-58"
     },
