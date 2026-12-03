@@ -11,8 +11,12 @@ import type { AuditRepo } from "./audits/repo.js";
 import { adminRouter } from "./routes/admin.js";
 import { auditsRouter } from "./routes/audits.js";
 import { runsRouter } from "./routes/runs.js";
+import { unsubscribeRouter } from "./routes/unsubscribe.js";
 import { verificationRouter } from "./routes/verification.js";
-import { noVerification, type VerificationClient } from "./verification/client.js";
+import {
+  noVerification,
+  type VerificationClient,
+} from "./verification/client.js";
 import type { RunClient } from "./runs/client.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
@@ -34,7 +38,12 @@ export interface Deps {
 
 export function createApp(config: Config, deps: Deps) {
   const origins = config.CORS_ORIGINS.split(",").map((o) => o.trim());
-  const auth = new AuthService(deps.repo, config.JWT_SECRET, config.BCRYPT_COST, deps.now);
+  const auth = new AuthService(
+    deps.repo,
+    config.JWT_SECRET,
+    config.BCRYPT_COST,
+    deps.now,
+  );
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // behind one proxy (nginx / tunnel): rate limits use the client IP
@@ -44,18 +53,54 @@ export function createApp(config: Config, deps: Deps) {
   app.use(
     pinoHttp({
       level: config.LOG_LEVEL,
-      redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
+      redact: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        'res.headers["set-cookie"]',
+      ],
     }),
   );
-  app.use("/api", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
+  app.use(
+    "/api",
+    rateLimit({
+      windowMs: 60_000,
+      limit: 120,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+    }),
+  );
 
   app.use("/api/v1/health", healthRouter);
-  app.use("/api/v1/auth", authRouter(auth, { secureCookies: config.NODE_ENV === "production", origins }));
-  app.use("/api/v1/admin", adminRouter(auth, deps.repo, deps.directory ?? new MemoryAtsDirectory(), deps.agents));
-  app.use("/api/v1/requirements", requirementsRouter(auth, deps.requirements, deps.agents));
+  app.use(
+    "/api/v1/auth",
+    authRouter(auth, {
+      secureCookies: config.NODE_ENV === "production",
+      origins,
+    }),
+  );
+  app.use(
+    "/api/v1/admin",
+    adminRouter(
+      auth,
+      deps.repo,
+      deps.directory ?? new MemoryAtsDirectory(),
+      deps.agents,
+    ),
+  );
+  app.use(
+    "/api/v1/requirements",
+    requirementsRouter(auth, deps.requirements, deps.agents),
+  );
   app.use("/api/v1/audits", auditsRouter(auth, deps.audits));
   app.use("/api/v1/runs", runsRouter(auth, deps.requirements, deps.runs));
-  app.use("/api/v1/verification", verificationRouter(auth, deps.audits, deps.verification ?? noVerification));
+  app.use(
+    "/api/v1/unsubscribe",
+    unsubscribeRouter(deps.verification ?? noVerification),
+  ); // TS-E8-09: public
+  app.use(
+    "/api/v1/verification",
+    verificationRouter(auth, deps.audits, deps.verification ?? noVerification),
+  );
 
   app.use(notFound);
   app.use(errorHandler);

@@ -1870,7 +1870,7 @@
         "Given an opted-out candidate, then batch drafting leaves them out and message.send refuses them (and logs the attempt)",
         "Given an opt-out, then it is kept as a hashed contact (no plain email) so it survives re-imports from the ATS"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-106",
       "note": "PO decision 2026-12-03: verification by email only, with an opt-out (replaces TS-E8-02)."

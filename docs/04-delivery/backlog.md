@@ -1001,7 +1001,7 @@ Traces to: FR-VER-12
 Acceptance criteria:
 - Given the synthetic reply set (incl. Hinglish, partial answers and injection attempts), then outcome accuracy is reported in CI and gates prompt changes
 
-### TS-E8-09: Email opt-out: STOP ends all verification messages  (2 pts, Sprint 7, To do, Jira TS-106)
+### TS-E8-09: Email opt-out: STOP ends all verification messages  (2 pts, Sprint 7, Done, Jira TS-106)
 
 *As a candidate I want to reply STOP (or use the unsubscribe link) so that TalentScout never contacts me again.*
 

@@ -383,6 +383,34 @@ def _dispatch_batch(batch_id: str) -> None:
         log.exception("sending batch %s failed", batch_id)
 
 
+@lru_cache
+def _mailer() -> Any:
+    from app.verification.mailer import SmtpMailer
+
+    return SmtpMailer()
+
+
+class UnsubscribeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    messageId: str = Field(pattern=r"^vm_[0-9a-f]{16}$")
+    token: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+@app.post("/v1/verification/unsubscribe", dependencies=[Depends(require_service_token)])
+def unsubscribe(body: UnsubscribeBody) -> dict[str, Any]:
+    """TS-E8-09: the unsubscribe link (via the API's public page). A wrong token or unknown message
+    is a plain 404, so the endpoint tells a guesser nothing."""
+    from app.verification.optout import _secret, opt_out, valid_token
+
+    if not valid_token(body.messageId, body.token, _secret()):
+        raise HTTPException(status_code=404, detail="link not recognised")
+    try:
+        result = opt_out(get_verification_store(), _mailer(), get_audit_sink(), body.messageId, "link")
+    except LookupError:
+        raise HTTPException(status_code=404, detail="link not recognised") from None
+    return {"status": result["status"]}
+
+
 def _dispatch_loop() -> None:
     """TS-E8-04: every few minutes, send what the rate limits held back (AGENTS_MAIL_DISPATCH_SECONDS)."""
     import os
@@ -394,7 +422,7 @@ def _dispatch_loop() -> None:
     while True:
         time.sleep(every)
         try:
-            dispatch_pending(get_verification_store(), get_tools())
+            dispatch_pending(get_verification_store(), get_tools(), _mailer())
         except Exception:  # never stops the loop; nothing is sent twice (idempotency keys)
             log.exception("verification dispatch round failed")
 

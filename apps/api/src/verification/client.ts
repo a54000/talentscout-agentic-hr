@@ -40,6 +40,11 @@ export interface VerificationClient {
   list(): Promise<Batch[]>;
   get(batchId: string): Promise<Batch | null>;
   approve(batchId: string, decidedBy: string): Promise<Batch>;
+  /** TS-E8-09: the candidate's unsubscribe link. null = the link is not recognised. */
+  unsubscribe?(
+    messageId: string,
+    token: string,
+  ): Promise<"opted_out" | "already_opted_out" | null>;
 }
 
 export class VerificationError extends Error {
@@ -117,6 +122,21 @@ export class HttpVerificationClient implements VerificationClient {
       `/v1/verification/batches/${encodeURIComponent(batchId)}/approve`,
       { method: "POST", body: JSON.stringify({ decidedBy }) },
     );
+  }
+  async unsubscribe(messageId: string, token: string) {
+    try {
+      const out = await this.call<{
+        status: "opted_out" | "already_opted_out";
+      }>("/v1/verification/unsubscribe", {
+        method: "POST",
+        body: JSON.stringify({ messageId, token }),
+      });
+      return out.status;
+    } catch (err) {
+      if (err instanceof VerificationError && [404, 422].includes(err.status))
+        return null;
+      throw err;
+    }
   }
 }
 

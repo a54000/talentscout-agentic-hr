@@ -91,7 +91,7 @@ def build_server(
         try:
             return _result(call(backend, name, arguments))
         except ToolError as exc:
-            if exc.code.startswith("approval_"):  # TS-E5-05: every refused side effect is audited
+            if exc.code.startswith("approval_") or exc.code == "opted_out":  # TS-E5-05, TS-E8-09: audited
                 block(name, tool.scope if tool else "", reason=exc.code)
             log.info("tool %s refused: %s", name if name.isascii() and len(name) < 64 else "?", exc.code)
             return _result(exc.as_dict(), is_error=True)

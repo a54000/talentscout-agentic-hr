@@ -95,7 +95,7 @@ def test_drafts_fill_the_template_with_the_recruiters_entries():
     assert (
         one["to"] == "person1@example.com"
         and one["status"] == "draft"
-        and one["templateVersion"] == "verify-email@1"
+        and one["templateVersion"] == "verify-email@2"
     )
     assert one["subject"].startswith("Your application for AWS Cloud Architect with Fictional Bank (ref ")
     for text in (

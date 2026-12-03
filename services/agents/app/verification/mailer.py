@@ -30,6 +30,7 @@ def message_id_header(message_id: str, domain: str = "talentscout.local") -> str
 class SmtpMailer:
     def __init__(self, env: dict[str, str] | None = None) -> None:
         env = env if env is not None else dict(os.environ)
+        self.env = env
         self.host = env.get("AGENTS_SMTP_HOST", "")
         self.port = int(env.get("AGENTS_SMTP_PORT", "587") or 587)
         self.user = env.get("AGENTS_SMTP_USER", "")
@@ -49,7 +50,19 @@ class SmtpMailer:
         msg["From"], msg["To"], msg["Subject"] = self.sender, to, subject
         header = message_id_header(message_id, self.sender.split("@")[-1] or "talentscout.local")
         msg["Message-ID"] = header
+        # TS-E8-09 (RFC 2369 / 8058): mail clients show an Unsubscribe button. The mailto asks for a
+        # STOP reply to this mailbox; the https link (when configured) unsubscribes in one click.
+        if not message_id.endswith("-optout"):
+            from app.verification.optout import unsubscribe_url
+
+            options = [f"<mailto:{self.sender}?subject=STOP%20{message_id}>"]
+            url = unsubscribe_url(message_id, self.env)
+            if url:
+                options.append(f"<{url}>")
+                msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+            msg["List-Unsubscribe"] = ", ".join(options)
         msg.set_content(body)
+        self.last_message = msg  # for tests; holds no secret
         context = ssl.create_default_context()
         try:
             if self.port == 465:
