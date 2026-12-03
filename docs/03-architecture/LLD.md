@@ -298,6 +298,12 @@ Nodes: `supervisor → {requirement, sourcing, screening, quality} → superviso
 
 **Constraint protection:** `requirement.constraints` is frozen. It is copied into an immutable `FrozenConstraints` model at run start. Every node receives it read-only, and a post-node check asserts it is unchanged (FR-AGT-4a).
 
+### Hard limits (TS-E5-04, FR-AGT-5)
+
+Stored in the run state (`limits`, `deadline`, `tokens`) and checked by `route_next` before every step (`breached_limit` in `graph.py`): at most **12** agent steps, **5** tool calls in one step (`CountedTools` in `workers.py`), **600 s** of working time (the deadline is reset when a paused run is retried, so paused time does not count), and a token budget (default 200,000, `AGENTS_RUN_TOKEN_BUDGET`; workers report `tokens`). A breach routes to the `stop` node: the run ends as `stopped_limit` (no approval: nothing to approve) with `limit` (the reason) and `partialResult` `{qualified, steps, replans, tokens, observations}`; the events are `limit` then `status`. A worker changing the mandatory constraints still escalates to a person.
+
+**Open point for the PO:** with a 4-step plan, 3 replans need 4 + 3 × 3 = 13 steps, one more than the 12-step limit, so a run that never meets its objective now stops (`stopped_limit`) during its third replan instead of escalating. Options: raise the step limit to 13, or allow 2 replans.
+
 ### LLM router v0 (TS-E1-03, ADR-0004, `services/agents/app/llm/router.py`)
 - Every call is an `LLMRequest(task, pii, messages, json_output)`. Agents never call a model directly.
 - **Routes:** `local` (Ollama, model from `AGENTS_LOCAL_MODEL`; the choice comes from spike TS-E0-06), `groq` and `gemini` (OpenAI-compatible APIs; keys from `GROQ_API_KEY` / `GEMINI_API_KEY`, only the variable name is in code). A route marked `local` must point at this machine (`localhost`, `127.0.0.1`, `host.docker.internal`, `ollama`), or the router refuses to start.

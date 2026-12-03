@@ -219,7 +219,8 @@ class DecisionsBody(BaseModel):
 
 def _public_run(run: dict[str, Any]) -> dict[str, Any]:
     keys = ("_id", "requirementRef", "startedBy", "status", "plan", "pendingApproval", "escalation",
-            "iterations", "replans", "decision", "pauseReason", "createdAt", "endedAt")  # fmt: skip
+            "iterations", "replans", "decision", "pauseReason", "limit", "tokens", "createdAt",
+            "endedAt")  # fmt: skip
     return {("runId" if k == "_id" else k): run.get(k) for k in keys}
 
 
@@ -266,7 +267,7 @@ def supervisor_run_events(
 
 @app.get("/v1/runs", dependencies=[Depends(require_service_token)])
 def list_supervisor_runs(
-    status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed)$"),
+    status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed|stopped_limit)$"),
     limit: int = Query(default=200, ge=1, le=500),
 ) -> dict[str, Any]:
     """TS-E3-07: runs with a status, oldest first (the API filters them to the caller's scope)."""

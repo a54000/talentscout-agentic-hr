@@ -28,7 +28,14 @@ for _var in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2"):
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 from langgraph.types import interrupt  # noqa: E402
 
-from app.agents.supervisor.state import MAX_ITERATIONS, MAX_REPLANS, FrozenConstraints, PlanStep, RunState  # noqa: E402
+from app.agents.supervisor.state import (  # noqa: E402
+    MAX_REPLANS,
+    FrozenConstraints,
+    LimitExceeded,
+    PlanStep,
+    RunState,
+    default_limits,
+)
 
 WORKERS = ("requirement", "sourcing", "screening", "quality")
 Worker = Callable[[RunState], dict[str, Any]]
@@ -71,9 +78,28 @@ def make_plan(constraints: FrozenConstraints, target: int) -> list[dict[str, Any
     return [s.model_dump() for s in steps]
 
 
+def breached_limit(state: RunState, now: float | None = None) -> str | None:
+    """FR-AGT-5: which hard limit, if any, the run has reached (TS-E5-04)."""
+    import time
+
+    limits = {**default_limits(), **(state.get("limits") or {})}
+    if state.get("limit"):
+        return state["limit"]
+    if state.get("iterations", 0) >= limits["maxIterations"]:
+        return f"iteration limit: {limits['maxIterations']} agent steps"
+    if state.get("tokens", 0) > limits["tokenBudget"]:
+        return f"token budget: {state.get('tokens', 0)} of {limits['tokenBudget']} tokens used"
+    deadline = state.get("deadline")
+    if deadline and (now if now is not None else time.time()) > deadline:
+        return f"time limit: {limits['maxSeconds']} seconds of work"
+    return None
+
+
 def route_next(state: RunState) -> str:
-    if state.get("escalation") or state.get("iterations", 0) >= MAX_ITERATIONS:
+    if state.get("escalation"):
         return "escalate"
+    if breached_limit(state):
+        return "stop"
     plan, i = state.get("plan") or [], state.get("step_index", 0)
     if i < len(plan):
         return plan[i]["agent"]
@@ -99,12 +125,23 @@ def _replan(state: RunState) -> dict[str, Any]:
 
 
 def _escalate(state: RunState) -> dict[str, Any]:
-    reason = state.get("escalation") or (
-        "iteration limit reached"
-        if state.get("iterations", 0) >= MAX_ITERATIONS
-        else f"objective not met after {state.get('replans', 0)} replans"
-    )
+    reason = state.get("escalation") or f"objective not met after {state.get('replans', 0)} replans"
     return {"status": "escalated", "escalation": reason}
+
+
+def _stop(state: RunState) -> dict[str, Any]:
+    """FR-AGT-5: a hard limit ends the run, keeping what it found so far (no approval: nothing to approve)."""
+    return {
+        "status": "stopped_limit",
+        "limit": breached_limit(state),
+        "partial": {
+            "qualified": state.get("qualified", 0),
+            "steps": state.get("iterations", 0),
+            "replans": state.get("replans", 0),
+            "tokens": state.get("tokens", 0),
+            "observations": state.get("observations") or [],
+        },
+    }
 
 
 def _approval(state: RunState) -> dict[str, Any]:
@@ -120,7 +157,10 @@ def _guarded(name: str, worker: Worker) -> Callable[[RunState], dict[str, Any]]:
     """Runs a worker, then proves the frozen constraints are unchanged (FR-AGT-4a, BR-2)."""
 
     def node(state: RunState) -> dict[str, Any]:
-        update = dict(worker(state) or {})
+        try:
+            update = dict(worker(state) or {})
+        except LimitExceeded as exc:  # e.g. too many tool calls in this step (FR-AGT-5)
+            update = {"limit": f"{name}: {exc}", "summary": f"{name}: stopped ({exc})"}
         changed = "constraints" in update or "constraints_fingerprint" in update
         if (
             not changed
@@ -130,8 +170,10 @@ def _guarded(name: str, worker: Worker) -> Callable[[RunState], dict[str, Any]]:
         if changed:
             update = {"escalation": f"{name} tried to change the mandatory constraints"}
         observation = {"agent": name, **{k: v for k, v in update.items() if k in ("qualified", "summary")}}
+        used = update.pop("tokens", 0)
         return {
             **update,
+            "tokens": state.get("tokens", 0) + (used if isinstance(used, int) and used > 0 else 0),
             "step_index": state.get("step_index", 0) + 1,
             "iterations": state.get("iterations", 0) + 1,
             "observations": [*(state.get("observations") or []), observation],
@@ -157,12 +199,15 @@ def build_graph(workers: dict[str, Worker] | None = None, checkpointer: Any = No
     g.add_node("replan", _replan)
     g.add_node("escalate", _escalate)
     g.add_node("approval", _approval)
+    g.add_node("stop", _stop)
     g.add_edge(START, "supervisor")
     g.add_conditional_edges(
         "supervisor",
         route_next,
-        {**{n: n for n in WORKERS}, "replan": "replan", "escalate": "escalate", "approval": "approval"},
-    )
+        {**{n: n for n in WORKERS}, "replan": "replan", "escalate": "escalate", "approval": "approval",
+         "stop": "stop"},
+    )  # fmt: skip
+    g.add_edge("stop", END)
     g.add_edge("replan", "supervisor")
     g.add_edge("escalate", "approval")  # an escalation also waits for a person (FR-AGT-8)
     g.add_edge("approval", END)

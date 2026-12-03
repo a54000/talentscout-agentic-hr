@@ -53,15 +53,25 @@ def test_starting_a_run_stores_a_plan_with_steps_and_success_criteria():
 
 def test_nodes_and_conditional_edges_match_the_lld():
     g = build_graph().get_graph()
-    assert set(g.nodes) == {"__start__", "__end__", "supervisor", *WORKERS, "replan", "escalate", "approval"}
+    assert set(g.nodes) == {
+        "__start__",
+        "__end__",
+        "supervisor",
+        *WORKERS,
+        "replan",
+        "escalate",
+        "approval",
+        "stop",
+    }
     edges = {(e.source, e.target, e.conditional) for e in g.edges}
     from_supervisor = {t for s, t, c in edges if s == "supervisor" and c}
-    assert from_supervisor == {*WORKERS, "replan", "escalate", "approval"}  # all chosen by route_next
+    assert from_supervisor == {*WORKERS, "replan", "escalate", "approval", "stop"}  # all chosen by route_next
     assert {(w, "supervisor", False) for w in WORKERS} <= edges  # every worker reports back
     assert {
         ("replan", "supervisor", False),
         ("escalate", "approval", False),
         ("approval", "__end__", False),
+        ("stop", "__end__", False),  # TS-E5-04: a hard limit ends the run, no approval
         ("__start__", "supervisor", False),
     } <= edges
 
@@ -77,11 +87,14 @@ def test_route_next_continues_replans_escalates_or_asks_for_approval():
     done = {"plan": plan, "step_index": 4, "qualified": 2, "target_shortlist": 5, "replans": MAX_REPLANS}
     assert route_next(done) == "escalate"
     assert route_next({"plan": plan, "step_index": 1, "escalation": "x"}) == "escalate"
-    assert route_next({"plan": plan, "step_index": 1, "iterations": 20}) == "escalate"
+    assert route_next({"plan": plan, "step_index": 1, "iterations": 12}) == "stop"  # FR-AGT-5
 
 
 def test_an_unmet_objective_replans_at_most_three_times_then_escalates():
-    run = start_run(UC001, MemoryRunRepo(), started_by="u1", workers={"quality": finds(2)})
+    # 4 steps + 3 replans x 3 steps = 13 agent steps: more than the default limit of 12 (FR-AGT-5),
+    # so this test of the replan logic raises the limit (the default is tested in test_run_limits.py).
+    run = start_run(UC001, MemoryRunRepo(), started_by="u1", workers={"quality": finds(2)},
+                    limits={"maxIterations": 20})  # fmt: skip
     assert (run["status"], run["replans"]) == ("awaiting_approval", MAX_REPLANS)  # an escalation waits too
     assert run["escalation"] == "objective not met after 3 replans"
     assert run["pendingApproval"]["kind"] == "escalation"

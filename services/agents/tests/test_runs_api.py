@@ -34,6 +34,11 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "get_run_repo", lambda: repo)
     monkeypatch.setattr(main, "get_checkpointer", lambda: saver)
     monkeypatch.setattr(main, "get_tools", lambda: FakeTools())  # TS-E4-02: the MCP tool server
+    # Stub workers never meet the objective; with the default limit of 12 steps (FR-AGT-5) such a run
+    # stops before its 3rd replan. These tests are about the gate, so they allow the escalation path.
+    import app.agents.supervisor.state as state
+
+    monkeypatch.setattr(state, "MAX_ITERATIONS", 20)
     yield TestClient(main.app), repo
     get_settings.cache_clear()
 

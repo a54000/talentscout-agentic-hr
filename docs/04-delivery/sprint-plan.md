@@ -130,7 +130,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E4-02 | Agents consume tools via MCP client | 3 | In progress |
 | TS-E4-03 | Per-agent tool scopes | 3 | In progress |
 | TS-E4-04 | Durable execution with MongoDB checkpointer | 5 | To do |
-| TS-E5-04 | Loop, time and token limits | 3 | To do |
+| TS-E5-04 | Loop, time and token limits | 3 | In progress |
 | TS-E5-05 | Approval-token gate on side-effecting tools | 3 | In progress |
 | TS-E5-06 | Step-up re-authentication for approvals | 3 | In progress |
 | TS-E7-08 | Must-have: skills in other words count as 'met (inferred)' | 2 | Done |

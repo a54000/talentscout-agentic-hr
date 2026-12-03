@@ -11,6 +11,7 @@ const LABEL: Record<string, string> = {
   awaiting_approval: "Waiting for a person",
   decision: "Decision",
   status: "Run status",
+  limit: "Limit reached",
 };
 
 /** One line per event, in words a recruiter can follow. Agent names, goals and counts only. */
@@ -38,6 +39,8 @@ function describe(e: RunEvent): string {
         : `Shortlist of ${d.qualified} ready for approval`;
     case "decision":
       return `${d.kind}: ${d.approved} approved, ${d.rejected} rejected`;
+    case "limit": // TS-E5-04 (FR-AGT-5)
+      return `${d.reason}. Stopped after ${d.steps} steps with ${d.qualified} qualified so far`;
     case "status":
       return `Run ${String(d.status).replace("_", " ")}${d.error ? ` (${d.error})` : ""}`;
     default:

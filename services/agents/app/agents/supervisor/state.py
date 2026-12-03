@@ -16,7 +16,26 @@ Agent = Literal["requirement", "sourcing", "screening", "quality"]
 RunStatus = Literal["running", "awaiting_approval", "escalated", "completed", "failed", "stopped_limit"]
 Decision = Literal["approve", "reject"]
 MAX_REPLANS = 3  # UC-001 step 6: at most 3 replans, then escalate (FR-AGT-5)
-MAX_ITERATIONS = 20  # hard stop for a run that does not converge
+# FR-AGT-5 hard limits (TS-E5-04). A breach ends the run as `stopped_limit` with a partial result.
+MAX_ITERATIONS = 12  # agent steps in one run
+MAX_TOOL_CALLS_PER_STEP = 5
+MAX_RUN_SECONDS = 600  # wall clock while the run is working (time paused or waiting for a person excluded)
+TOKEN_BUDGET = 200_000  # model tokens per run; AGENTS_RUN_TOKEN_BUDGET overrides
+
+
+class LimitExceeded(RuntimeError):
+    """Raised inside a step (e.g. too many tool calls); the graph stops the run with the reason."""
+
+
+def default_limits() -> dict[str, int]:
+    import os
+
+    return {
+        "maxIterations": MAX_ITERATIONS,
+        "maxToolCallsPerStep": MAX_TOOL_CALLS_PER_STEP,
+        "maxSeconds": MAX_RUN_SECONDS,
+        "tokenBudget": int(os.getenv("AGENTS_RUN_TOKEN_BUDGET", str(TOKEN_BUDGET))),
+    }
 
 
 class FrozenConstraints(BaseModel):
@@ -72,3 +91,9 @@ class RunState(TypedDict, total=False):
     status: RunStatus
     escalation: str | None
     decision: dict[str, Any]  # the recruiter's decisions at the approval gate (TS-E3-06)
+    # TS-E5-04 (FR-AGT-5)
+    limits: dict[str, int]  # default_limits(), or smaller in tests
+    deadline: float  # epoch seconds; reset when a paused run is retried
+    tokens: int  # model tokens used so far (workers report `tokens`)
+    limit: str | None  # why the run was stopped
+    partial: dict[str, Any]

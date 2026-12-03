@@ -1291,7 +1291,7 @@
       "ac": [
         "Given a graph that never satisfies its goal, when run, then it stops at 12 iterations with status stopped_limit and a partial result"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-56"
     },

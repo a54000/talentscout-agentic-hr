@@ -675,7 +675,7 @@ Acceptance criteria:
 - Given a run, then a Langfuse trace exists with spans per node and tool, with PII masked
 - Given a prompt change, then the new version id is recorded on each call
 
-### TS-E5-04: Loop, time and token limits  (3 pts, Sprint 6, To do, Jira TS-56)
+### TS-E5-04: Loop, time and token limits  (3 pts, Sprint 6, In progress, Jira TS-56)
 
 *As an engineering manager I want hard limits so that runaway agents cannot burn quota or time.*
 
