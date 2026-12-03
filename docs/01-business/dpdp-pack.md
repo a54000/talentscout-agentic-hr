@@ -15,7 +15,7 @@ The **HR Guru ATS is the system of record** (ADR-0007). Recruiters enter candida
 | `opt_outs` | A hash (sha256) of the address of each candidate who replied STOP or unsubscribed; when and how | No plain address (a one-way hash) | Never contact them again, even after a re-import (TS-E8-09) |
 | `erasures` | Which ATS record was erased, when, by whom, why | No (an ATS id only) | Prove an erasure; stop re-copying |
 | `talentscout_audit.audit_events`, `run_events`, `admin_actions` | Metadata: model, tokens, counts, ids, who did what | No candidate data (tested) | Accountability (FR-OBS-1) |
-| Verification messages and replies (Sprint 7, planned) | The email sent and the candidate's reply | Yes | Confirm the candidate was contacted and the details are right (UC-003) |
+| `verification_messages`, `verification_replies` | The email sent (address, first name, the recruiter's entries) and the candidate's reply (new text only) | Yes. Never logged or sent to a cloud model | Confirm the candidate was contacted and the details are right (UC-003) |
 
 **Never held:** protected attributes (religion, caste, health, marital status, age) are not used in any check. Real candidate data is never in the code repository, CI, test fixtures or traces: synthetic data only (ADR-0005).
 
@@ -40,7 +40,7 @@ The **HR Guru ATS is the system of record** (ADR-0007). Recruiters enter candida
 | Data | Kept for | How |
 |---|---|---|
 | TalentScout's copy of a candidate and everything derived from it | **12 months after the candidate's last activity in the ATS** (`AGENTS_RETENTION_DAYS`, default 365) | Each candidate gets `retentionUntil` at sync. The connector purges anything past it every cycle and records an `erasure` (reason `retention`). New activity in the ATS lets the candidate back in |
-| Verification replies (Sprint 7) | 12 months (UC-003) | The same purge |
+| Verification replies | 12 months after receipt (UC-003) | `retentionUntil` with a MongoDB TTL index: deleted automatically. Erased with the candidate on request |
 | Audit trail metadata | Kept (no candidate data) | Append-only |
 | The ATS record | The ATS's own policy | **Decision:** HR Guru's retention period for the ATS itself |
 
@@ -49,7 +49,7 @@ The **HR Guru ATS is the system of record** (ADR-0007). Recruiters enter candida
 When a candidate asks to be erased (by email to HR Guru, or STOP plus an erasure request):
 
 1. **Check identity:** reply from the same email address the ATS holds, or a call to the same phone.
-2. **Erase in TalentScout.** An admin, with a password entered in the last 10 minutes, calls `POST /api/v1/admin/erasures {candidateId}` (runbook section P). This deletes the candidate, the CV sections, chunks and embeddings, audits, lead decisions and memory references. It records the erasure (who, when, counts), writes an `erasure` audit event, and stops the connector copying the candidate again, even if the ATS row changes.
+2. **Erase in TalentScout.** An admin, with a password entered in the last 10 minutes, calls `POST /api/v1/admin/erasures {candidateId}` (runbook section P). This deletes the candidate, the CV sections, chunks and embeddings, audits, lead decisions, memory references, and verification emails and replies. It records the erasure (who, when, counts), writes an `erasure` audit event, and stops the connector copying the candidate again, even if the ATS row changes.
 3. **Delete in the ATS** with the ATS's own delete (an admin action in the ATS). Until then, TalentScout keeps it out.
 4. **Confirm to the person** within the time the Act requires; note the date in the request log.
 

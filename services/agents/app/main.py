@@ -412,7 +412,8 @@ def unsubscribe(body: UnsubscribeBody) -> dict[str, Any]:
 
 
 def _dispatch_loop() -> None:
-    """TS-E8-04: every few minutes, send what the rate limits held back (AGENTS_MAIL_DISPATCH_SECONDS)."""
+    """TS-E8-04/05: every few minutes (AGENTS_MAIL_DISPATCH_SECONDS), send what the rate limits held
+    back, then read the mailbox for replies and bounces."""
     import os
     import time
 
@@ -425,6 +426,12 @@ def _dispatch_loop() -> None:
             dispatch_pending(get_verification_store(), get_tools(), _mailer())
         except Exception:  # never stops the loop; nothing is sent twice (idempotency keys)
             log.exception("verification dispatch round failed")
+        try:  # TS-E8-05: replies and bounces, linked within one round (5 minutes; AC: 10)
+            from app.verification.replies import ImapInbox, poll_inbox
+
+            poll_inbox(get_verification_store(), _mailer(), get_audit_sink(), ImapInbox())
+        except Exception:  # filing is idempotent: a mail seen again changes nothing
+            log.exception("verification inbox round failed")
 
 
 # --- DPDP erasure (TS-E5-10) -------------------------------------------------------------------------

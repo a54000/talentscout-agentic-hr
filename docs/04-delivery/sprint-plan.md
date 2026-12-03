@@ -147,7 +147,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E5-10 | DPDP compliance pack | 3 | Done |
 | TS-E8-03 | Verification batches, templates and drafting | 5 | Done |
 | TS-E8-04 | message.send tool (email) with approval token and rate limits | 5 | Done |
-| TS-E8-05 | Reply capture from email | 3 | To do |
+| TS-E8-05 | Reply capture from email | 3 | Done |
 | TS-E8-06 | Local reply classification and outcome comparison | 5 | To do |
 | TS-E8-07 | Follow-up replanning, escalation and results view | 5 | To do |
 | TS-E8-08 | Verification evaluation set | 3 | To do |
