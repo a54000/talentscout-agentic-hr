@@ -675,14 +675,15 @@ Acceptance criteria:
 - Given a run, then a Langfuse trace exists with spans per node and tool, with PII masked
 - Given a prompt change, then the new version id is recorded on each call
 
-### TS-E5-04: Loop, time and token limits  (3 pts, Sprint 6, To do, Jira TS-56)
+### TS-E5-04: Loop, time and token limits  (3 pts, Sprint 6, Done, Jira TS-56)
 
 *As an engineering manager I want hard limits so that runaway agents cannot burn quota or time.*
 
 Traces to: FR-AGT-5
 
 Acceptance criteria:
-- Given a graph that never satisfies its goal, when run, then it stops at 12 iterations with status stopped_limit and a partial result
+- Given a run that reaches 13 agent steps (or 5 tool calls in one step, 10 minutes of work, or its token budget), then it stops with status stopped_limit and a partial result
+- Given an objective that is never met, then the run escalates to a recruiter after 3 replans, within the 13-step limit (PO decision 2026-12-03; was 12 iterations)
 
 ### TS-E5-05: Approval-token gate on side-effecting tools  (3 pts, Sprint 6, In progress, Jira TS-57)
 

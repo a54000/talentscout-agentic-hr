@@ -305,6 +305,15 @@ describe("live run view (TS-E3-05)", () => {
     expect(JSON.parse(msgs[1]?.data ?? "")).toEqual(EVENTS[1]);
   });
 
+  it("TS-E5-04: a run stopped by a hard limit streams its limit event and then ends", async () => {
+    const rec = await as("rec@example.com");
+    await start(rec);
+    log = { status: "stopped_limit", events: [EVENTS[0]!, ev(2, "limit", { reason: "iteration limit: 12 agent steps", steps: 12, qualified: 2 }),
+      ev(3, "status", { status: "stopped_limit" })] }; // prettier-ignore
+    const res = await request(app).get(`/api/v1/runs/${RUN_ID}/events`).set("Authorization", rec);
+    expect(messages(res.text).map((m) => m.event)).toEqual(["plan", "limit", "status", "end"]);
+  });
+
   it("a reconnect with Last-Event-ID replays only what was missed", async () => {
     const rec = await as("rec@example.com");
     await start(rec);

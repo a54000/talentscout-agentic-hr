@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -23,7 +24,7 @@ from typing import Any, Protocol
 from langgraph.types import Command
 
 from app.agents.supervisor.graph import WORKERS, build_graph
-from app.agents.supervisor.state import FrozenConstraints, RunState
+from app.agents.supervisor.state import FrozenConstraints, RunState, default_limits
 
 
 class RunNotFound(LookupError):
@@ -152,6 +153,10 @@ class EventLog:
             self.emit("replan", replans=update.get("replans"))
         elif node == "escalate":
             self.emit("escalation", reason=update.get("escalation"))
+        elif node == "stop":  # TS-E5-04: a hard limit ended the run
+            partial = update.get("partial") or {}
+            self.emit("limit", reason=update.get("limit"), qualified=partial.get("qualified", 0),
+                      steps=partial.get("steps", 0))  # fmt: skip
         elif node == "approval" and update.get("decision"):
             decision = update["decision"]
             counts = {"approved": 0, "rejected": 0}
@@ -189,7 +194,10 @@ def _finish(run: dict[str, Any], graph: Any, config: dict[str, Any]) -> dict[str
         escalation=final.get("escalation"),
         observations=final.get("observations", []),
         decision=final.get("decision"),
+        tokens=final.get("tokens", 0),
     )
+    if final.get("status") == "stopped_limit":  # TS-E5-04: why, and what it had found
+        run.update(limit=final.get("limit"), partialResult=final.get("partial"))
     if not pending:
         run["endedAt"] = datetime.now(UTC)
     return run
@@ -226,9 +234,15 @@ def create_run(
 
 
 def execute_run(
-    run: dict[str, Any], repo: RunRepo, workers: dict | None = None, checkpointer: Any = None
+    run: dict[str, Any],
+    repo: RunRepo,
+    workers: dict | None = None,
+    checkpointer: Any = None,
+    limits: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    """Run the graph until it ends or reaches the approval gate, recording every step as an event."""
+    """Run the graph until it ends, reaches the approval gate or a hard limit (FR-AGT-5), recording
+    every step as an event. `limits`: smaller values for tests; defaults from `default_limits()`."""
+    limits = {**default_limits(), **(limits or {})}
     if checkpointer is None:  # tests and one-off runs; the service passes the SQLite checkpointer
         from langgraph.checkpoint.memory import InMemorySaver
 
@@ -244,6 +258,10 @@ def execute_run(
         "replans": 0,
         "iterations": 0,
         "qualified": 0,
+        # TS-E5-04 (FR-AGT-5): the hard limits and the wall-clock deadline for this run
+        "limits": limits,
+        "deadline": time.time() + limits["maxSeconds"],
+        "tokens": 0,
     }
     config = {"configurable": {"thread_id": run["threadId"]}}
     return _drive(run, graph, initial, config, EventLog(repo, run), repo)
@@ -306,9 +324,11 @@ def retry_run(run_id: str, repo: RunRepo, checkpointer: Any, workers: dict | Non
     run.update(status="running", pauseReason=None)
     repo.save(run)
     graph = build_graph(workers, checkpointer)
-    return _drive(
-        run, graph, None, {"configurable": {"thread_id": run["threadId"]}}, EventLog(repo, run), repo
-    )
+    config = {"configurable": {"thread_id": run["threadId"]}}
+    # Time spent paused does not count: the retry gets the full working time again (FR-AGT-5).
+    limits = graph.get_state(config).values.get("limits") or default_limits()
+    graph.update_state(config, {"deadline": time.time() + limits["maxSeconds"]})
+    return _drive(run, graph, None, config, EventLog(repo, run), repo)
 
 
 def start_run(
@@ -318,10 +338,11 @@ def start_run(
     workers: dict | None = None,
     checkpointer: Any = None,
     target_shortlist: int = 5,
+    limits: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Create and execute a run in one call (tests and scripts; the service executes in the background)."""
     run = create_run(requirement, repo, started_by, target_shortlist)
-    return execute_run(run, repo, workers, checkpointer)
+    return execute_run(run, repo, workers, checkpointer, limits)
 
 
 def check_decisions(kind: str, decisions: list[dict[str, Any]]) -> list[dict[str, Any]]:
