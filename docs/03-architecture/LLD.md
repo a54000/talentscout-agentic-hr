@@ -97,6 +97,8 @@ ATS `requirements` (`title`, `description`, `client_name`, JD file) map to Talen
   "pii": { "name": "string", "email": "string", "phone": "string" },
   "retentionUntil": "Date", "updatedAt": "Date" }
 ```
+**DPDP (TS-E5-10, `app/privacy/dpdp.py`):** `retentionUntil` = last ATS activity (`atsUpdatedAt`, else `atsCreatedAt`) + `AGENTS_RETENTION_DAYS` (365), set at every sync; each connector cycle erases candidates past it (reason `retention`). An erasure deletes `candidates`, `resume_chunks` (with embeddings), `submission_audits`, `audit_decisions` and `feedback_memory` for that `externalRef`, records `erasures {_id: ref, reason: request|retention, by, at, counts, sourceHash}` and an `erasure` audit event (counts only). The connector does not copy an erased candidate again: never after a request; after a retention purge only when the ATS row changes (new activity). Erasure on request: `POST /api/v1/admin/erasures {candidateId}` (admin, password in the last 10 minutes) → agents `POST /v1/privacy/erasures`; the pack and procedure are in `docs/01-business/dpdp-pack.md`.
+
 `pii` is a separate sub-document. It is **never** projected into search results or LLM context; it is used only for display to authorised users.
 
 ### Synthetic data (TS-E2-01, `services/agents/app/synthetic/`)

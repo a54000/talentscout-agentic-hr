@@ -301,3 +301,35 @@ describe("step-up re-authentication for approvals (TS-E5-06)", () => {
     expect((await request(app).post("/api/v1/auth/reauth").set("Authorization", admin).send({ password: "" })).status).toBe(400);
   });
 });
+
+describe("DPDP erasure (TS-E5-10)", () => {
+  const erased: string[][] = [];
+  const agents = {
+    analyse: () => Promise.reject(new Error("not in this test")),
+    erase: async (ref: string, by: string) => {
+      erased.push([ref, by]);
+      return { candidateRef: ref, at: "2026-12-03T10:00:00Z", counts: { candidates: 1, resume_chunks: 3 } };
+    },
+  };
+
+  it("an admin with a fresh password erases a candidate; the action is recorded; others are refused", async () => {
+    erased.length = 0;
+    app = createApp(config, { ...memoryDeps({ repo, now: () => clock }), agents });
+    const admin = `Bearer ${(await login("admin@example.com")).body.accessToken}`;
+    const res = await request(app).post("/api/v1/admin/erasures").set("Authorization", admin).send({ candidateId: 42 });
+    expect(res.status).toBe(201);
+    expect(res.body.counts).toEqual({ candidates: 1, resume_chunks: 3 });
+    const adminId = (await repo.findUserByEmail("admin@example.com"))!.id;
+    expect(erased).toEqual([["ats:42", adminId]]);
+    expect(repo.adminActions.at(-1)).toMatchObject({ action: "candidate_erased", userId: "ats:42", by: adminId });
+
+    clock = new Date(clock.getTime() + 11 * 60_000); // the password is now older than 10 minutes
+    const stale = await request(app).post("/api/v1/admin/erasures").set("Authorization", admin).send({ candidateId: 43 });
+    expect(stale.status).toBe(403);
+    expect(stale.body.type).toBe("urn:talentscout:problem:reauth-required");
+
+    const rec = `Bearer ${(await login("rec@example.com")).body.accessToken}`;
+    expect((await request(app).post("/api/v1/admin/erasures").set("Authorization", rec).send({ candidateId: 42 })).status).toBe(403);
+    expect(erased).toHaveLength(1);
+  });
+});

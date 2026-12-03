@@ -48,7 +48,7 @@ export function createApp(config: Config, deps: Deps) {
 
   app.use("/api/v1/health", healthRouter);
   app.use("/api/v1/auth", authRouter(auth, { secureCookies: config.NODE_ENV === "production", origins }));
-  app.use("/api/v1/admin", adminRouter(auth, deps.repo, deps.directory ?? new MemoryAtsDirectory()));
+  app.use("/api/v1/admin", adminRouter(auth, deps.repo, deps.directory ?? new MemoryAtsDirectory(), deps.agents));
   app.use("/api/v1/requirements", requirementsRouter(auth, deps.requirements, deps.agents));
   app.use("/api/v1/audits", auditsRouter(auth, deps.audits));
   app.use("/api/v1/runs", runsRouter(auth, deps.requirements, deps.runs));

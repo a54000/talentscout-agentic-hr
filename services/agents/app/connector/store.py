@@ -31,6 +31,12 @@ class Store(Protocol):
     def requirement(self, ref: str) -> dict[str, Any] | None: ...
     def save_audit(self, ats_id: int, record: dict[str, Any], state: dict[str, Any]) -> None: ...
     def team_names(self) -> dict[int, str]: ...
+    # TS-E5-10 (DPDP): erasure and retention
+    def erase_candidate(self, ref: str) -> dict[str, int]: ...
+    def save_erasure(self, record: dict[str, Any]) -> None: ...
+    def erasures(self) -> dict[str, dict[str, Any]]: ...
+    def expired_candidates(self, now: datetime, limit: int) -> list[dict[str, Any]]: ...
+
     def set_owner(self, ats_id: int, submission_ref: str, owner: dict[str, Any]) -> None: ...
     def cv_sections(self, ats_id: int) -> list[dict[str, Any]]: ...
     def submission_contacts(self) -> list[dict[str, Any]]: ...
@@ -174,6 +180,28 @@ class MongoStore:
             for d in self.db["team_members"].find({}, {"_id": 0, "atsId": 1, "name": 1})
         }
 
+    # Every collection that holds a copy of, or something derived from, one candidate (TS-E5-10).
+    ERASE = (("candidates", "externalRef"), ("resume_chunks", "candidateRef"),
+             ("submission_audits", "submissionRef"), ("audit_decisions", "submissionRef"),
+             ("feedback_memory", "candidateRef"))  # fmt: skip
+
+    def erase_candidate(self, ref: str) -> dict[str, int]:
+        return {
+            coll: self.db[coll].delete_many({field: {"$eq": ref}}).deleted_count for coll, field in self.ERASE
+        }
+
+    def save_erasure(self, record: dict[str, Any]) -> None:
+        self.db["erasures"].replace_one({"_id": record["_id"]}, record, upsert=True)
+
+    def erasures(self) -> dict[str, dict[str, Any]]:
+        return {d["_id"]: d for d in self.db["erasures"].find({}, {"reason": 1, "sourceHash": 1})}
+
+    def expired_candidates(self, now: datetime, limit: int) -> list[dict[str, Any]]:
+        query = {"source": "ats", "retentionUntil": {"$lt": now}}
+        return list(
+            self.db["candidates"].find(query, {"_id": 0, "externalRef": 1, "sourceHash": 1}).limit(limit)
+        )
+
     def set_owner(self, ats_id: int, submission_ref: str, owner: dict[str, Any]) -> None:
         """TS-E7-09: re-attribute every audit version of a submission in place (no new version: the
         audit result is unchanged, only who it counts against)."""
@@ -194,6 +222,7 @@ class MemoryStore:
         self.chunks: dict[str, dict[str, dict[str, Any]]] = {}  # candidateRef -> chunkKey -> chunk
         self.runs: list[dict[str, Any]] = []
         self.audits: list[dict[str, Any]] = []
+        self.erased: dict[str, dict[str, Any]] = {}
 
     def hashes(self, table: str) -> dict[int, str]:
         return {i: d["sourceHash"] for i, d in self.docs[table].items()}
@@ -261,6 +290,28 @@ class MemoryStore:
 
     def team_names(self) -> dict[int, str]:
         return {i: d.get("name", "") for i, d in self.docs["team_members"].items()}
+
+    def erase_candidate(self, ref: str) -> dict[str, int]:
+        ats_id = int(ref.split(":")[1])
+        counts = {"candidates": int(self.docs["candidates"].pop(ats_id, None) is not None),
+                  "resume_chunks": len(self.chunks.pop(ref, {}) or {}),
+                  "submission_audits": sum(1 for a in self.audits if a["submissionRef"] == ref)}  # fmt: skip
+        self.audits = [a for a in self.audits if a["submissionRef"] != ref]
+        return counts
+
+    def save_erasure(self, record: dict[str, Any]) -> None:
+        self.erased[record["_id"]] = dict(record)
+
+    def erasures(self) -> dict[str, dict[str, Any]]:
+        return dict(self.erased)
+
+    def expired_candidates(self, now: datetime, limit: int) -> list[dict[str, Any]]:
+        out = [
+            d
+            for d in self.docs["candidates"].values()
+            if d.get("retentionUntil") and d["retentionUntil"] < now
+        ]
+        return [{"externalRef": d["externalRef"], "sourceHash": d.get("sourceHash")} for d in out[:limit]]
 
     def set_owner(self, ats_id: int, submission_ref: str, owner: dict[str, Any]) -> None:
         for a in self.audits:

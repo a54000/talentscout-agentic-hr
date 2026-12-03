@@ -586,5 +586,23 @@ It prints each service's health, whether the agents service reaches Ollama on th
 | `"mongo": {"ok": false}` | `docker compose logs mongo mongo-setup`; passwords in `.env` (section M1) |
 | a service `unhealthy` or `not running` | `docker compose logs --tail 50 <service>` |
 
+## P. Erase a candidate on request (DPDP, TS-E5-10)
+The full procedure (identity check, the ATS deletion, confirming to the person) is in `docs/01-business/dpdp-pack.md`, section 5. This is step 2, erasing TalentScout's copy. It needs an admin login; the password must have been entered in the last 10 minutes, which these commands do. In zsh on the Mac:
+
+1. Sign in as an admin (the password is read at a prompt and never appears on a command line):
+   ```bash
+   export ADMIN_EMAIL=you@hrgp.in; read -rs "ADMIN_PASSWORD?Admin password: " && echo && export ADMIN_PASSWORD
+   ```
+   ```bash
+   TOKEN=$(python3 -c 'import json,os; print(json.dumps({"email": os.environ["ADMIN_EMAIL"], "password": os.environ["ADMIN_PASSWORD"]}))' | curl -s -H 'Content-Type: application/json' --data @- http://localhost:8080/api/v1/auth/login | python3 -c 'import sys,json; print(json.load(sys.stdin)["accessToken"])'); unset ADMIN_PASSWORD
+   ```
+2. Erase the candidate by their ATS candidate id (replace `1234`):
+   ```bash
+   curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"candidateId": 1234}' http://localhost:8080/api/v1/admin/erasures
+   ```
+   The answer lists what was deleted (counts only). From now on the connector will not copy this candidate again, even if the ATS record still exists; delete it in the ATS too (step 3 of the procedure).
+
+Retention needs nothing from you: the connector erases TalentScout's copy 12 months after a candidate's last ATS activity (`AGENTS_RETENTION_DAYS`) and logs `retention purged N candidate(s)`.
+
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.

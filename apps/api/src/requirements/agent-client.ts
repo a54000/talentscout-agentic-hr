@@ -12,6 +12,15 @@ export interface AgentClient {
     constraints: ConstraintsInput | undefined,
     clarifications?: AnsweredQuestion[],
   ): Promise<AgentAnalysis>;
+  /** TS-E5-10 (DPDP): delete every TalentScout copy of one candidate. */
+  erase?(
+    candidateRef: string,
+    requestedBy: string,
+  ): Promise<{
+    candidateRef: string;
+    at: string;
+    counts: Record<string, number>;
+  }>;
 }
 
 export class AgentUnavailable extends Error {
@@ -44,15 +53,54 @@ export class HttpAgentClient implements AgentClient {
     try {
       res = await fetch(new URL("/v1/requirements/analyse", this.baseUrl), {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Service-Token": this.token },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Service-Token": this.token,
+        },
         body: JSON.stringify({ jdText, atsTitle, constraints, clarifications }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch {
-      throw new AgentUnavailable("The analysis service is not reachable. Try again later.");
+      throw new AgentUnavailable(
+        "The analysis service is not reachable. Try again later.",
+      );
     }
-    if (res.status === 503 || res.status >= 500) throw new AgentUnavailable("No model is available right now. Try again later.");
-    if (!res.ok) throw Object.assign(new Error(`Analysis was refused (${res.status})`), { status: 502 });
+    if (res.status === 503 || res.status >= 500)
+      throw new AgentUnavailable(
+        "No model is available right now. Try again later.",
+      );
+    if (!res.ok)
+      throw Object.assign(new Error(`Analysis was refused (${res.status})`), {
+        status: 502,
+      });
     return (await res.json()) as AgentAnalysis;
+  }
+
+  async erase(candidateRef: string, requestedBy: string) {
+    let res: Response;
+    try {
+      res = await fetch(new URL("/v1/privacy/erasures", this.baseUrl), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Service-Token": this.token,
+        },
+        body: JSON.stringify({ candidateRef, requestedBy }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch {
+      throw new AgentUnavailable(
+        "The agent service is not reachable. Nothing was erased; try again.",
+      );
+    }
+    if (!res.ok)
+      throw new AgentUnavailable(
+        `Erasure refused (${res.status}); nothing was erased. Try again.`,
+      );
+    return (await res.json()) as {
+      candidateRef: string;
+      at: string;
+      counts: Record<string, number>;
+    };
   }
 }
