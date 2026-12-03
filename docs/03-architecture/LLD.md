@@ -152,7 +152,7 @@ Setup is idempotent: a missing index is created, a changed definition is updated
 
 ### approvals
 ```json
-{ "_id": "ObjectId", "runId": "string", "kind": "shortlist | escalation", "decidedBy": "user id",
+{ "_id": "apr_<32 hex> (since TS-E5-05; the token side-effecting tools present)", "runId": "string", "kind": "shortlist | escalation", "decidedBy": "user id",
   "decisions": [{"item":"ats:101 | escalation","decision":"approve | reject","reason":"string"}],
   "createdAt": "Date" }
 ```
@@ -369,6 +369,8 @@ Nodes: `supervisor → {requirement, sourcing, screening, quality} → superviso
 | supervisor | requirements:read, candidates:read, shortlist:write, memory:write |
 
 Side-effecting scopes belong to the supervisor alone (tested). A call outside the session's scopes returns `scope_denied` and writes a `guardrail_block` event to `talentscout_audit.audit_events` (`actor: agent:<name>`, `data: {tool, scope, reason}`; never arguments). Workers open their own agent's session (`tools.for_agent(...)`).
+
+**Approval-token gate (TS-E5-05, BR-5).** `shortlist.finalise` and `memory.save_feedback` run only with `approvalId` = the id of an approval record (`approvals._id`, `apr_<32 hex>`, created when a recruiter decides at the gate and passed to the graph in the decision). Checked before argument validation, so every attempt is gated: missing → `approval_required`; malformed or unknown → `approval_invalid`; for `shortlist.finalise` the approval must be a shortlist approval of the same run that approves every candidate in the call, for `memory.save_feedback` its run must be on the same requirement → else `approval_mismatch`. Every refusal writes a `guardrail_block` audit event with `reason` = the code (never the arguments).
 
 **How agents reach the tools (TS-E4-02).** The tool server runs as its own container, `mcp-tools` (same image, `python -m app.mcp.server --http`): streamable HTTP at `http://mcp-tools:8100/mcp`, stateless, JSON responses, `X-Service-Token` required (constant-time check, 401 otherwise), `/healthz` for Docker. No port on the host. The agents service never imports tool code: `app/mcp/client.py` (`McpTools`) discovers the catalogue at start-up (logged; `/ready` reports `tools`) and calls tools for the graph's workers (`app/agents/supervisor/workers.py`; the Requirement worker uses `requirement.get`). If the tool server cannot be reached, the run is `paused` with `pauseReason` and a `status` event (not `failed`); its checkpoint is intact and `POST /v1/runs/{id}/retry` (agents service) continues it from the step that could not reach its tools. A tool that answers with an error (`not_found`, …) is the worker's to handle; the run goes on.
 `jd.parse`, `resume.parse` (wrapping the existing HR Guru parsers), `requirement.get`, `candidates.search_hybrid`, `candidates.funnel`, `candidates.get`, `candidates.get_resume_chunks`, `evidence.verify`, `memory.search_feedback`, `memory.save_feedback` (side-effecting: needs an `approvalId`), `policy.check`, `shortlist.finalise` (side-effecting: needs an `approvalId`). Each tool declares `scopes`, and each agent's MCP session gets only its allowed scopes.

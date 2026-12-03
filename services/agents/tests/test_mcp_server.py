@@ -141,11 +141,7 @@ def test_read_tools_answer_and_never_return_contact_details():
         ("candidates.get", {"candidateRef": "1; drop"}, "candidateRef"),
         ("candidates.get", {"candidateRef": "ats:1", "extra": 1}, "extra"),
         ("requirement.get", {}, "requirementRef"),
-        (
-            "shortlist.finalise",
-            {"runId": "run_20261202093000_0a1b2c3d", "candidateRefs": ["ats:1"]},
-            "approvalId",
-        ),
+        ("evidence.verify", {"candidateRef": "ats:1", "claims": []}, "claims"),
         ("jd.parse", {"jdText": "x" * 20_001}, "jdText"),
     ],
 )
@@ -163,10 +159,7 @@ def test_unknown_tools_missing_records_and_unbuilt_tools_are_clear_errors():
         return [
             await c.call_tool("candidates.delete", {}),
             await c.call_tool("candidates.get", {"candidateRef": "ats:99"}),
-            await c.call_tool(
-                "shortlist.finalise",
-                {"approvalId": "a1", "runId": "run_20261202093000_0a1b2c3d", "candidateRefs": ["ats:1"]},
-            ),
+            await c.call_tool("memory.search_feedback", {"requirementRef": "ats:7"}),
         ]
 
     unknown, missing, unbuilt = run(calls)

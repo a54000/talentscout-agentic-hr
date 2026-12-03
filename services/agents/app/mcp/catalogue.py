@@ -22,6 +22,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 REF = r"^ats:\d+$"
+APPROVAL_ID_PATTERN = r"^apr_[0-9a-f]{32}$"  # TS-E5-05: an approval record's id
 
 
 class Backend(Protocol):
@@ -30,6 +31,8 @@ class Backend(Protocol):
     def requirement(self, ref: str) -> dict[str, Any] | None: ...
     def candidate(self, ref: str) -> dict[str, Any] | None: ...
     def funnel(self, requirement_ref: str) -> dict[str, int]: ...
+    def approval(self, approval_id: str) -> dict[str, Any] | None: ...
+    def run(self, run_id: str) -> dict[str, Any] | None: ...
 
 
 class ToolError(Exception):
@@ -119,7 +122,7 @@ class FeedbackSearchIn(Strict):
 
 class FeedbackSaveIn(Strict):
     approvalId: str = Field(
-        min_length=1, max_length=64, description="The approval this feedback comes from (BR-5)"
+        pattern=APPROVAL_ID_PATTERN, description="The approval this feedback comes from (BR-5)"
     )
     requirementRef: str = Field(pattern=REF)
     text: str = Field(min_length=1, max_length=2000)
@@ -127,7 +130,7 @@ class FeedbackSaveIn(Strict):
 
 class ShortlistIn(Strict):
     approvalId: str = Field(
-        min_length=1, max_length=64, description="The recruiter's approval of this shortlist (BR-5)"
+        pattern=APPROVAL_ID_PATTERN, description="The recruiter's approval of this shortlist (BR-5)"
     )
     runId: str = Field(pattern=r"^run_\d{14}_[0-9a-f]{8}$")
     candidateRefs: list[str] = Field(min_length=1, max_length=50)
@@ -350,6 +353,39 @@ def allowed(agent: str | None, tool: Tool) -> bool:
     return tool.scope in AGENT_SCOPES.get(agent or "", frozenset())
 
 
+def check_approval(backend: Backend, tool: Tool, args: dict[str, Any]) -> None:
+    """TS-E5-05 (BR-5): a side-effecting tool runs only with the id of a recruiter's approval that
+    covers exactly this action. Raises ToolError approval_required / approval_invalid /
+    approval_mismatch; checked before argument validation, so every attempt is gated."""
+    import re
+
+    if not tool.side_effecting:
+        return
+    approval_id = args.get("approvalId") if isinstance(args, dict) else None
+    if not approval_id:
+        raise ToolError("approval_required", f"{tool.name} needs the id of a recruiter's approval")
+    if not isinstance(approval_id, str) or not re.match(APPROVAL_ID_PATTERN, approval_id):
+        raise ToolError("approval_invalid", "not an approval id")
+    approval = backend.approval(approval_id)
+    if approval is None:
+        raise ToolError("approval_invalid", "no such approval")
+    approved = {d.get("item") for d in approval.get("decisions") or [] if d.get("decision") == "approve"}
+    if tool.name == "shortlist.finalise":
+        if approval.get("kind") != "shortlist" or approval.get("runId") != args.get("runId"):
+            raise ToolError(
+                "approval_mismatch", "the approval is for a different run or is not a shortlist approval"
+            )
+        refs = args.get("candidateRefs") or []
+        if not isinstance(refs, list) or not refs or not set(refs) <= approved:
+            raise ToolError(
+                "approval_mismatch", "the approval does not cover every candidate in this shortlist"
+            )
+    elif tool.name == "memory.save_feedback":
+        run = backend.run(str(approval.get("runId")))
+        if run is None or run.get("requirementRef") != args.get("requirementRef"):
+            raise ToolError("approval_mismatch", "the approval is for a run on a different requirement")
+
+
 def call(backend: Backend, name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
     """Validate, then run. Raises ToolError (unknown tool, invalid arguments, not found, ...)."""
     from pydantic import ValidationError
@@ -357,6 +393,7 @@ def call(backend: Backend, name: str, arguments: dict[str, Any] | None) -> dict[
     tool = BY_NAME.get(name)
     if tool is None:
         raise ToolError("unknown_tool", f"no tool named {name!r}")
+    check_approval(backend, tool, arguments or {})
     try:
         args = tool.model.model_validate(arguments or {})
     except ValidationError as exc:

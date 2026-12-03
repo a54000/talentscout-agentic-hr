@@ -684,7 +684,7 @@ Traces to: FR-AGT-5
 Acceptance criteria:
 - Given a graph that never satisfies its goal, when run, then it stops at 12 iterations with status stopped_limit and a partial result
 
-### TS-E5-05: Approval-token gate on side-effecting tools  (3 pts, Sprint 6, To do, Jira TS-57)
+### TS-E5-05: Approval-token gate on side-effecting tools  (3 pts, Sprint 6, In progress, Jira TS-57)
 
 *As a director I want side-effecting tools to be impossible to run without approval so that there are zero unauthorised actions.*
 

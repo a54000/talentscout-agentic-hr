@@ -1309,7 +1309,7 @@
         "Given no approvalId, when shortlist.finalise or memory.save_feedback is called, then it is refused and audited",
         "Given an approval for a different run or candidate, then it is refused"
       ],
-      "status": "todo",
+      "status": "in_progress",
       "owner": "Claude",
       "jira": "TS-57"
     },
