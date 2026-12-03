@@ -1,6 +1,6 @@
 # How We Build TalentScout
 
-A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-12-03**: Sprints 0–6 are complete. The **submission quality audit (UC-002)** runs live on the Mac, now evidence-checked by a Quality agent, fair to sourcers, and aware of open client questions. The **UC-001 agent graph** runs with an approval gate, a live view, hard limits and crash recovery, and its agents reach tools only through an MCP server with per-agent scopes and approval tokens. Sprint 7 (candidate verification by email, UC-003) is planned. 60 of 91 stories (207 of 329 points) are done, about 13 weeks ahead of the plan; 4 stories were removed from scope.
+A guide to how TalentScout is being built for HR Guru: how it was designed, built, tested and deployed, and the main problems we hit along the way. It is written for anyone who joins the project, reviews it, or wants to repeat the approach. Status as of **2026-12-03**: Sprints 0–6 are complete. The **submission quality audit (UC-002)** runs live on the Mac, now evidence-checked by a Quality agent, fair to sourcers, and aware of open client questions. The **UC-001 agent graph** runs with an approval gate, a live view, hard limits and crash recovery, and its agents reach tools only through an MCP server with per-agent scopes and approval tokens. **Sprint 7 (candidate verification by email, UC-003) is under way:** the DPDP pack, weekly verification batches approved by a lead, sending by email within limits, and the email opt-out are built; reply capture is next. 64 of 91 stories (222 of 329 points) are done, about 13 weeks ahead of the plan; 4 stories were removed from scope.
 
 Contents:
 1. [What we are building](#1-what-we-are-building)
@@ -279,17 +279,39 @@ The WhatsApp relay hardening (TS-E8-01) was built and tested before the PO confi
 - **Dependencies:** two critical `cross-spawn` advisories. One was in our dependencies (#72). The other was inside the npm bundled with the Node base image, so the runtime images now remove npm after installing.
 - **The `.env` file:** after a glued `.env` line took the public site down (issue 33 below), `ops/dev/env_add.sh` replaced every `echo >> .env` in the runbook, and the stack check now inspects `.env` (glued lines, duplicates, final newline, readable tunnel token), printing names only.
 
+### 4.36 DPDP pack: erasure and retention (Sprint 7, PR #97)
+- **Before any candidate is contacted**, the data protection pack lists what TalentScout holds, where it goes, the lawful basis, retention, erasure and breach steps, with a sign-off checklist for HR Guru (`docs/01-business/dpdp-pack.md`). The items that need HR Guru's judgement are marked **decision**.
+- **Erasure on request:** an admin, with a freshly entered password, erases a candidate. Every TalentScout copy goes (record, CV sections, chunks and vectors, audits, decisions, memory). The erasure is recorded with counts only, and the connector refuses to copy that ATS row again.
+- **Retention:** each candidate is kept 12 months after their last ATS activity; the connector purges anything older every cycle and records it.
+
+### 4.37 Verification batches (Sprint 7, PR #98)
+- **Who gets an email:** every submission of the week the audit flagged, plus a 20% random sample of the rest per recruiter (seeded, so the same week gives the same batch). Left out, with counts: submissions before the audit went live, no email, opted out, erased.
+- **Drafts, not sends:** each message fills a versioned template with the role, client and the recruiter's entries (CTC, expected CTC, notice), so the candidate confirms or corrects them. The template carries the DPDP notice.
+- **A lead approves** the whole batch on the Verification screen after reading every email, with a freshly entered password. The approval id is what sending must present.
+
+### 4.38 Sending by email (Sprint 7, PR #99)
+- **`message.send`** is a new MCP tool for the supervisor only. It sends only messages covered by an approved verification batch, refuses drafts and opted-out addresses, and never sends the same message twice (idempotency key plus a `sent` status).
+- **Rate limits in the tool, not the agent:** 30 an hour and 150 a day; the rest wait as `queued`. A dispatcher offers approved messages right after approval and every 5 minutes after.
+- **SMTP over TLS** from a mailbox HR Guru chooses; the settings live only in `.env`. Each message has a Message-ID built from its id, so replies can be matched. Nothing logs addresses or text.
+
+### 4.39 Email opt-out (Sprint 7, PR #100)
+- **Two ways out:** reply STOP (first word, any case), or the unsubscribe link. Mail clients also show an Unsubscribe button (the `List-Unsubscribe` header).
+- **What it does:** unsent messages to that person are cancelled, new batches leave them out, and sending refuses them, with the attempt audited. One confirmation email, never a second.
+- **Kept as a hash:** only the sha256 of the address is stored, so the opt-out survives re-imports without keeping the address.
+- **The link is safe to open:** it is signed (HMAC); opening it shows a button, so a mail scanner that follows links unsubscribes nobody; the page never echoes the link. It needs one public path, `/api/v1/unsubscribe` (runbook Q1); until then, STOP works.
+
 ## 5. Testing
 
 | Layer | What | Where it runs |
 |---|---|---|
-| Unit and component tests | Agents service 212 (router policy, Requirement agent, connector, CV ingest, embeddings, audit checks, Quality agent, supervisor graph, runs, MCP server, client, scopes, approval gate, limits, crash recovery), API 67 (auth and step-up, requirements, audits, runs and the event stream, users), web 23 (requirement, audit, run, approval and user screens), ATS helpers, the no-cloud-AI guard | Every PR |
+| Unit and component tests | Agents service 247 (router policy, Requirement agent, connector, CV ingest, embeddings, audit checks, Quality agent, supervisor graph, runs, MCP server, client, scopes, approval gate, limits, crash recovery, erasure and retention, verification batches, sending, opt-out), API 73 (auth and step-up, requirements, audits, runs and the event stream, users, erasures, verification, the unsubscribe page), web 26 (requirement, audit, run, approval, user and verification screens), ATS helpers, the no-cloud-AI guard | Every PR |
 | ATS smoke and crash tests | Real ATS on SQLite, PostgreSQL and gunicorn × 3: health, login, pages, retired routes return 410, a bulk upload end to end, and a worker killed mid-job that resumes without duplicates | Every PR |
 | Contract tests on real PostgreSQL | The reader role cannot write or read private tables; new, changed and deleted rows sync; **ATS table checksums are unchanged after a sync and audit** | Every PR |
 | MongoDB tests | Auth storage and parallel refreshes; append-only audit events (an update must be refused); vector and text search on atlas-local; audit repository | Every PR |
 | Agent quality gates | Parser quality floor; **must-have golden cases** (144 skill cases; false `met` must stay 0%, other-words recognition must not drop); **golden JD gate** (recorded `llama3.1:8b` replies replayed, recall drop > 10 points fails); **golden audit evaluation** on 55 labelled submissions (recorded `llama3.1:8b` replies replayed; status accuracy, precision and recall per flag kind; a drop of more than 10 points fails); the supervisor graph diagram must match the code | Every PR |
 | Privacy tests | Personal data never routed to a cloud model, even by a plan or env override; every model call declares `pii`; no email, phone or name in cloud-bound prompts, audit records, events, logs or tool results; prompt injection inside a CV cannot create evidence or inferred skills | Every PR, release-blocking |
 | Agent safety tests | Each agent lists and calls only its own tools; side-effecting tools refuse without a matching approval; every refusal is audited; a run killed mid-step resumes without redoing finished steps; a repeated idempotency key never acts twice; hard limits stop runaway runs | Every PR |
+| Verification and DPDP tests | An erasure removes every copy and survives the next sync; no email without an approved batch; over 30 an hour the rest queue; a message is never sent twice; an opted-out candidate is never drafted or sent to, and gets one confirmation only; opt-outs hold no address; a wrong unsubscribe link changes nothing | Every PR |
 | Local stack | `docker compose up --wait` of the whole TalentScout stack and `stack_check.sh` | Every PR |
 | Security | CodeQL (security-extended), Semgrep, gitleaks, npm audit, pip-audit, Trivy (files and images) | Every PR; images (amd64 and arm64) also on merge |
 | Load test | 25 simulated recruiters on 10,000 synthetic candidates, with and without a 100-CV upload | Ad hoc, never on the live ATS |
@@ -363,6 +385,9 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 | 38 | **Two requirements contradicted each other:** 12 steps (FR-AGT-5) versus 3 replans (UC-001) needs 13 | Unmet runs stopped instead of escalating | Built as written, which made the conflict visible in one test; the PO chose 13 the same day |
 | 39 | **The newest MCP SDK (2.x) had rewritten its server API** | Building on an unfamiliar API was risky | Pinned 1.30.0 behind one small module, recorded in an ADR addendum, upgrade contained |
 | 40 | **Generated backlog pages conflicted between parallel PRs** and stories were left "in progress" after merge | Merge conflicts; a misleading backlog | Conflicts are solved by regenerating, never by hand; the merge-ready PR marks its story done |
+| 41 | **A Jira story was set to Done before its PR merged**; the merge was then refused (conflicts, CI not run) | Jira showed work as finished that was not in `main` | Moved back to In Progress, conflicts resolved, CI rerun, then merged. Rule: Done only after a successful merge |
+| 42 | **The runbook told the PO to run `env_add.sh` with no value for the mailbox password**, which the script refused; the only alternative was typing the password on the command line | The password would have landed in shell history | `env_add.sh NAME` now asks for the value without showing it |
+| 43 | **Semgrep blocked the unsubscribe page** for writing the link's values into HTML, even though they were validated as hex | A blocking security check | The page no longer echoes anything: its button posts back to the link's own URL |
 
 ## 8. Where we are and what is next
 
@@ -373,10 +398,11 @@ branch ──► PR ──► CI (14 checks: tests, quality gates, local stack, 
 - **Sprint 3:** safe deploys with rollback, golden JD gate, append-only audit trail, clarification questions, synthetic data with labels, CV parsing, masking and embedding, search indexes, one-command local stack.
 - **Sprint 4:** the full submission audit (UC-002) with the CV rule and go-live date, review queue and scorecards, live on the Mac; the golden audit evaluation on the real model (80% → 100% after a fix); the UC-001 supervisor graph skeleton.
 - **Sprint 5 (21 points):** must-have golden cases on hard cases, privacy enforced on every model call, the Quality agent, the approval gate with persistent checkpoints, open-question reminders, the live run view. WhatsApp relay and opt-out removed from scope.
+- **Sprint 7 so far (15 of 31 points):** the DPDP pack (erasure and retention), weekly verification batches approved by a lead, `message.send` by email with approval tokens, rate limits and no double sends, and the email opt-out.
 - **Sprint 6 (39 points):** audits count against the sourcer, "met (inferred)", open questions held out of the score, the approval screen with step-up re-authentication, the Users screen, the MCP tool server with per-agent scopes and approval tokens, hard run limits and crash recovery.
 
 **Next:**
-- **Sprint 7 (candidate verification by email, UC-003; 31 points + 5 stretch):** the DPDP pack, verification batches approved by a lead, `message.send` by email with approval tokens and rate limits, an email opt-out (STOP), reply capture, a labelled reply set first, local reply classification, one follow-up and escalations. Needs a mailbox from the PO.
+- **Rest of Sprint 7 (16 points + 5 stretch):** reply capture by IMAP (bounces = unreachable, STOP = opt-out), a labelled synthetic reply set first, local reply classification and comparison, one follow-up and the escalation view. Needs from the PO: a mailbox in `.env` (runbook Q), the wording of the email, and the DPDP decisions (lawful basis, ATS retention, breach contact).
 - **Sprints 8–10:** pool search and the real UC-001 sourcing and screening agents → client pitches (UC-004) → dashboard, performance and the recruiter pilot (ending 2027-05-07).
 
 The live view of every task is the [task checklist](../04-delivery/task-checklist.md) and the [sprint plan](../04-delivery/sprint-plan.md).
@@ -404,3 +430,5 @@ The live view of every task is the [task checklist](../04-delivery/task-checklis
 19. **Write the hostile test before relaxing a rule.** A planted instruction in a CV showed "met (inferred)" could be abused; the guards went in before merge, not after an incident.
 20. **Build exactly what is written, then ask.** Two requirements contradicted each other (12 steps, 3 replans); building to the letter made the conflict visible in one test, and the PO decided it the same day.
 21. **Agents get the least power, enforced outside the agent.** Scopes, approval tokens and idempotency keys live in the tool server, not in agent code, so a confused or manipulated agent still cannot act beyond its role or act twice.
+22. **Privacy duties come before the first message.** Erasure, retention and opt-out were built and tested before any candidate could be emailed, so the first real send is already compliant.
+23. **Make the safe path the easy path.** A tool that asks for a password without showing it, a link that only shows a button, an opt-out stored as a hash: each removes a way to get it wrong instead of relying on care.
