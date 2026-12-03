@@ -8,16 +8,18 @@ import { RequirementList } from "./RequirementList";
 import { RunLive } from "./RunLive";
 import { RunsWaiting } from "./RunsWaiting";
 import { AdminUsers } from "./AdminUsers";
+import { VerificationBatchView, VerificationList } from "./Verification";
 import { Scorecard } from "./Scorecard";
 import { type ServiceStatus, useHealth } from "./useHealth";
 
 const label: Record<ServiceStatus, string> = { checking: "Checking…", ok: "Online", down: "Offline" };
 
-type View = "requirements" | "audits" | "scorecard" | "runs" | "users";
+type View = "requirements" | "audits" | "scorecard" | "runs" | "users" | "verification";
 interface Route {
   view: View;
   id: number | null;
   runId?: string;
+  batchId?: string;
 }
 
 /** Hash routes: #/requirements[/<atsId>], #/audits[/<candidate atsId>], #/scorecard, #/runs[/<runId>]. */
@@ -27,6 +29,8 @@ function useRoute(): [Route, (view: View, id?: number | null) => void] {
     if (run) return { view: "runs", id: null, runId: run[1] };
     if (window.location.hash === "#/runs") return { view: "runs", id: null };
     if (window.location.hash === "#/users") return { view: "users", id: null };
+    const vb = /^#\/verification(?:\/(vb_\d{8}_[0-9a-f]{8}))?$/.exec(window.location.hash);
+    if (vb) return { view: "verification", id: null, batchId: vb[1] };
     const m = /^#\/(requirements|audits|scorecard)(?:\/(\d+))?$/.exec(window.location.hash);
     return m ? { view: m[1] as View, id: m[2] ? Number(m[2]) : null } : { view: "requirements", id: null };
   };
@@ -45,7 +49,7 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
   const api = useMemo(() => new Api(fetcher), [fetcher]);
   const health = useHealth("/api/v1/health", fetcher);
   const [session, setSession] = useState<"checking" | "in" | "out">("checking");
-  const [{ view, id, runId }, go] = useRoute();
+  const [{ view, id, runId, batchId }, go] = useRoute();
 
   useEffect(() => {
     api.refresh().then((ok) => setSession(ok ? "in" : "out"));
@@ -73,7 +77,11 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
       {session === "in" && (
         <>
           <nav className="tabs" aria-label="Sections">
-            {[...TABS, ...(api.user?.role === "admin" ? ([["users", "Users"]] as [View, string][]) : [])].map(([v, text]) => (
+            {[
+              ...TABS,
+              ...(api.user?.role === "admin" || api.user?.role === "delivery_lead" ? ([["verification", "Verification"]] as [View, string][]) : []),
+              ...(api.user?.role === "admin" ? ([["users", "Users"]] as [View, string][]) : []),
+            ].map(([v, text]) => (
               <button key={v} type="button" className={v === view ? "tab active" : "tab"} aria-current={v === view ? "page" : undefined}
                 onClick={() => go(v)}>{text}</button>
             ))}
@@ -87,6 +95,9 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
           {view === "scorecard" && <Scorecard api={api} />}
           {view === "runs" && runId && <RunLive key={runId} api={api} runId={runId} back={() => go("runs")} />}
           {view === "users" && api.user?.role === "admin" && <AdminUsers api={api} />}
+          {view === "verification" && (api.user?.role === "admin" || api.user?.role === "delivery_lead") &&
+            (batchId ? <VerificationBatchView key={batchId} api={api} batchId={batchId} back={() => go("verification")} />
+              : <VerificationList api={api} open={(b) => (window.location.hash = `#/verification/${b}`)} />)}
           {view === "runs" && !runId && <RunsWaiting api={api} open={(r) => (window.location.hash = `#/runs/${r}`)} />}
         </>
       )}

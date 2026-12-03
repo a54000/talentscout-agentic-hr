@@ -937,7 +937,7 @@ Acceptance criteria:
 - Given a STOP reply on any channel, then the candidate is opted out on all channels and gets one confirmation
 - Given an opted-out candidate, then drafting and sending refuse them
 
-### TS-E8-03: Verification batches, templates and drafting  (5 pts, Sprint 7, To do, Jira TS-85)
+### TS-E8-03: Verification batches, templates and drafting  (5 pts, Sprint 7, Done, Jira TS-85)
 
 *As a delivery lead I want the agent to draft verification messages for a sample I choose so that I can review them before anything is sent.*
 
