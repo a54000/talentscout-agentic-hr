@@ -11,6 +11,8 @@ import type { AuditRepo } from "./audits/repo.js";
 import { adminRouter } from "./routes/admin.js";
 import { auditsRouter } from "./routes/audits.js";
 import { runsRouter } from "./routes/runs.js";
+import { verificationRouter } from "./routes/verification.js";
+import { noVerification, type VerificationClient } from "./verification/client.js";
 import type { RunClient } from "./runs/client.js";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
@@ -20,6 +22,7 @@ import type { AgentClient } from "./requirements/agent-client.js";
 import type { RequirementRepo } from "./requirements/repo.js";
 
 export interface Deps {
+  verification?: VerificationClient; // TS-E8-03
   directory?: AtsDirectory; // TS-E1-11: team members and clients for the admin screen
   repo: AuthRepo;
   requirements: RequirementRepo;
@@ -52,6 +55,7 @@ export function createApp(config: Config, deps: Deps) {
   app.use("/api/v1/requirements", requirementsRouter(auth, deps.requirements, deps.agents));
   app.use("/api/v1/audits", auditsRouter(auth, deps.audits));
   app.use("/api/v1/runs", runsRouter(auth, deps.requirements, deps.runs));
+  app.use("/api/v1/verification", verificationRouter(auth, deps.audits, deps.verification ?? noVerification));
 
   app.use(notFound);
   app.use(errorHandler);

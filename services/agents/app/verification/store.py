@@ -1,0 +1,137 @@
+"""Where verification batches read and write (TS-E8-03): MongoDB in the service, memory in tests."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+ATS_TIME = "%Y-%m-%d %H:%M:%S"  # how the connector stores atsCreatedAt (text, sorts by time)
+
+
+class MongoVerificationStore:
+    def __init__(self, db: Any) -> None:
+        self.db = db
+        self.db["verification_messages"].create_index("batchId")
+
+    def submissions_created(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        query = {
+            "source": "ats",
+            "requirementRef": {"$type": "string"},
+            "atsCreatedAt": {"$gte": start.strftime(ATS_TIME), "$lt": end.strftime(ATS_TIME)},
+        }
+        fields = [
+            "externalRef",
+            "requirementRef",
+            "roleName",
+            "atsCreatedAt",
+            "submittedBy",
+            "currentCtcLpa",
+            "expectedCtcLpa",
+            "noticeDays",
+            "servingNotice",
+            "lastWorkingDay",
+            "pii.name",
+            "pii.email",
+        ]
+        return list(self.db["candidates"].find(query, {f: 1 for f in fields} | {"_id": 0}))
+
+    def latest_audit(self, submission_ref: str) -> dict[str, Any] | None:
+        return self.db["submission_audits"].find_one(
+            {"submissionRef": {"$eq": submission_ref}},
+            {"_id": 0, "toReview": 1, "ownerKey": 1, "status": 1},
+            sort=[("version", -1)],
+        )
+
+    def requirement(self, ref: str) -> dict[str, Any] | None:
+        return self.db["requirements"].find_one(
+            {"externalRef": {"$eq": ref}}, {"_id": 0, "title": 1, "client": 1, "constraints": 1}
+        )
+
+    def opted_out(self) -> set[str]:
+        return {d["_id"] for d in self.db["opt_outs"].find({}, {"_id": 1})}
+
+    def erased(self) -> set[str]:
+        return {d["_id"] for d in self.db["erasures"].find({}, {"_id": 1})}
+
+    def save_batch(self, batch: dict[str, Any], messages: list[dict[str, Any]]) -> None:
+        self.db["verification_batches"].insert_one(dict(batch))
+        if messages:
+            self.db["verification_messages"].insert_many([dict(m) for m in messages])
+
+    def batch(self, batch_id: str) -> dict[str, Any] | None:
+        return self.db["verification_batches"].find_one({"_id": {"$eq": batch_id}})
+
+    def recent_batches(self, limit: int = 20) -> list[dict[str, Any]]:
+        return list(self.db["verification_batches"].find({}).sort("createdAt", -1).limit(limit))
+
+    def messages(self, batch_id: str) -> list[dict[str, Any]]:
+        return list(self.db["verification_messages"].find({"batchId": {"$eq": batch_id}}).sort("_id", 1))
+
+    def update_batch(self, batch_id: str, fields: dict[str, Any], message_status: str | None = None) -> None:
+        self.db["verification_batches"].update_one({"_id": {"$eq": batch_id}}, {"$set": fields})
+        if message_status:
+            self.db["verification_messages"].update_many(
+                {"batchId": {"$eq": batch_id}}, {"$set": {"status": message_status}}
+            )
+
+    def save_approval(self, approval: dict[str, Any]) -> None:
+        self.db["approvals"].insert_one(dict(approval))
+
+
+class MemoryVerificationStore:
+    def __init__(self, submissions=None, audits=None, requirements=None, opted_out=None, erased=None) -> None:
+        self.subs = list(submissions or [])
+        self.audits, self.requirements = dict(audits or {}), dict(requirements or {})
+        self._opted_out, self._erased = set(opted_out or ()), set(erased or ())
+        self.batches: dict[str, dict] = {}
+        self.msgs: dict[str, dict] = {}
+        self.approvals: list[dict] = []
+
+    def submissions_created(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        lo, hi = start.strftime(ATS_TIME), end.strftime(ATS_TIME)
+        return [
+            dict(s)
+            for s in self.subs
+            if s.get("requirementRef") and lo <= str(s.get("atsCreatedAt", "")) < hi
+        ]
+
+    def latest_audit(self, submission_ref: str) -> dict[str, Any] | None:
+        return self.audits.get(submission_ref)
+
+    def requirement(self, ref: str) -> dict[str, Any] | None:
+        return self.requirements.get(ref)
+
+    def opted_out(self) -> set[str]:
+        return set(self._opted_out)
+
+    def erased(self) -> set[str]:
+        return set(self._erased)
+
+    def save_batch(self, batch, messages) -> None:
+        self.batches[batch["_id"]] = dict(batch)
+        for m in messages:
+            self.msgs[m["_id"]] = dict(m)
+
+    def batch(self, batch_id):
+        b = self.batches.get(batch_id)
+        return dict(b) if b else None
+
+    def recent_batches(self, limit=20):
+        return sorted((dict(b) for b in self.batches.values()), key=lambda b: b["createdAt"], reverse=True)[
+            :limit
+        ]
+
+    def messages(self, batch_id):
+        return sorted(
+            (dict(m) for m in self.msgs.values() if m["batchId"] == batch_id), key=lambda m: m["_id"]
+        )
+
+    def update_batch(self, batch_id, fields, message_status=None) -> None:
+        self.batches[batch_id].update(fields)
+        if message_status:
+            for m in self.msgs.values():
+                if m["batchId"] == batch_id:
+                    m["status"] = message_status
+
+    def save_approval(self, approval) -> None:
+        self.approvals.append(dict(approval))

@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { MongoAtsDirectory } from "./admin/directory.js";
 import { MongoAuditRepo } from "./audits/repo.js";
 import { HttpRunClient } from "./runs/client.js";
+import { HttpVerificationClient } from "./verification/client.js";
 import { MongoAuthRepo } from "./auth/repo.js";
 import { loadConfig } from "./config.js";
 import { HttpAgentClient } from "./requirements/agent-client.js";
@@ -16,6 +17,7 @@ const app = createApp(config, {
   audits: new MongoAuditRepo(repo.database),
   directory: new MongoAtsDirectory(repo.database),
   runs: new HttpRunClient(config.AGENTS_URL, config.AGENTS_SERVICE_TOKEN),
+  verification: new HttpVerificationClient(config.AGENTS_URL, config.AGENTS_SERVICE_TOKEN),
 });
 
 const server = app.listen(config.PORT, () => {

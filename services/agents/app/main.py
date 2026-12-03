@@ -290,6 +290,83 @@ def list_supervisor_runs(
     return {"items": [_public_run(r) for r in get_run_repo().list(status, limit)]}
 
 
+# --- Verification batches (TS-E8-03) ------------------------------------------------------------------
+@lru_cache
+def get_verification_store() -> Any:
+    from pymongo import MongoClient
+
+    from app.verification.store import MongoVerificationStore
+
+    s = get_settings()
+    if not s.mongodb_uri:
+        raise HTTPException(status_code=503, detail="store not configured")
+    return MongoVerificationStore(MongoClient(s.mongodb_uri, tz_aware=True)[s.app_db])
+
+
+class BatchBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    weekStart: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    createdBy: str = Field(min_length=1, max_length=64)
+    requirementRefs: list[str] | None = Field(default=None, max_length=2000)
+
+
+def _public_batch(b: dict[str, Any]) -> dict[str, Any]:
+    keys = ("_id", "weekStart", "status", "createdBy", "createdAt", "approvedBy", "approvedAt", "approvalId",
+            "templateVersion", "counts", "requirementRefs")  # fmt: skip
+    return {("batchId" if k == "_id" else k): b.get(k) for k in keys}
+
+
+@app.post("/v1/verification/batches", dependencies=[Depends(require_service_token)], status_code=201)
+def create_verification_batch(body: BatchBody) -> dict[str, Any]:
+    """Draft a week's verification batch (nothing is sent)."""
+    from datetime import date
+
+    from app.audit.pipeline import config_from_env
+    from app.verification.batches import BatchError, build_batch
+
+    try:
+        batch = build_batch(get_verification_store(), date.fromisoformat(body.weekStart), body.createdBy,
+                            config_from_env().live_from, body.requirementRefs)  # fmt: skip
+    except (BatchError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return _public_batch(batch)
+
+
+@app.get("/v1/verification/batches", dependencies=[Depends(require_service_token)])
+def list_verification_batches() -> dict[str, Any]:
+    """The 20 most recent batches, newest first (the API filters them to the caller's scope)."""
+    return {"items": [_public_batch(b) for b in get_verification_store().recent_batches()]}
+
+
+@app.get("/v1/verification/batches/{batch_id}", dependencies=[Depends(require_service_token)])
+def get_verification_batch(batch_id: str) -> dict[str, Any]:
+    store = get_verification_store()
+    batch = store.batch(batch_id)
+    if not batch:
+        raise HTTPException(status_code=404, detail="batch not found")
+    keep = ("_id", "submissionRef", "requirementRef", "ownerKey", "reason", "to", "subject", "body", "status")
+    messages = [
+        {("messageId" if k == "_id" else k): m.get(k) for k in keep} for m in store.messages(batch_id)
+    ]
+    return {**_public_batch(batch), "messages": messages}
+
+
+class ApproveBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decidedBy: str = Field(min_length=1, max_length=64)
+
+
+@app.post("/v1/verification/batches/{batch_id}/approve", dependencies=[Depends(require_service_token)])
+def approve_verification_batch(batch_id: str, body: ApproveBody) -> dict[str, Any]:
+    from app.verification.batches import BatchError, approve_batch
+
+    try:
+        return _public_batch(approve_batch(get_verification_store(), batch_id, body.decidedBy))
+    except BatchError as exc:
+        code = 404 if "no such" in str(exc) else 409
+        raise HTTPException(status_code=code, detail=str(exc)) from None
+
+
 # --- DPDP erasure (TS-E5-10) -------------------------------------------------------------------------
 @lru_cache
 def get_privacy_store() -> Any:

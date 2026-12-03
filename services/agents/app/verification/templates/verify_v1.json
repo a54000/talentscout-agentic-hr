@@ -1,0 +1,5 @@
+{
+  "version": "verify-email@1",
+  "subject": "Your application for {role} with {client} (ref {reference})",
+  "body": "Dear {first_name},\n\nThis is HR Guru. One of our recruiters put your profile forward for the role of {role} with {client} ({location}). We are writing to confirm a few details before your application goes further.\n\nThe details we have are:\n- Current CTC: {ctc}\n- Expected CTC: {ectc}\n- Notice period: {notice}\n\nCould you reply to this email to tell us:\n1. Did our recruiter speak to you about this role?\n2. Are you still interested?\n3. Are the details above correct? If not, what should they be?\n\nReplying is optional. We use your answer only to check this application, and we keep it for 12 months.\n\nIf you do not want to hear from us again, reply STOP and we will not contact you about verification again.\n\nThank you,\nHR Guru recruitment team"
+}

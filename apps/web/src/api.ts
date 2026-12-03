@@ -131,6 +131,17 @@ export interface ScoreRow {
   confirmedFlags: number;
 }
 
+/** TS-E8-03: a week's verification emails, drafted for a lead to approve. */
+export interface VerificationBatch {
+  batchId: string;
+  weekStart: string;
+  status: string;
+  createdAt: string;
+  approvedAt?: string | null;
+  counts: { messages: number; flagged: number; sample: number; leftOut: Record<string, number> };
+  messages?: { messageId: string; submissionRef: string; reason: "flagged" | "sample"; to: string; subject: string; body: string; status: string }[];
+}
+
 /** TS-E3-05 / TS-E3-06: supervisor runs. */
 export interface RunView {
   runId: string;
@@ -275,6 +286,20 @@ export class Api {
   }
   updateUser(id: string, changes: UserChanges) {
     return this.call<{ user: ManagedUser }>(`/admin/users/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(changes) });
+  }
+
+  /** TS-E8-03: verification batches (delivery leads and admins). */
+  batches() {
+    return this.call<{ items: VerificationBatch[] }>("/verification/batches");
+  }
+  draftBatch(weekStart: string) {
+    return this.call<VerificationBatch>("/verification/batches", { method: "POST", body: JSON.stringify({ weekStart }) });
+  }
+  batch(batchId: string) {
+    return this.call<VerificationBatch>(`/verification/batches/${encodeURIComponent(batchId)}`);
+  }
+  approveBatch(batchId: string) {
+    return this.call<VerificationBatch>(`/verification/batches/${encodeURIComponent(batchId)}/approve`, { method: "POST" });
   }
 
   /** TS-E3-07: runs waiting for a decision in my scope, oldest first. */
