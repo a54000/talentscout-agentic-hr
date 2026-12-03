@@ -83,7 +83,7 @@ def test_with_the_matching_approval_the_gate_lets_it_through():
 def test_a_recruiters_decision_creates_the_approval_id_the_supervisor_will_present(tmp_path):
     repo, saver = MemoryRunRepo(), sqlite_checkpointer(str(tmp_path / "r.sqlite"))
     run = create_run({"externalRef": "ats:7", "constraints": {"mandatorySkills": ["AWS"]}}, repo, "rec-1")
-    execute_run(run, repo, checkpointer=saver, limits={"maxIterations": 20})  # reach the escalation
+    execute_run(run, repo, checkpointer=saver)
     done = resume_run(run["_id"], [{"item": "escalation", "decision": "approve"}], "rec-1", repo, saver)
     approval = repo.approvals[0]
     assert approval["_id"].startswith("apr_") and len(approval["_id"]) == 36

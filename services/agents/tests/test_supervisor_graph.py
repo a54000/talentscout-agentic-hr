@@ -87,14 +87,11 @@ def test_route_next_continues_replans_escalates_or_asks_for_approval():
     done = {"plan": plan, "step_index": 4, "qualified": 2, "target_shortlist": 5, "replans": MAX_REPLANS}
     assert route_next(done) == "escalate"
     assert route_next({"plan": plan, "step_index": 1, "escalation": "x"}) == "escalate"
-    assert route_next({"plan": plan, "step_index": 1, "iterations": 12}) == "stop"  # FR-AGT-5
+    assert route_next({"plan": plan, "step_index": 1, "iterations": 13}) == "stop"  # FR-AGT-5
 
 
 def test_an_unmet_objective_replans_at_most_three_times_then_escalates():
-    # 4 steps + 3 replans x 3 steps = 13 agent steps: more than the default limit of 12 (FR-AGT-5),
-    # so this test of the replan logic raises the limit (the default is tested in test_run_limits.py).
-    run = start_run(UC001, MemoryRunRepo(), started_by="u1", workers={"quality": finds(2)},
-                    limits={"maxIterations": 20})  # fmt: skip
+    run = start_run(UC001, MemoryRunRepo(), started_by="u1", workers={"quality": finds(2)})
     assert (run["status"], run["replans"]) == ("awaiting_approval", MAX_REPLANS)  # an escalation waits too
     assert run["escalation"] == "objective not met after 3 replans"
     assert run["pendingApproval"]["kind"] == "escalation"

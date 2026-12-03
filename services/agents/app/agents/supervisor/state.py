@@ -17,7 +17,9 @@ RunStatus = Literal["running", "awaiting_approval", "escalated", "completed", "f
 Decision = Literal["approve", "reject"]
 MAX_REPLANS = 3  # UC-001 step 6: at most 3 replans, then escalate (FR-AGT-5)
 # FR-AGT-5 hard limits (TS-E5-04). A breach ends the run as `stopped_limit` with a partial result.
-MAX_ITERATIONS = 12  # agent steps in one run
+# 13 = a 4-step pass plus 3 replans of 3 steps, so an unmet objective escalates to a recruiter
+# before the limit (PO decision 2026-12-03; FR-AGT-5 said 12).
+MAX_ITERATIONS = 13  # agent steps in one run
 MAX_TOOL_CALLS_PER_STEP = 5
 MAX_RUN_SECONDS = 600  # wall clock while the run is working (time paused or waiting for a person excluded)
 TOKEN_BUDGET = 200_000  # model tokens per run; AGENTS_RUN_TOKEN_BUDGET overrides

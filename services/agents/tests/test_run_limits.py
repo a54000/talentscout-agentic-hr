@@ -1,5 +1,6 @@
-"""TS-E5-04 (FR-AGT-5): hard limits end a run as `stopped_limit` with a partial result: at most 12
-agent steps, 5 tool calls per step, 10 minutes of work, and a token budget."""
+"""TS-E5-04 (FR-AGT-5): hard limits end a run as `stopped_limit` with a partial result: at most 13
+agent steps (PO decision 2026-12-03: room for 3 replans), 5 tool calls per step, 10 minutes of
+work, and a token budget."""
 
 import time
 
@@ -17,10 +18,16 @@ from app.agents.supervisor.workers import CountedTools
 from tests.test_supervisor_graph import UC001, finds
 
 
-def test_a_run_that_never_meets_its_goal_stops_at_12_steps_with_a_partial_result():
+def test_with_the_default_limit_an_unmet_objective_escalates_after_3_replans():
+    run = start_run(UC001, MemoryRunRepo(), started_by="u1", workers={"quality": finds(2)})
+    assert MAX_ITERATIONS == 13
+    assert run["status"] == "awaiting_approval" and run["iterations"] == 13  # 4 + 3 replans x 3
+    assert run["escalation"] == "objective not met after 3 replans"
+
+
+def test_a_run_that_reaches_the_step_limit_stops_with_a_partial_result():
     repo = MemoryRunRepo()
-    run = start_run(UC001, repo, started_by="u1", workers={"quality": finds(2)})
-    assert MAX_ITERATIONS == 12
+    run = start_run(UC001, repo, started_by="u1", workers={"quality": finds(2)}, limits={"maxIterations": 12})
     assert run["status"] == "stopped_limit" and run["iterations"] == 12
     assert run["limit"] == "iteration limit: 12 agent steps"
     assert run["partialResult"]["qualified"] == 2 and run["partialResult"]["steps"] == 12

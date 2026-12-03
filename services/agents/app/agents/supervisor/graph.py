@@ -98,14 +98,21 @@ def breached_limit(state: RunState, now: float | None = None) -> str | None:
 def route_next(state: RunState) -> str:
     if state.get("escalation"):
         return "escalate"
-    if breached_limit(state):
+    if state.get(
+        "limit"
+    ):  # a step broke a limit itself (e.g. too many tool calls): its result is not trusted
         return "stop"
     plan, i = state.get("plan") or [], state.get("step_index", 0)
     if i < len(plan):
-        return plan[i]["agent"]
-    if state.get("qualified", 0) >= state.get("target_shortlist", 1):
+        nxt = plan[i]["agent"]
+    elif state.get("qualified", 0) >= state.get("target_shortlist", 1):
         return "approval"
-    return "replan" if state.get("replans", 0) < MAX_REPLANS else "escalate"
+    else:
+        nxt = "replan" if state.get("replans", 0) < MAX_REPLANS else "escalate"
+    # FR-AGT-5 limits stop further work; a finished plan still reaches its approval or escalation.
+    if nxt != "escalate" and breached_limit(state):
+        return "stop"
+    return nxt
 
 
 def _supervisor(state: RunState) -> dict[str, Any]:

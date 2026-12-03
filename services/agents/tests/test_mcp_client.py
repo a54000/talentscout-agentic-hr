@@ -68,9 +68,7 @@ def test_a_run_pauses_while_the_tool_server_is_down_and_a_retry_continues_it(too
     repo, saver = MemoryRunRepo(), sqlite_checkpointer(str(tmp_path / "runs.sqlite"))
     down = McpTools(f"http://127.0.0.1:{free_port()}/mcp", TOKEN, timeout_s=2)
     run = create_run(REQ, repo, "rec-1")
-    out = execute_run(
-        run, repo, workers=default_workers(down), checkpointer=saver, limits={"maxIterations": 20}
-    )
+    out = execute_run(run, repo, workers=default_workers(down), checkpointer=saver)
     assert out["status"] == "paused" and "tool server is not reachable" in out["pauseReason"]
     events = repo.events(run["_id"])
     assert [e["type"] for e in events][:2] == [
