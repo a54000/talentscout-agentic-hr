@@ -177,7 +177,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E5-07 | Tamper-evident audit trail | 3 | Done |
 | TS-E5-08 | Evaluation gate in CI | 5 | Done |
 | TS-E6-01 | Multi-provider fallback (LiteLLM evaluated, not added: ADR-0010) | 5 | Done |
-| TS-E6-02 | Parallel screening fan-out | 3 | To do |
+| TS-E6-02 | Parallel screening fan-out | 3 | Done |
 | TS-E9-01 | Pitch brief and trust-ranked pool search | 3 | To do |
 | TS-E9-02 | Anonymised pitch pack export | 5 | To do |
 | TS-E9-03 | Hiring-drive pool summary | 3 | To do |

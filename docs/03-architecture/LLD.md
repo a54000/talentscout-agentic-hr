@@ -494,6 +494,18 @@ Errors: input over the limit or empty → `invalid_input`; parser exception → 
 
 **Contact-detail scrub (found while building the wrapper):** the ATS parser sometimes takes the CV header line ("Cloud Architect | Gurgaon | name@example.com | +91 …") as the current role. `resume.parse` removes emails, phone numbers, links and the candidate's name (from the ATS) from every text field it returns, so contact details can only ever be in `candidates.pii`.
 
+## 7a. Screening fan-out (TS-E6-02, NFR-5)
+
+`services/agents/app/agents/supervisor/screening.py` runs plan step 3. For each candidate sourcing found, it reads the masked CV with `candidates.get_resume_chunks` and runs the evidence-based must-have check (`app/audit/musthave.py`). The local model (`pii=true`) is asked only about skills the CV does not name.
+
+- **Concurrency.** Candidates run in a thread pool, at most `AGENTS_SCREENING_CONCURRENCY` at a time (default 4, maximum 8, 1 = sequential).
+- **Isolation.** Each candidate has its own tool session with the step's call limit, and the run's trace context. One candidate's failure is reported and does not stop the others.
+- **Order.** Results keep sourcing's order.
+- **Qualified.** A candidate qualifies when sourcing placed it within every limit (no unknown value) and no mandatory skill is `not_met`. An `unknown` skill stays in for the recruiter.
+- **Where data goes.** The trace gets counts and timing (`screened`, `screeningSeconds`, `concurrency`). Verdicts, with their quotes, stay in the run state.
+
+Timing is recorded in `docs/04-delivery/sprint-9-review.md`.
+
 ## 8. Guardrails (Sprint 5, outline)
 Input: PII masking (Presidio-style regex plus a name list), injection heuristics, untrusted-content delimiters. Output: schema validation, evidence verification, protected-attribute filter, toxicity filter. Action: scope check, approval token check, rate and loop limits.
 

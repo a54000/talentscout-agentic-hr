@@ -6,6 +6,7 @@ before import and replaced, and its debug printing is off. Nothing here logs doc
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 from typing import Any
@@ -158,6 +159,11 @@ def mentions(text: str, skill: str) -> bool:
     if re.search(r"(?<![a-z0-9])" + re.escape(k) + r"(?:s|es)?(?![a-z0-9])", t):
         return True
     canonical = ats_pipeline.canonical_skill(skill)
-    return bool(canonical) and canonical in {
-        ats_pipeline.canonical_skill(s) for s in ats_pipeline.extract_skills(text)
-    }
+    return bool(canonical) and canonical in _canonical_skills(text)
+
+
+@functools.lru_cache(maxsize=8192)
+def _canonical_skills(text: str) -> frozenset[str]:
+    """The ATS skills a text names (cached: the same CV line is checked for every mandatory skill,
+    and the extractor costs about 3 ms a call; TS-E6-02)."""
+    return frozenset(ats_pipeline.canonical_skill(s) for s in ats_pipeline.extract_skills(text))

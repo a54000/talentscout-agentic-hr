@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 78 | 1 | 0 | 12 | 4 | 95 |
+| 79 | 1 | 0 | 11 | 4 | 95 |
 
 ## Your actions (outside the backlog)
 
@@ -133,7 +133,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [x] **TS-E5-07 Tamper-evident audit trail**: To detect altered audit events, so that the trail can be trusted. _(3 pts, owner: Claude, Jira TS-59)_
 - [x] **TS-E5-08 Evaluation gate in CI**: Evals to run on agent changes, so that quality regressions block merges. _(5 pts, owner: Claude, Jira TS-60)_
 - [x] **TS-E6-01 Multi-provider fallback (LiteLLM evaluated, not added: ADR-0010)**: Routing across free providers with fallback, so that rate limits do not stop work. _(5 pts, owner: Claude, Jira TS-62)_
-- [ ] **TS-E6-02 Parallel screening fan-out**: Candidates screened in parallel, so that shortlists arrive faster. _(3 pts, owner: Claude, Jira TS-63)_
+- [x] **TS-E6-02 Parallel screening fan-out**: Candidates screened in parallel, so that shortlists arrive faster. _(3 pts, owner: Claude, Jira TS-63)_
 - [ ] **TS-E9-01 Pitch brief and trust-ranked pool search**: To describe a pitch and get the best matches from our pool, so that we pitch candidates we can actually deliver. _(3 pts, owner: Claude, Jira TS-91)_
 - [ ] **TS-E9-02 Anonymised pitch pack export**: An anonymised pitch pack, so that I can share our talent with a client without exposing candidates. _(5 pts, owner: Claude, Jira TS-92)_
 - [ ] **TS-E9-03 Hiring-drive pool summary**: Counts by skill, experience band, location and notice, so that I can promise realistic numbers. _(3 pts, owner: Claude, Jira TS-93)_

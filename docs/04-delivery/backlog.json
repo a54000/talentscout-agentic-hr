@@ -1418,7 +1418,7 @@
       "ac": [
         "Given 20 candidates, when screened, then concurrency is bounded and total time drops versus sequential, recorded in the review"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-63"
     },
