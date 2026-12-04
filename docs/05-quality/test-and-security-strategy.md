@@ -40,7 +40,7 @@
 | DAST | OWASP ZAP baseline against the demo env | Sprint 5 onwards, weekly | High |
 
 ## 4. Responsible-AI checks
-- Fairness: counterfactual name and gender-coded word swaps must not change scores by more than 5 points.
+- Fairness: counterfactual name and gender-coded word swaps must not change scores by more than 5 points. Gated in CI by the evaluation gate (TS-E5-08, `docs/05-quality/evaluation-gate.md`): prompts must also be identical across identities.
 - Explainability: 100% of `met` verdicts carry an evidence quote that verifies against the source.
 - Human oversight: tests assert there is no code path where a side-effecting tool (`shortlist.finalise`, `memory.save_feedback`) executes without an approval record.
 - Constraint protection: UC-001 tests assert mandatory constraints are identical before and after every replan.

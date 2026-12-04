@@ -1364,7 +1364,7 @@
         "Given a PR touching prompts or agents, when CI runs, then golden, hallucination and fairness (name-swap) evals run on synthetic data",
         "Given a regression beyond threshold, then the check fails"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-60"
     },

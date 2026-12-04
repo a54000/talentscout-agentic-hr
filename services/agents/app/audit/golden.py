@@ -73,8 +73,11 @@ class ReplayRouter:
         )
 
 
-def dataset() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Submissions shaped as the connector and CV parser store them, requirements, labels by ref."""
+def dataset(
+    transform: Any = None,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Submissions shaped as the connector and CV parser store them, requirements, labels by ref.
+    `transform(row) -> row` rewrites each synthetic row first (the fairness name swap, TS-E5-08)."""
     from app.synthetic.generate import REQUIREMENTS, Generator
 
     gen = Generator(SEED, AS_OF).run()
@@ -96,6 +99,7 @@ def dataset() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str
     }
     subs, by_ref = [], {}
     for i, row in enumerate((r for r in gen.rows if r["syntheticKey"] in labels), 1):
+        row = transform(row) if transform else row
         doc = candidate_doc(
             {**row, "id": 5000 + i, "requirement_id": req_ids[row["requirementKey"]]}, f"g{i}"
         )
@@ -113,8 +117,8 @@ def dataset() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], dict[str
     return subs, reqs, by_ref
 
 
-def run(router: Any, only: list[str] | None = None) -> list[dict[str, Any]]:
-    subs, reqs, labels = dataset()
+def run(router: Any, only: list[str] | None = None, transform: Any = None) -> list[dict[str, Any]]:
+    subs, reqs, labels = dataset(transform)
     dups = find_duplicates(
         subs, lambda s: " ".join(x["text"] for x in (s.get("cvParse") or {}).get("sections", []))
     )

@@ -46,6 +46,18 @@ _HEADING = {h: name for name, heads in SECTION_HEADINGS.items() for h in heads}
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+# Protected attributes (HLD: fairness; TS-E5-08): not job-relevant, so never stored, embedded or
+# sent to a model. "Gender: Female", "Religion: ...", "DOB: ..." keep the label, lose the value;
+# gendered pronouns become neutral and honorifics go.
+_PERSONAL = re.compile(
+    r"\b(gender|sex|marital\s+status|religion|caste|date\s+of\s+birth|d\.?o\.?b\.?|age"
+    r"|(?:father|mother|husband|wife)'?s\s+name|spouse(?:'?s\s+name)?)\s*[:\-]\s*[^|\n]*",
+    re.I,
+)
+_GENDERED = {"he": "they", "she": "they", "him": "them", "his": "their", "her": "their", "hers": "theirs",
+             "himself": "themselves", "herself": "themselves"}  # fmt: skip
+_PRONOUN = re.compile(r"\b(" + "|".join(_GENDERED) + r")\b", re.I)
+_HONORIFIC = re.compile(r"\b(?:Mr|Mrs|Ms|Shri|Smt|Kumari)\.?\s+(?=[A-Z\[])")
 
 
 class Unreadable(Exception):
@@ -110,14 +122,27 @@ def extract_text(path: str) -> str:
 
 # --- masking and sections -------------------------------------------------------------------------
 def mask(text: str, names: tuple[str, ...] = ()) -> str:
-    """Replace contact details and the candidate's name. Used for everything stored or embedded."""
+    """Replace contact details, the candidate's name and protected attributes (`neutral`). Used for
+    everything stored, embedded or sent to a model."""
     out = _URL.sub("[link]", _EMAIL.sub("[email]", text))
     out = _PHONE.sub("[phone]", out)
     for name in names:
         for word in sorted({name, *name.split()}, key=len, reverse=True):
             if len(word) > 2:
                 out = re.sub(r"(?<!\w)" + re.escape(word) + r"(?!\w)", "[name]", out, flags=re.I)
-    return out
+    return neutral(out)
+
+
+def neutral(text: str) -> str:
+    """Protected attributes out: personal-details values, gendered pronouns and honorifics."""
+    out = _PERSONAL.sub(lambda m: f"{m.group(1)}: [removed]", text)
+    out = _HONORIFIC.sub("", out)
+
+    def swap(m: re.Match[str]) -> str:
+        word = _GENDERED[m.group(1).lower()]
+        return word.capitalize() if m.group(1)[0].isupper() else word
+
+    return _PRONOUN.sub(swap, out)
 
 
 def _heading(line: str) -> tuple[str, str] | None:
