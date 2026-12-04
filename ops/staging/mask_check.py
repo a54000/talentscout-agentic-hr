@@ -19,7 +19,6 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg2
-from psycopg2 import sql
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRATCH = "hrguru_mask_check"
@@ -71,19 +70,31 @@ def seed(cur) -> None:
                 (SECRETS[0],))  # fmt: skip
 
 
+ALL_TEXT = """
+SELECT string_agg(query_to_xml(format('SELECT %I AS v FROM %I WHERE %I IS NOT NULL',
+                                      column_name, table_name, column_name), false, false, '')::text, E'\\n')
+FROM information_schema.columns
+WHERE table_schema = 'public' AND data_type IN ('text', 'character varying')
+"""
+
+
 def all_text(cur) -> str:
-    cur.execute("""SELECT table_name, column_name FROM information_schema.columns
-                   WHERE table_schema='public' AND data_type IN ('text','character varying')""")
-    out = []
-    for t, c in cur.fetchall():
-        q = sql.SQL("SELECT {c} FROM {t} WHERE {c} IS NOT NULL").format(c=sql.Identifier(c), t=sql.Identifier(t))
-        cur.execute(q)
-        out += [str(r[0]) for r in cur.fetchall()]
-    return "\n".join(out)
+    """Every text value in the database, collected server-side (one fixed query)."""
+    cur.execute(ALL_TEXT)
+    return cur.fetchone()[0] or ""
+
+
+def run_mask(conn) -> str:
+    """Run mask.sql (its psql-only lines removed) and return the server notices."""
+    script = "\n".join(
+        line for line in (ROOT / "ops/staging/mask.sql").read_text().splitlines() if not line.startswith("\\")
+    )
+    conn.autocommit = True  # the script has its own BEGIN/COMMIT
+    conn.cursor().execute(script)
+    return "".join(conn.notices)
 
 
 def main() -> int:
-    psql = os.environ.get("PSQL", "psql")
     admin("DROP DATABASE IF EXISTS " + SCRATCH)  # a constant, not input
     admin("CREATE DATABASE " + SCRATCH)
     try:
@@ -96,10 +107,13 @@ def main() -> int:
         cur = conn.cursor()
         seed(cur)
         conn.commit()
-        run = subprocess.run([psql, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", url_for(SCRATCH), "-f",
-                              str(ROOT / "ops/staging/mask.sql")], check=False, capture_output=True, text=True)  # fmt: skip
-        if run.returncode != 0 or "mask check passed" not in run.stderr:
-            print("FAIL: mask.sql did not pass its own check:\n" + run.stderr[-2000:])
+        try:
+            notices = run_mask(conn)
+        except psycopg2.Error as exc:
+            print(f"FAIL: mask.sql did not pass its own check: {exc.pgerror or exc}")
+            return 1
+        if "mask check passed" not in notices:
+            print("FAIL: mask.sql did not report its check")
             return 1
         text = all_text(cur).lower()
         problems = []
