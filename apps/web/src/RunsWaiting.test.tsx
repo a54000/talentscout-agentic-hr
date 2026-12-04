@@ -5,7 +5,8 @@ import { App } from "./App";
 const RUN_ID = "run_20261202093000_0a1b2c3d";
 const WAITING = {
   runId: RUN_ID, requirementRef: "ats:42", status: "awaiting_approval", plan: [],
-  pendingApproval: { kind: "escalation", escalation: "objective not met after 3 replans", qualified: 0 },
+  pendingApproval: { kind: "escalation", escalation: "objective not met after 3 replans", qualified: 0,
+    options: ["Relax notice to 45 days?", "Close the search and tell the client?"] },
   createdAt: "2026-12-02T09:30:00Z", endedAt: null,
 }; // prettier-ignore
 
@@ -45,6 +46,7 @@ describe("approval screen (TS-E3-07)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Decide" }));
 
     expect(await screen.findByRole("heading", { name: "Your decision" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Escalation options" })).toHaveTextContent("Relax notice to 45 days?"); // TS-E3-02
     fireEvent.click(screen.getByLabelText("Reject"));
     const send = screen.getByRole("button", { name: "Send decision" });
     expect(send).toBeDisabled(); // a rejection needs a reason (BR-1)

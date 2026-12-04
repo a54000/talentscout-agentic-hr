@@ -50,7 +50,12 @@ class Backend(Protocol):
     def feedback(self, role_family: str | None, limit: int = 500) -> list[dict[str, Any]]: ...
     # TS-E2-04: hybrid pool search (vector + keyword over masked CV chunks, hard filters first)
     def search_pool(
-        self, requirement: dict[str, Any], query: str, limit: int, mode: str
+        self,
+        requirement: dict[str, Any],
+        query: str,
+        limit: int,
+        mode: str,
+        strategies: list[str] | None = None,
     ) -> dict[str, Any]: ...
 
 
@@ -120,6 +125,11 @@ class SearchIn(Strict):
     limit: int = Field(default=20, ge=1, le=100)
     mode: Literal["hybrid", "vector", "keyword"] = Field(
         default="hybrid", description="hybrid = vector + keyword fused with RRF (TS-E2-04)"
+    )
+    strategies: list[Literal["serving_notice", "alternative_titles", "adjacent_skills"]] = Field(
+        default_factory=list,
+        max_length=3,
+        description="TS-E3-02: how values are read, never a limit: serving notice, titles, skill aliases",
     )
 
 
@@ -344,7 +354,10 @@ def _search_hybrid(b: Backend, a: SearchIn) -> dict[str, Any]:
     are hard filters (nobody outside them ranks); results carry masked CV evidence, never contact
     details."""
     req = _requirement(b, a.requirementRef)
-    return {"requirementRef": a.requirementRef, **b.search_pool(req, a.query, a.limit, a.mode)}
+    return {
+        "requirementRef": a.requirementRef,
+        **b.search_pool(req, a.query, a.limit, a.mode, list(dict.fromkeys(a.strategies))),
+    }
 
 
 def _memory_search(b: Backend, a: FeedbackSearchIn) -> dict[str, Any]:

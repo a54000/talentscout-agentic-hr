@@ -168,7 +168,8 @@ export interface RunView {
   requirementRef: string;
   status: string;
   plan: { step: number; agent: string; goal: string }[] | null;
-  pendingApproval: { kind: "shortlist" | "escalation"; escalation: string | null; qualified: number } | null;
+  // options: TS-E3-02 (FR-AGT-4b), the decisions an escalation puts to the recruiter
+  pendingApproval: { kind: "shortlist" | "escalation"; escalation: string | null; qualified: number; options?: string[] } | null;
   createdAt: string;
   endedAt: string | null;
 }

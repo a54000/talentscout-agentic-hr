@@ -1,11 +1,13 @@
 """Hybrid candidate search over the ATS pool (TS-E2-04, FR-CAND-2/3; ADR-0003).
 
   1. **Hard filters first.** The requirement's mandatory constraints (experience, budget, notice,
-     location; counted as a funnel in that order, TS-E2-05) decide who may rank at all, with the
-     same rules the audit uses (`app.audit.checks.constraint_fit`), so search and audit never
-     disagree. A candidate whose entered value is outside a limit never appears. A missing value
-     is not outside: the candidate can rank, and the result says which fields are `unknown`.
-     Duplicates are left out.
+     location; budget and location with the rules the audit uses, `app.audit.checks.constraint_fit`)
+     decide who may rank at all. TS-E3-02 adds the role (current title) to the experience stage and
+     the recorded mandatory skills as a stage, and reads notice strictly (days entered) unless the
+     `serving_notice` strategy is on (`app.search.relevance`). The funnel follows UC-001's order:
+     pool -> experience -> skills -> budget -> notice -> location. A candidate whose entered value
+     is outside a limit never appears. A missing value is not outside: the candidate can rank, and
+     the result says which fields are `unknown`. Duplicates are left out.
   2. **Two searches over the masked CV chunks** (`resume_chunks`), each limited to the eligible
      candidates: vector (`$vectorSearch`, query embedded on the local model with the
      `search_query:` prefix) and keyword (`$search`, Lucene English analyser, for exact words
@@ -28,14 +30,15 @@ from datetime import UTC, date, datetime
 from typing import Any, Literal, Protocol
 
 from app.audit.checks import constraint_fit, requirement_constraints
+from app.search import relevance
 
 RRF_K = 60
 PREFILTER_MAX = 2000
 EVIDENCE_CHARS = 300
 QUERY_PREFIX = "search_query: "
 Mode = Literal["hybrid", "vector", "keyword"]
-FILTER_FIELDS = ("externalRef", "expectedCtcLpa", "noticeDays", "servingNotice", "lastWorkingDay",
-                 "location", "preferredLocations", "totalExperienceYears")  # fmt: skip
+FILTER_FIELDS = ("externalRef", "expectedCtcLpa", "noticeDays", "servingNotice", "lastWorkingDay", "location",
+                 "preferredLocations", "totalExperienceYears", "currentTitle", "skills")  # fmt: skip
 
 
 class SearchStore(Protocol):
@@ -54,23 +57,33 @@ class Limits:
     work_mode: str | None
     min_years: float | None
     max_years: float | None
+    title: str = ""
+    skills: tuple[str, ...] = ()
+    strategies: frozenset[str] = frozenset()
+    alternatives: tuple[str, ...] = ()
 
     @classmethod
-    def from_requirement(cls, req: dict[str, Any]) -> Limits:
+    def from_requirement(cls, req: dict[str, Any], strategies: Any = ()) -> Limits:
+        from app.audit.musthave import mandatory_skills
+
         cons, rec = requirement_constraints(req), req.get("constraints") or {}
+        chosen = frozenset(strategies or ())
+        alts = tuple(relevance.alternative_titles(req)) if "alternative_titles" in chosen else ()
         return cls(cons["budgetMaxLpa"], cons["noticeMaxDays"], tuple(cons["locations"]), cons["workMode"],
-                   rec.get("minExperienceYears"), rec.get("maxExperienceYears"))  # fmt: skip
+                   rec.get("minExperienceYears"), rec.get("maxExperienceYears"), str(req.get("title") or ""),
+                   tuple(mandatory_skills(req)), chosen, alts)  # fmt: skip
 
     def as_constraints(self) -> dict[str, Any]:
         return {"budgetMaxLpa": self.budget_max_lpa, "noticeMaxDays": self.notice_max_days,
                 "locations": list(self.locations), "workMode": self.work_mode}  # fmt: skip
 
 
-STAGES = ("experience", "budget", "notice", "location")  # the funnel order (TS-E2-05)
+STAGES = ("experience", "skills", "budget", "notice", "location")  # the funnel order (UC-001, TS-E3-02)
 
 
 def fit(cand: dict[str, Any], limits: Limits, today: date) -> dict[str, str]:
-    """{stage: within | outside | unknown} with the audit's rules (constraint_fit) plus experience."""
+    """{stage: within | outside | unknown}: the audit's rules (constraint_fit) for budget and location,
+    plus experience (years and role), recorded skills and a strict notice (TS-E3-02)."""
     out = constraint_fit(cand, limits.as_constraints(), today)
     years = cand.get("totalExperienceYears")
     if limits.min_years is None and limits.max_years is None:
@@ -81,7 +94,21 @@ def fit(cand: dict[str, Any], limits: Limits, today: date) -> dict[str, str]:
         low = limits.min_years is None or years >= limits.min_years
         high = limits.max_years is None or years <= limits.max_years
         exp = "within" if low and high else "outside"
-    return {"experience": exp, "budget": out["ctc"]["result"], "notice": out["notice"]["result"],
+    if limits.title and exp != "outside":
+        role = relevance.role_fit(cand.get("currentTitle"), limits.title, list(limits.alternatives))
+        exp = "outside" if role == "outside" else ("unknown" if role == "unknown" else exp)
+    notice = out["notice"]["result"]
+    if (
+        cand.get("noticeDays") is None
+        and cand.get("servingNotice")
+        and notice == "within"
+        and ("serving_notice" not in limits.strategies)
+    ):
+        notice = "outside"  # joins in time, but only the serving-notice strategy reads a last working day
+    skills = relevance.skills_fit(
+        cand.get("skills"), list(limits.skills), "adjacent_skills" in limits.strategies
+    )
+    return {"experience": exp, "skills": skills, "budget": out["ctc"]["result"], "notice": notice,
             "location": out["location"]["result"]}  # fmt: skip
 
 
@@ -94,7 +121,8 @@ def eligibility(cand: dict[str, Any], limits: Limits, today: date, stages: dict[
     # "unknown" because the requirement set no limit is not worth reporting; a missing entry is.
     has_limit = {"budget": limits.budget_max_lpa is not None, "notice": limits.notice_max_days is not None,
                  "location": bool(limits.locations) and limits.work_mode != "remote",
-                 "experience": limits.min_years is not None or limits.max_years is not None}  # fmt: skip
+                 "experience": limits.min_years is not None or limits.max_years is not None,
+                 "skills": bool(limits.skills)}  # fmt: skip
     return True, sorted(k for k, v in stages.items() if v == "unknown" and has_limit[k])
 
 
@@ -124,9 +152,10 @@ def rrf(lists: dict[str, dict[str, tuple[int, dict[str, Any]]]], k: int = RRF_K)
 
 
 def search(store: SearchStore, embed: Any, req: dict[str, Any], query: str, limit: int = 20,
-           mode: Mode = "hybrid", today: date | None = None) -> dict[str, Any]:  # fmt: skip
+           mode: Mode = "hybrid", today: date | None = None,
+           strategies: Any = ()) -> dict[str, Any]:  # fmt: skip
     """Search the pool for a requirement. `embed(texts) -> vectors` must be the local model."""
-    limits = Limits.from_requirement(req)
+    limits = Limits.from_requirement(req, strategies)
     today = today or datetime.now(UTC).date()
     unknown: dict[str, list[str]] = {}
     funnel = {"pool": 0, **dict.fromkeys(STAGES, 0)}  # cumulative: each stage keeps the previous ones
@@ -164,8 +193,10 @@ def search(store: SearchStore, embed: Any, req: dict[str, Any], query: str, limi
         "mode": mode,
         "results": results,
         "counts": {"eligible": len(allowed), **{name: len(ranks) for name, ranks in lists.items()}},
-        # TS-E2-05: pool -> experience -> budget -> notice -> location (= eligible) -> skills (found)
-        "funnel": {**funnel, "skills": len(fused)},
+        # TS-E2-05, TS-E3-02: pool -> experience -> skills -> budget -> notice -> location (= eligible)
+        "funnel": funnel,
+        "found": len(fused),
+        "strategies": sorted(limits.strategies),
         **({"vectorUnavailable": True} if vector_down else {}),
     }
 

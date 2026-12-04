@@ -71,16 +71,22 @@ def requirement_worker(tools: Tools):
     return worker
 
 
-def search_query(req: dict[str, Any]) -> str:
+def search_query(req: dict[str, Any], strategies: list[str] | None = None) -> str:
     """The query the Sourcing agent writes from the brief (FR-AGT-6): title and mandatory skills, the
-    same shape the retrieval evaluation measures (TS-E2-06). No boolean strings for anyone to write."""
+    same shape the retrieval evaluation measures (TS-E2-06). No boolean strings for anyone to write.
+    With the alternative-titles strategy (TS-E3-02) the query names those titles too."""
+    from app.search.relevance import alternative_titles
+
     skills = ((req.get("constraints") or {}).get("mandatorySkills")) or req.get("mustHave") or []
     title = str(req.get("title") or "").strip() or "Candidate"
+    if "alternative_titles" in (strategies or []):
+        alts = alternative_titles(req)
+        title = f"{title} or {', '.join(alts)}" if alts else title
     return f"{title}. Must have: {', '.join(skills)}" if skills else title
 
 
 def _funnel_text(f: dict[str, int]) -> str:
-    stages = ("experience", "budget", "notice", "location", "skills")
+    stages = ("experience", "skills", "budget", "notice", "location")
     return f"{f.get('pool', 0)} in the pool → " + " → ".join(f"{s} {f.get(s, 0)}" for s in stages)
 
 
@@ -116,16 +122,22 @@ def sourcing_worker(tools: Tools, limit: int = 25):
                     if notes
                     else f"no past feedback for {family} roles yet"
                 )
-        query = search_query(req)
+        strategies = list(state.get("strategies") or [])  # TS-E3-02: added by replans
+        query = search_query(req, strategies)
         try:
-            args = {"requirementRef": state["requirement_ref"], "query": query, "limit": limit}
+            args = {"requirementRef": state["requirement_ref"], "query": query, "limit": limit,
+                    **({"strategies": strategies} if strategies else {})}  # fmt: skip
             res = session.call("candidates.search_hybrid", args)
         except ToolCallFailed as exc:
             said = f"sourcing: search failed ({exc.code})"
             return {**out, "summary": f"{said}; {notes_said}" if notes_said else said, "qualified": 0}
         results = res.get("results") or []
         funnel = res.get("funnel") or {}
-        found_said = f"{len(results)} candidates found ({_funnel_text(funnel)})"
+        # qualified: within every limit with every value known (TS-E3-02); unknowns are found, not counted
+        qualified = sum(1 for r in results if not r.get("unknown"))
+        found_said = f"{qualified} qualify, {len(results)} found ({_funnel_text(funnel)})"
+        if strategies:
+            found_said += f"; strategies: {', '.join(strategies)}"
         if res.get("vectorUnavailable"):
             found_said += "; meaning-based search was unavailable, keyword only"
         candidates = [{k: r.get(k) for k in ("candidateRef", "score", "matchedBy", "evidence", "unknown")}
@@ -133,7 +145,7 @@ def sourcing_worker(tools: Tools, limit: int = 25):
         return {
             **out,
             "summary": f"sourcing: {found_said}" + (f"; {notes_said}" if notes_said else ""),
-            "qualified": len(results),
+            "qualified": qualified,
             "funnel": funnel,
             "candidates": candidates,
             "found": [r["candidateRef"] for r in results],

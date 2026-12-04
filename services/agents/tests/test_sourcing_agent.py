@@ -96,9 +96,8 @@ def test_on_uc001_the_funnel_is_reported_per_stage_and_nobody_outside_a_limit_is
     b, groups, rows = uc001
     out, _ = step(b)
     f = out["funnel"]
-    assert list(f) == ["pool", "experience", "budget", "notice", "location", "skills"]
-    assert f["pool"] == 500 and f["pool"] >= f["experience"] >= f["budget"] >= f["notice"] >= f["location"]
-    assert f["skills"] <= f["location"]
+    assert list(f) == ["pool", "experience", "skills", "budget", "notice", "location"]
+    assert f["pool"] == 500 and f["experience"] >= f["skills"] >= f["budget"] >= f["notice"] >= f["location"]
     found = {groups[r] for r in out["found"]}
     assert not {g for g in found if g.startswith(("fails_budget", "fails_experience"))}
     assert "fails_notice:long" not in found

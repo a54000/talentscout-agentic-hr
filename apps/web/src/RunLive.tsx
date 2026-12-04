@@ -31,10 +31,23 @@ function describe(e: RunEvent): string {
       return `Step ${d.step}: the ${d.agent} agent is working`;
     case "observation":
       return `${d.agent}: ${d.summary ?? "done"}${typeof d.qualified === "number" ? ` (${d.qualified} qualified)` : ""}`;
-    case "replan":
-      return `Objective not met yet: replanning (attempt ${d.replans})`;
-    case "escalation":
-      return String(d.reason ?? "Escalated");
+    case "replan": // TS-E3-02: the bottleneck and the strategy the supervisor added
+      return d.reason
+        ? `Objective not met yet: replanning (attempt ${d.replans}). ${d.reason}`
+        : `Objective not met yet: replanning (attempt ${d.replans})`;
+    case "escalation": {
+      const options = (d.options as string[] | undefined) ?? [];
+      const tried = (d.strategiesTried as string[] | undefined) ?? [];
+      return [
+        String(d.reason ?? "Escalated"),
+        tried.length
+          ? `Strategies tried: ${tried.join(", ").replaceAll("_", " ")}`
+          : "",
+        options.length ? `Options: ${options.join(" ")}` : "",
+      ]
+        .filter(Boolean)
+        .join(". ");
+    }
     case "awaiting_approval":
       return d.kind === "escalation"
         ? "The run needs a recruiter's decision on the escalation"
