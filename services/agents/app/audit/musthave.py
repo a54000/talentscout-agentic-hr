@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from app.audit.detail import cv_text
+from app.guardrails import injection
 from app.llm.router import LLMRequest
 from app.tools.parsers import mentions
 
@@ -78,7 +79,7 @@ def _flat(text: str) -> str:
 
 
 def ground(reply: dict[str, Any], skills: list[str], text: str) -> list[dict[str, Any]]:
-    flat = _flat(text)
+    flat = _flat(injection.evidence_text(text))  # TS-E5-01: an instruction in the CV is never evidence
     given = {}
     for item in reply.get("skills") or []:
         if isinstance(item, dict) and isinstance(item.get("name"), str):
@@ -125,7 +126,7 @@ def find_in_cv(sections: list[dict[str, Any]], skill: str) -> dict[str, str] | N
         if sec.get("name") == "header":
             continue
         for line in (sec.get("text") or "").splitlines():
-            line = line.strip(" -•\t")
+            line = injection.evidence_text(line.strip(" -•\t")).strip()  # TS-E5-01
             if line and names_skill(line, skill):
                 return {"quote": line[:300], "section": sec.get("name", "")}
     return None
@@ -152,12 +153,13 @@ def must_have(
     skills = mandatory_skills(req)
     if not skills:
         return None
+    injection.check(cv_text(sections), "cv", audit, check="must_have")  # TS-E5-01: recorded, then data
     found = {skill: find_in_cv(sections, skill) for skill in skills}
     rest = [skill for skill in skills if not found[skill]]
     model_verdicts: dict[str, dict[str, Any]] = {}
     if rest:  # only skills the CV does not name: other words, a different alias, or truly missing
         text = cv_text(sections)
-        safe = text.replace("</cv>", "&lt;/cv&gt;").replace("<cv>", "&lt;cv&gt;")
+        safe = injection.neutralise(text, "cv")
         prompt = PROMPT.format(skills=json.dumps(rest), cv_text=safe)
         result = router.complete(
             LLMRequest(

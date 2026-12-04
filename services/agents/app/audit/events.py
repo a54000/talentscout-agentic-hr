@@ -31,7 +31,7 @@ class Audit:
         self.sink, self.run_id, self.actor = sink, run_id, actor
 
     def event(self, event_type: str, /, **data: Any) -> None:
-        """event_type: model_call | observation | error (LLD section 2)."""
+        """event_type: model_call | observation | error | guardrail_block (LLD section 2; TS-E5-01)."""
         try:
             self.sink.write(
                 {
