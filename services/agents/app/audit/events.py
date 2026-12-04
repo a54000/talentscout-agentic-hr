@@ -44,6 +44,9 @@ class Audit:
             )
         except Exception as exc:  # fail closed
             raise AuditUnavailable(f"audit log not writable: {type(exc).__name__}") from None
+        from app.observability.tracing import from_audit  # TS-E5-03: metadata only, best effort
+
+        from_audit(self.run_id, event_type, data)
 
 
 class MemoryAuditSink:

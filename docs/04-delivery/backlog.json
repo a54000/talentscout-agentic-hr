@@ -1274,7 +1274,7 @@
         "Given a run, then a Langfuse trace exists with spans per node and tool, with PII masked",
         "Given a prompt change, then the new version id is recorded on each call"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-55"
     },

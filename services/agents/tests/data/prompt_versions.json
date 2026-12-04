@@ -1,0 +1,25 @@
+{
+ "description": "TS-E5-03: each prompt file's hash and version. A changed prompt needs a new PROMPT_VERSION in its module and a new line here (scripts: tests/test_tracing.py prints the new hash).",
+ "prompts": {
+  "app/audit/prompts/musthave.v1.md": {
+   "module": "app.audit.musthave",
+   "version": "audit-musthave@1.3.0",
+   "sha256": "663859403eecbd4f1dcb5a14d6906937672b61dd95ab98b0a4e7d46275219ce1"
+  },
+  "app/audit/prompts/extract.v1.md": {
+   "module": "app.audit.detail",
+   "version": "audit-extract@1.0.0",
+   "sha256": "6c351b540126b172b7d86cb4d11a3dd1a076d412ff8ff36117eef45b925494ad"
+  },
+  "app/agents/requirement/prompts/analyse.v1.md": {
+   "module": "app.agents.requirement.agent",
+   "version": "req-analyse@1.1.0",
+   "sha256": "4b15c6cbc751bcc30c3e0f8f38fdd9023d013b8f20e199abdb16dbc11791225f"
+  },
+  "app/verification/prompts/classify.v1.md": {
+   "module": "app.verification.classify",
+   "version": "reply-classify@1.0.0",
+   "sha256": "6b5dd83a9285958c823daae3d72ba3606bf4296e5cada28dbc348c54e056c8d2"
+  }
+ }
+}
