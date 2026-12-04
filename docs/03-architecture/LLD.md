@@ -282,7 +282,7 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 ### Graph state (LangGraph, built in Sprint 4: TS-E3-01, `services/agents/app/agents/supervisor/`)
 The drawn graph is generated from the code: [supervisor-graph.md](supervisor-graph.md) (`scripts/draw_supervisor_graph.py`; a test fails if it drifts). Built so far: `RunState` (a subset of the fields below), `FrozenConstraints` (pydantic `frozen=True`; a fingerprint is checked after every worker node, and a worker that returns changed constraints escalates the run), `make_plan` (4 steps, each with agent, goal and success criterion; stored in `runs` as soon as the supervisor makes it), `route_next`, at most 3 replans and 20 iterations, run and thread ids with a checkpointer (in memory; persistent with TS-E3-06). Workers are injected, so each later story replaces one: sourcing and bottleneck strategies (TS-E3-02), screening (TS-E3-03 checks), quality (TS-E3-04), approval with `interrupt()` (TS-E3-06). LangChain's LangSmith cloud tracing is forced off (BR-4).
 
-**Sourcing worker (TS-E2-05, FR-AGT-6).** Tools only, at most 3 calls a step (the AC allows 5): `requirement.get`, `memory.search_feedback` (first step only), `candidates.search_hybrid` with the query it writes from the brief (`<title>. Must have: <skills>`; no boolean strings). The search returns a cumulative funnel `pool → experience → budget → notice → location → skills` (each hard filter applied in turn on known values; missing values count as unknown and stay in), and every hit carries ≤300 characters of masked CV evidence. The candidates with their evidence stay in the run state; the observation in the trace holds the funnel counts and candidate refs only. If the local model is down, the search answers keyword-only and says so (`vectorUnavailable`). On the synthetic UC-001 set (500 profiles) no candidate outside the budget, experience or long-notice limits is returned (`tests/test_sourcing_agent.py`).
+**Sourcing worker (TS-E2-05, FR-AGT-6).** Tools only, at most 3 calls a step (the AC allows 5): `requirement.get`, `memory.search_feedback` (first step only), `candidates.search_hybrid` with the query it writes from the brief (`<title>. Must have: <skills>`; no boolean strings). The search returns a cumulative funnel in UC-001's order, `pool → experience → skills → budget → notice → location` (TS-E3-02; each hard filter applied in turn on known values; missing values count as unknown and stay in; `found` is how many the vector and keyword searches then return), and every hit carries ≤300 characters of masked CV evidence. The candidates with their evidence stay in the run state; the observation in the trace holds the funnel counts and candidate refs only. If the local model is down, the search answers keyword-only and says so (`vectorUnavailable`). On the synthetic UC-001 set (500 profiles) no candidate outside the budget, experience or long-notice limits is returned (`tests/test_sourcing_agent.py`).
 
 ```python
 class RunState(TypedDict):
@@ -294,8 +294,8 @@ class RunState(TypedDict):
     screenings: dict[str, Screening]        # candidate_id -> Screening
     quality_flags: list[QualityFlag]
     funnel: list[FunnelStage]               # counts per constraint stage (UC-001)
-    bottleneck: str | None                  # e.g. "notice_period"
-    strategies_tried: list[Strategy]        # replans; mandatory constraints never change (BR-2)
+    bottleneck: str | None                  # e.g. "notice" (TS-E3-02)
+    strategies: list[Strategy]              # replans; mandatory constraints never change (BR-2)
     replans: int
     iterations: int
     budget: TokenBudget
@@ -303,6 +303,14 @@ class RunState(TypedDict):
     status: RunStatus
 ```
 Nodes: `supervisor → {requirement, sourcing, screening, quality} → supervisor`, plus `escalate` and `approval`. Conditional edge `route_next(state)` decides: continue, replan (objective unmet and replans < 3), escalate, or go to approval. `interrupt()` at the approval node (shortlist or escalation).
+
+**Bottleneck diagnosis and replanning (TS-E3-02, FR-AGT-3/4/4a/4b).**
+
+- *Funnel stages.* Experience is years in range **and** role: the current title has the brief's role noun (its last word) and one of its other words. Skills: the recorded skills name every mandatory skill. Notice: days entered. Budget and location use the audit's rules. A missing value is `unknown` and stays in. `qualified` counts results with every value known and within.
+- *Diagnosis* (`bottleneck.py`, no model): the primary bottleneck is the first stage that takes the count below the target. UC-001: 500 → 80 → 25 → 12 → **2** with a target of 5 names notice period (12 → 2).
+- *Replan* adds one search strategy, the most promising for the bottleneck first: `serving_notice` (a last working day within the notice limit counts), `alternative_titles` (the brief's `alternativeTitles`, else a curated table; the query names them too), `adjacent_skills` (a recorded alias such as "EKS" counts for Kubernetes; the aliases of the must-have check). A strategy changes how a value is read, never a limit; the constraints fingerprint is checked after every node. The `replan` event carries the bottleneck, counts before and after, the strategies and the reason. On UC-001 the run goes 2 → 4 → 6 and reaches the shortlist after 2 replans.
+- *Escalation.* With nothing left to try, or after 3 replans, the run escalates (not failed). `escalationDetail` holds the funnel, bottleneck, strategies tried, candidate refs and options such as "Relax notice to 45 days?". The approval screen lists the options; only the recruiter relaxes a limit (BR-2).
+- *Known limits.* Title and recorded-skill matching are strict on purpose (UC-001's funnel). An ATS record with a thin skills list is excluded at that stage, even if the CV shows the skill; screening (TS-E3-03) reads the CV for those who pass. The alternative-title table is curated for six role families; a brief can carry its own list.
 
 **Constraint protection:** `requirement.constraints` is frozen. It is copied into an immutable `FrozenConstraints` model at run start. Every node receives it read-only, and a post-node check asserts it is unchanged (FR-AGT-4a).
 

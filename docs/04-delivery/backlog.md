@@ -524,7 +524,7 @@ Acceptance criteria:
 - Given a requirement, when a run starts, then a plan with steps and success criteria is stored
 - Given the graph, when visualised, then nodes and conditional edges match the LLD
 
-### TS-E3-02: Bottleneck diagnosis, replanning and escalation (UC-001)  (8 pts, Sprint 8, To do, Jira TS-43)
+### TS-E3-02: Bottleneck diagnosis, replanning and escalation (UC-001)  (8 pts, Sprint 8, Done, Jira TS-43)
 
 *As a recruiter I want the system to recognise why the objective was not met and change strategy, without breaking my hiring constraints, and to tell me when it cannot succeed.*
 

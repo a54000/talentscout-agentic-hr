@@ -115,7 +115,14 @@ class MongoBackend:
             raise RuntimeError("no embedder configured")
         return self.embedder.embed(EMBED_TASK, texts, self.embed_model).vectors
 
-    def search_pool(self, requirement: dict[str, Any], query: str, limit: int, mode: str) -> dict[str, Any]:
+    def search_pool(
+        self,
+        requirement: dict[str, Any],
+        query: str,
+        limit: int,
+        mode: str,
+        strategies: list[str] | None = None,
+    ) -> dict[str, Any]:
         from app.ingest.chunks import EMBED_TASK
         from app.search.hybrid import MongoSearchStore, search
 
@@ -124,7 +131,8 @@ class MongoBackend:
                 raise RuntimeError("no embedder configured")
             return self.embedder.embed(EMBED_TASK, texts, self.embed_model).vectors
 
-        return search(MongoSearchStore(self.db, self.embed_model), embed, requirement, query, limit, mode)  # type: ignore[arg-type]
+        store = MongoSearchStore(self.db, self.embed_model)
+        return search(store, embed, requirement, query, limit, mode, strategies=strategies or ())  # type: ignore[arg-type]
 
     def candidate_names(self, ref: str) -> tuple[str, ...]:
         """Only to mask the name out of a feedback note; never returned by a tool."""
@@ -233,11 +241,18 @@ class MemoryBackend:
             out.append([float(words.count(v)) for v in vocab] + [0.01])
         return out
 
-    def search_pool(self, requirement: dict[str, Any], query: str, limit: int, mode: str) -> dict[str, Any]:
+    def search_pool(
+        self,
+        requirement: dict[str, Any],
+        query: str,
+        limit: int,
+        mode: str,
+        strategies: list[str] | None = None,
+    ) -> dict[str, Any]:
         from app.search.hybrid import MemorySearchStore, search
 
         store = MemorySearchStore(list(self.candidates.values()), self.chunks)
-        return search(store, self.embed, requirement, query, limit, mode)  # type: ignore[arg-type]
+        return search(store, self.embed, requirement, query, limit, mode, strategies=strategies or ())  # type: ignore[arg-type]
 
     def candidate_names(self, ref: str) -> tuple[str, ...]:
         name = ((self.candidates.get(ref) or {}).get("pii") or {}).get("name")

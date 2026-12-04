@@ -31,7 +31,8 @@ REQ = {
 
 def cand(n, **kw):
     base = {"externalRef": f"ats:{n}", "expectedCtcLpa": 40, "noticeDays": 30, "location": "Gurugram",
-            "preferredLocations": [], "totalExperienceYears": 12, "pii": {"name": f"Person {n}"}}  # fmt: skip
+            "preferredLocations": [], "totalExperienceYears": 12, "pii": {"name": f"Person {n}"},
+            "currentTitle": "Cloud Architect", "skills": ["EKS", "Terraform"]}  # fmt: skip
     return {**base, **kw}
 
 
@@ -51,6 +52,7 @@ POOL = [
     cand(7, isDuplicate=True),  # a duplicate of someone else
     cand(8, noticeDays=None, servingNotice=True, lastWorkingDay="--12-20"),  # serving notice, joins in time
 ]
+SERVING = ("serving_notice",)  # TS-E3-02: the first search reads notice days only
 
 
 def chunk(ref, section, text, vec):
@@ -73,8 +75,10 @@ def near_eks(texts):
     return [[0.9, 0.4] + [0.0] * 6 for _ in texts]
 
 
-def run(mode="hybrid", limit=10, req=REQ):
-    return search(MemorySearchStore(POOL, CHUNKS), near_eks, req, "EKS Terraform", limit, mode, TODAY)
+def run(mode="hybrid", limit=10, req=REQ, strategies=SERVING):
+    return search(
+        MemorySearchStore(POOL, CHUNKS), near_eks, req, "EKS Terraform", limit, mode, TODAY, strategies
+    )
 
 
 def test_nobody_outside_budget_notice_location_or_experience_ranks():
@@ -93,11 +97,13 @@ def test_a_missing_value_is_not_a_violation_but_is_reported():
     assert ok and unknown == ["budget"]
 
 
-def test_serving_notice_counts_by_last_working_day():
-    limits = Limits.from_requirement(REQ)
+def test_serving_notice_counts_by_last_working_day_only_with_that_strategy():
+    limits = Limits.from_requirement(REQ, SERVING)
     assert eligibility(POOL[7], limits, TODAY)[0] is True  # 20 Dec is within 30 days of 4 Dec
     late = cand(10, noticeDays=None, servingNotice=True, lastWorkingDay="--03-01")
     assert eligibility(late, limits, TODAY)[0] is False
+    assert eligibility(POOL[7], Limits.from_requirement(REQ), TODAY)[0] is False  # first search: days only
+    assert run(strategies=())["counts"]["eligible"] == 2
 
 
 def test_hybrid_fuses_both_searches_and_ranks_a_match_in_both_first():
@@ -120,11 +126,11 @@ def test_rrf_scores_and_order():
 
 def test_large_eligible_sets_are_filtered_after_the_search(monkeypatch):
     store = MemorySearchStore(POOL, CHUNKS)
-    search(store, near_eks, REQ, "EKS", 5, "hybrid", TODAY)
+    search(store, near_eks, REQ, "EKS", 5, "hybrid", TODAY, SERVING)
     assert store.calls == [("vector", 25, 3), ("keyword", 25, 3)]  # pre-filtered by 3 refs
     monkeypatch.setattr(hybrid, "PREFILTER_MAX", 1)
     store = MemorySearchStore(POOL, CHUNKS)
-    out = search(store, near_eks, REQ, "EKS", 5, "hybrid", TODAY)
+    out = search(store, near_eks, REQ, "EKS", 5, "hybrid", TODAY, SERVING)
     assert store.calls == [("vector", 125, None), ("keyword", 125, None)]  # over-fetch, no pre-filter
     assert {r["candidateRef"] for r in out["results"]} <= {"ats:1", "ats:5", "ats:8"}  # still filtered
 
@@ -135,10 +141,23 @@ def test_no_eligible_candidate_means_no_search_at_all():
     assert out["results"] == [] and store.calls == []
 
 
-def test_the_funnel_counts_each_stage_in_order_and_skills_last():
-    funnel = run()["funnel"]
+def test_the_funnel_counts_each_stage_in_uc001_order():
+    out = run()
     # pool 7 (no duplicate) -> experience drops ats:6 -> budget ats:2 -> notice ats:3 -> location ats:4
-    assert funnel == {"pool": 7, "experience": 6, "budget": 5, "notice": 4, "location": 3, "skills": 3}
+    assert out["funnel"] == {"pool": 7, "experience": 6, "skills": 6, "budget": 5, "notice": 4, "location": 3}
+    assert out["found"] == 3 and out["strategies"] == ["serving_notice"]
+
+
+def test_role_and_recorded_skills_are_stages_and_strategies_widen_how_they_are_read():
+    req = {**REQ, "constraints": {**REQ["constraints"], "mandatorySkills": ["Kubernetes", "Terraform"]}}
+    pool = [cand(1, skills=["EKS", "Terraform"]), cand(2, currentTitle="Cloud Infrastructure Lead"),
+            cand(3, currentTitle="Payroll Executive"), cand(4, currentTitle="", skills=[])]  # fmt: skip
+    strict = search(MemorySearchStore(pool, CHUNKS), near_eks, req, "x", 10, "keyword", TODAY)
+    assert strict["funnel"]["experience"] == 2 and strict["funnel"]["skills"] == 1  # only ats:4 (unknown)
+    wide = search(MemorySearchStore(pool, CHUNKS), near_eks, req, "x", 10, "keyword", TODAY,
+                  ["alternative_titles", "adjacent_skills"])  # fmt: skip
+    assert wide["funnel"]["experience"] == 3 and wide["funnel"]["skills"] == 3  # EKS names Kubernetes
+    assert "Kubernetes" not in str(REQ)  # the brief itself never changes
 
 
 def test_when_the_local_model_is_down_keyword_search_still_answers():

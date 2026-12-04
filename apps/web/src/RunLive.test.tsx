@@ -179,4 +179,24 @@ describe("run page (TS-E3-05)", () => {
       "2 rejection reasons saved for future searches",
     );
   });
+
+  it("shows the bottleneck, the strategy added and the escalation options (TS-E3-02)", async () => {
+    const events = [
+      ev(1, "replan", { replans: 1, bottleneck: "notice", strategies: ["serving_notice"],
+        reason: "Primary bottleneck: notice period takes the count from 12 to 2." }), // prettier-ignore
+      ev(2, "escalation", { reason: "only 6 of 7 qualify after 3 replans",
+        strategiesTried: ["serving_notice", "alternative_titles"], options: ["Relax notice to 45 days?"] }), // prettier-ignore
+      ev(3, "status", { status: "escalated" }),
+    ];
+    render(<App fetcher={runFetcher(events)} />);
+    const list = await screen.findByRole("list");
+    await waitFor(() => expect(list.querySelectorAll("li")).toHaveLength(3));
+    expect(list).toHaveTextContent(
+      "replanning (attempt 1). Primary bottleneck: notice period takes the count from 12 to 2.",
+    );
+    expect(list).toHaveTextContent(
+      "Strategies tried: serving notice, alternative titles",
+    );
+    expect(list).toHaveTextContent("Options: Relax notice to 45 days?");
+  });
 });

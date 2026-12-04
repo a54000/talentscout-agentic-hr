@@ -1035,7 +1035,7 @@
         "Given any replan, then the mandatory constraints in run state equal the original requirement (budget, skills, experience, location, notice)",
         "Given fewer than 5 qualify after 3 replans, then the run ends escalated with the funnel, strategies tried and decision options, not failed"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-43"
     },

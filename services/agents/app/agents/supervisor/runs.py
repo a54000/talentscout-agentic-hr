@@ -151,10 +151,19 @@ class EventLog:
             self.emit("observation", **{k: v for k, v in last.items() if k in keep})
             if "memories" in last:  # TS-E4-05 (FR-MEM-3): what the plan took from feedback memory
                 self.emit("memory", agent=node, roleFamily=last.get("roleFamily"), notes=last["memories"])
-        elif node == "replan":
-            self.emit("replan", replans=update.get("replans"))
+        elif node == "replan" and update.get(
+            "replans"
+        ):  # TS-E3-02: the bottleneck, the strategy added, and why
+            d = update.get("diagnosis") or {}
+            self.emit("replan", replans=update.get("replans"), bottleneck=update.get("bottleneck"),
+                      bottleneckName=d.get("name"), before=d.get("before"), after=d.get("after"),
+                      strategies=update.get("strategies"), reason=update.get("replan_reason"))  # fmt: skip
         elif node == "escalate":
-            self.emit("escalation", reason=update.get("escalation"))
+            detail = update.get("escalation_detail") or {}
+            shown = ("funnel", "bottleneck", "strategiesTried", "options")
+            self.emit(
+                "escalation", reason=update.get("escalation"), **{k: detail[k] for k in shown if k in detail}
+            )
         elif node == "stop":  # TS-E5-04: a hard limit ended the run
             partial = update.get("partial") or {}
             self.emit("limit", reason=update.get("limit"), qualified=partial.get("qualified", 0),
@@ -198,6 +207,8 @@ def _finish(run: dict[str, Any], graph: Any, config: dict[str, Any]) -> dict[str
         iterations=final.get("iterations", 0),
         replans=final.get("replans", 0),
         escalation=final.get("escalation"),
+        escalationDetail=final.get("escalation_detail"),
+        strategies=final.get("strategies", []),
         observations=final.get("observations", []),
         decision=final.get("decision"),
         tokens=final.get("tokens", 0),

@@ -17,6 +17,7 @@ export interface RunView {
     kind: "shortlist" | "escalation";
     escalation: string | null;
     qualified: number;
+    options?: string[]; // TS-E3-02 (FR-AGT-4b): decisions only a recruiter can take
   } | null;
   escalation: string | null;
   decision: Record<string, unknown> | null;

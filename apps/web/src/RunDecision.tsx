@@ -45,6 +45,14 @@ export function RunDecision({ api, run, onDecided }: { api: Api; run: RunView; o
           ? `The run escalated: ${run.pendingApproval?.escalation ?? "objective not met"}.`
           : `The shortlist of ${run.pendingApproval?.qualified ?? 0} candidates is ready.`}
       </p>
+      {kind === "escalation" && (run.pendingApproval?.options?.length ?? 0) > 0 && (
+        <>
+          <p>Options the agent cannot take on its own:</p>
+          <ul aria-label="Escalation options">
+            {run.pendingApproval?.options?.map((o) => <li key={o}>{o}</li>)}
+          </ul>
+        </>
+      )}
       <fieldset>
         <legend>Decision</legend>
         <label><input type="radio" name="decision" value="approve" checked={decision === "approve"} onChange={() => setDecision("approve")} /> Approve</label>

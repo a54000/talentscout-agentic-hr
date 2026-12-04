@@ -9,7 +9,8 @@
   - the plan is done and the objective is met                                  -> approval
   - the objective is not met and replans < MAX_REPLANS                          -> replan
   - otherwise                                                                   -> escalate
-Bottleneck diagnosis and replanning strategies are TS-E3-02. The approval gate (TS-E3-06) pauses
+TS-E3-02: `replan` diagnoses the primary bottleneck from the last search funnel and adds one search
+strategy (`bottleneck.py`); with no strategy left it escalates. The approval gate (TS-E3-06) pauses
 the run with `interrupt()` for a shortlist and for an escalation; a recruiter's decisions resume it.
 Workers here are injected callables, so each story replaces one without touching the graph.
 """
@@ -28,6 +29,7 @@ for _var in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2"):
 from langgraph.graph import END, START, StateGraph  # noqa: E402
 from langgraph.types import interrupt  # noqa: E402
 
+from app.agents.supervisor import bottleneck  # noqa: E402
 from app.agents.supervisor.state import (  # noqa: E402
     MAX_REPLANS,
     FrozenConstraints,
@@ -126,14 +128,55 @@ def _supervisor(state: RunState) -> dict[str, Any]:
     }
 
 
+def _last_search(state: RunState) -> dict[str, Any]:
+    for o in reversed(state.get("observations") or []):
+        if o.get("agent") == "sourcing" and o.get("funnel"):
+            return o
+    return {}
+
+
 def _replan(state: RunState) -> dict[str, Any]:
-    """Placeholder until TS-E3-02 (bottleneck strategies): run the sourcing-onwards steps again."""
-    return {"step_index": 1, "replans": state.get("replans", 0) + 1}
+    """FR-AGT-4: name the primary bottleneck from the funnel and add one search strategy, then run the
+    sourcing-onwards steps again. Constraints are not touched (FR-AGT-4a); with nothing left to try,
+    the run escalates instead of repeating a search (FR-AGT-4b)."""
+    target = state.get("target_shortlist", 5)
+    found = _last_search(state)
+    d = bottleneck.diagnose(found.get("funnel") or {}, target)
+    tried = list(state.get("strategies") or [])
+    stage = d["stage"] if d else state.get("bottleneck")
+    strategy = bottleneck.next_strategy(stage or "pool", tried)
+    if strategy is None:
+        return {"bottleneck": stage, "diagnosis": d,
+                "escalation": f"objective not met and no search strategy left that keeps the constraints "
+                              f"(tried: {', '.join(tried) or 'none'})"}  # fmt: skip
+    why = bottleneck.reason(d, strategy) if d else f"Objective not met. Next: also search with {strategy}."
+    return {"step_index": 1, "replans": state.get("replans", 0) + 1, "bottleneck": stage, "diagnosis": d,
+            "strategies": [*tried, strategy], "replan_reason": why}  # fmt: skip
 
 
 def _escalate(state: RunState) -> dict[str, Any]:
-    reason = state.get("escalation") or f"objective not met after {state.get('replans', 0)} replans"
-    return {"status": "escalated", "escalation": reason}
+    """FR-AGT-4b: escalated, not failed, with what a recruiter needs to decide."""
+    found = _last_search(state)
+    target = state.get("target_shortlist", 5)
+    d = bottleneck.diagnose(found.get("funnel") or {}, target) or state.get("diagnosis")
+    stage = (d or {}).get("stage") or state.get("bottleneck")
+    replans = state.get("replans", 0)
+    reason = state.get("escalation") or (
+        f"only {state.get('qualified', 0)} of {target} qualify after {replans} replans; "
+        f"primary bottleneck: {bottleneck.NAMES[stage]}"
+        if stage
+        else f"objective not met after {replans} replans"
+    )
+    detail = {
+        "qualified": state.get("qualified", 0),
+        "target": target,
+        "funnel": found.get("funnel") or {},
+        "bottleneck": stage,
+        "strategiesTried": list(state.get("strategies") or []),
+        "candidates": list(found.get("found") or []),
+        "options": bottleneck.options(stage, state.get("constraints") or {}) if stage else [],
+    }
+    return {"status": "escalated", "escalation": reason, "escalation_detail": detail}
 
 
 def _stop(state: RunState) -> dict[str, Any]:
@@ -155,8 +198,10 @@ def _approval(state: RunState) -> dict[str, Any]:
     """The human gate (FR-AGT-8, BR-1): the run stops here until a recruiter decides. On resume,
     `interrupt()` returns their decisions; nothing after this node runs without them."""
     kind = "escalation" if state.get("escalation") else "shortlist"
+    detail = state.get("escalation_detail") or {} if kind == "escalation" else {}
+    extra = {"options": detail.get("options") or []} if kind == "escalation" else {}
     answer = interrupt({"kind": kind, "run_id": state.get("run_id"), "escalation": state.get("escalation"),
-                        "qualified": state.get("qualified", 0)})  # fmt: skip
+                        "qualified": state.get("qualified", 0), **extra})  # fmt: skip
     return {"status": "completed", "decision": {"kind": kind, **(answer or {})}}
 
 
