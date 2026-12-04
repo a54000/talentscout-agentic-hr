@@ -149,6 +149,8 @@ class EventLog:
             last = (update.get("observations") or [{}])[-1]
             keep = ("agent", "qualified", "summary")
             self.emit("observation", **{k: v for k, v in last.items() if k in keep})
+            if "memories" in last:  # TS-E4-05 (FR-MEM-3): what the plan took from feedback memory
+                self.emit("memory", agent=node, roleFamily=last.get("roleFamily"), notes=last["memories"])
         elif node == "replan":
             self.emit("replan", replans=update.get("replans"))
         elif node == "escalate":
@@ -157,6 +159,10 @@ class EventLog:
             partial = update.get("partial") or {}
             self.emit("limit", reason=update.get("limit"), qualified=partial.get("qualified", 0),
                       steps=partial.get("steps", 0))  # fmt: skip
+        elif node == "remember" and (update.get("remembered") or {}).get("saved", 0) + (
+            update.get("remembered") or {}
+        ).get("failed", 0):
+            self.emit("memory_saved", **update["remembered"])
         elif node == "approval" and update.get("decision"):
             decision = update["decision"]
             counts = {"approved": 0, "rejected": 0}

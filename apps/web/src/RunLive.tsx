@@ -12,6 +12,8 @@ const LABEL: Record<string, string> = {
   decision: "Decision",
   status: "Run status",
   limit: "Limit reached",
+  memory: "Past feedback",
+  memory_saved: "Feedback remembered",
 };
 
 /** One line per event, in words a recruiter can follow. Agent names, goals and counts only. */
@@ -41,6 +43,15 @@ function describe(e: RunEvent): string {
       return `${d.kind}: ${d.approved} approved, ${d.rejected} rejected`;
     case "limit": // TS-E5-04 (FR-AGT-5)
       return `${d.reason}. Stopped after ${d.steps} steps with ${d.qualified} qualified so far`;
+    case "memory": {
+      // TS-E4-05 (FR-MEM-3): what the plan took from earlier recruiter feedback
+      const notes = (d.notes as { text: string }[] | undefined) ?? [];
+      return notes.length
+        ? `${notes.length} note${notes.length > 1 ? "s" : ""} from earlier ${d.roleFamily} searches: ${notes.map((n) => `"${n.text}"`).join("; ")}`
+        : `No earlier feedback for ${d.roleFamily} roles`;
+    }
+    case "memory_saved":
+      return `${d.saved} rejection reason${d.saved === 1 ? "" : "s"} saved for future searches${d.failed ? ` (${d.failed} could not be saved)` : ""}`;
     case "status":
       return `Run ${String(d.status).replace("_", " ")}${d.error ? ` (${d.error})` : ""}`;
     default:

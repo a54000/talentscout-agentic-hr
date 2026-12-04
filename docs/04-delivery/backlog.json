@@ -1218,7 +1218,7 @@
         "Given recruiter feedback approved at the gate, when saved via memory.save_feedback with an approvalId, then it is embedded and tagged by role family",
         "Given a new similar requirement, when the Sourcing agent plans, then relevant feedback is retrieved and shown in the trace"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-52",
       "note": "Moved to Sprint 7 at the Sprint 5 review (2026-12-02) to fit the PO's new audit stories."

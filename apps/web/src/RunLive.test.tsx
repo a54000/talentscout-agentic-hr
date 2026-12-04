@@ -104,38 +104,40 @@ describe("watchRun (TS-E3-05)", () => {
   });
 });
 
+/** The app's API with one completed run whose events are `events`. */
+function runFetcher(events: RunEvent[]): typeof fetch {
+  const run = { runId: RUN_ID, requirementRef: "ats:42", status: "completed", plan: [], pendingApproval: null,
+      createdAt: "2026-12-02T09:30:00Z", endedAt: null }; // prettier-ignore
+  const fetcher = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const path = new URL(String(input), "http://x").pathname.replace(
+      "/api/v1",
+      "",
+    );
+    const key = `${init.method ?? "GET"} ${path}`;
+    if (key === "GET /health")
+      return new Response(JSON.stringify({ status: "ok" }));
+    if (key === "POST /auth/refresh")
+      return new Response(
+        JSON.stringify({
+          accessToken: "t",
+          user: { id: "u", email: "r@example.com", role: "recruiter" },
+        }),
+      );
+    if (key === `GET /runs/${RUN_ID}`) return new Response(JSON.stringify(run));
+    if (key === `GET /runs/${RUN_ID}/events`)
+      return stream([sse(events, true)]);
+    return new Response("{}", { status: 404 });
+  }) as typeof fetch;
+  return fetcher;
+}
+
 describe("run page (TS-E3-05)", () => {
   beforeEach(() => {
     window.location.hash = `#/runs/${RUN_ID}`;
   });
 
   it("shows the plan, the agents' steps and the replan as they arrive", async () => {
-    const run = { runId: RUN_ID, requirementRef: "ats:42", status: "completed", plan: [], pendingApproval: null,
-      createdAt: "2026-12-02T09:30:00Z", endedAt: null }; // prettier-ignore
-    const fetcher = (async (
-      input: RequestInfo | URL,
-      init: RequestInit = {},
-    ) => {
-      const path = new URL(String(input), "http://x").pathname.replace(
-        "/api/v1",
-        "",
-      );
-      const key = `${init.method ?? "GET"} ${path}`;
-      if (key === "GET /health")
-        return new Response(JSON.stringify({ status: "ok" }));
-      if (key === "POST /auth/refresh")
-        return new Response(
-          JSON.stringify({
-            accessToken: "t",
-            user: { id: "u", email: "r@example.com", role: "recruiter" },
-          }),
-        );
-      if (key === `GET /runs/${RUN_ID}`)
-        return new Response(JSON.stringify(run));
-      if (key === `GET /runs/${RUN_ID}/events`)
-        return stream([sse(EVENTS, true)]);
-      return new Response("{}", { status: 404 });
-    }) as typeof fetch;
+    const fetcher = runFetcher(EVENTS);
     render(<App fetcher={fetcher} />);
     const list = await screen.findByRole("list");
     await waitFor(() => expect(list.querySelectorAll("li")).toHaveLength(5));
@@ -158,5 +160,23 @@ describe("run page (TS-E3-05)", () => {
     );
     expect(await screen.findByText("Run finished")).toBeInTheDocument();
     expect(screen.getByTestId("run-status")).toHaveTextContent("completed");
+  });
+
+  it("shows the past feedback the sourcing agent used and the reasons saved (TS-E4-05)", async () => {
+    const events = [
+      ev(1, "memory", { agent: "sourcing", roleFamily: "Software Architecture",
+        notes: [{ text: "No hands-on EKS", score: 0.71 }] }), // prettier-ignore
+      ev(2, "memory_saved", { saved: 2, failed: 0 }),
+      ev(3, "status", { status: "completed" }),
+    ];
+    render(<App fetcher={runFetcher(events)} />);
+    const list = await screen.findByRole("list");
+    await waitFor(() => expect(list.querySelectorAll("li")).toHaveLength(3));
+    expect(list).toHaveTextContent(
+      '1 note from earlier Software Architecture searches: "No hands-on EKS"',
+    );
+    expect(list).toHaveTextContent(
+      "2 rejection reasons saved for future searches",
+    );
   });
 });

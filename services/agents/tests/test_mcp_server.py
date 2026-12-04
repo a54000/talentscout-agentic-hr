@@ -160,7 +160,7 @@ def test_unknown_tools_missing_records_and_unbuilt_tools_are_clear_errors():
         return [
             await c.call_tool("candidates.delete", {}),
             await c.call_tool("candidates.get", {"candidateRef": "ats:99"}),
-            await c.call_tool("memory.search_feedback", {"requirementRef": "ats:7"}),
+            await c.call_tool("candidates.search_hybrid", {"requirementRef": "ats:7", "query": "aws"}),
         ]
 
     unknown, missing, unbuilt = run(calls)

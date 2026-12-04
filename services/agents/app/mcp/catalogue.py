@@ -43,6 +43,11 @@ class Backend(Protocol):
     def sent_count(self, since: datetime) -> int: ...
     def is_opted_out(self, email: str) -> bool: ...
     def send_email(self, to: str, subject: str, body: str, message_id: str) -> str: ...
+    # TS-E4-05: long-term feedback memory. Embeddings come from the local model only.
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
+    def candidate_names(self, ref: str) -> tuple[str, ...]: ...
+    def save_feedback(self, note: dict[str, Any]) -> None: ...
+    def feedback(self, role_family: str | None, limit: int = 500) -> list[dict[str, Any]]: ...
 
 
 class ToolError(Exception):
@@ -135,7 +140,8 @@ class FeedbackSaveIn(Strict):
         pattern=APPROVAL_ID_PATTERN, description="The approval this feedback comes from (BR-5)"
     )
     requirementRef: str = Field(pattern=REF)
-    text: str = Field(min_length=1, max_length=2000)
+    candidateRef: str = Field(pattern=REF, description="The candidate the recruiter rejected")
+    text: str = Field(min_length=5, max_length=500, description="The rejection reason, as approved")
     idempotencyKey: str = Field(
         pattern=IDEMPOTENCY_KEY, description="Same key = same call: it runs once (TS-E4-04)"
     )
@@ -326,6 +332,42 @@ def _message_send(b: Backend, a: MessageSendIn) -> dict[str, Any]:
     return {"messageId": a.messageId, "status": "sent"}
 
 
+def _memory_search(b: Backend, a: FeedbackSearchIn) -> dict[str, Any]:
+    """TS-E4-05 (FR-MEM-3): feedback from earlier requirements of the same role family, closest
+    first. Never embeddings, never candidate refs."""
+    from app.memory.feedback import OTHER, QUERY_PREFIX, rank, requirement_profile
+
+    family, query = requirement_profile(_requirement_get(b, RequirementRef(requirementRef=a.requirementRef)))
+    notes = b.feedback(None if family == OTHER else family)
+    if not notes:
+        return {"requirementRef": a.requirementRef, "roleFamily": family, "feedback": []}
+    vector = b.embed([QUERY_PREFIX + query])[0]
+    return {
+        "requirementRef": a.requirementRef,
+        "roleFamily": family,
+        "feedback": rank(vector, notes, a.limit),
+    }
+
+
+def _memory_save(b: Backend, a: FeedbackSaveIn) -> dict[str, Any]:
+    """TS-E4-05 (FR-MEM-2): store an approved rejection reason, masked, embedded (local model) and
+    tagged by role family. The approval check (check_approval) already proved the recruiter gave
+    exactly this reason for this candidate on a run for this requirement."""
+    import hashlib
+
+    from app.ingest.cv import mask
+    from app.memory.feedback import DOC_PREFIX, requirement_profile
+
+    family, _ = requirement_profile(_requirement_get(b, RequirementRef(requirementRef=a.requirementRef)))
+    text = mask(a.text.strip(), b.candidate_names(a.candidateRef))
+    note_id = "fb_" + hashlib.sha256(f"{a.approvalId}|{a.candidateRef}".encode()).hexdigest()[:24]
+    b.save_feedback({"_id": note_id, "roleFamily": family, "text": text,
+                     "embedding": b.embed([DOC_PREFIX + text])[0], "requirementRef": a.requirementRef,
+                     "candidateRef": a.candidateRef, "sourceApprovalId": a.approvalId,
+                     "createdAt": datetime.now(UTC)})  # fmt: skip
+    return {"feedbackId": note_id, "roleFamily": family, "saved": True}
+
+
 def _not_available(story: str) -> Callable[[Backend, Any], dict[str, Any]]:
     def handler(_: Backend, __: Any) -> dict[str, Any]:
         raise ToolError("not_available", f"this tool is built in {story}")
@@ -415,14 +457,14 @@ CATALOGUE: tuple[Tool, ...] = (
         "Recruiter feedback from earlier, similar requirements.",
         FeedbackSearchIn,
         "memory:read",
-        _not_available("TS-E4-05"),
+        _memory_search,
     ),
     Tool(
         "memory.save_feedback",
         "Save approved recruiter feedback (needs the approval id).",
         FeedbackSaveIn,
         "memory:write",
-        _not_available("TS-E4-05"),
+        _memory_save,
         side_effecting=True,
     ),
     Tool(
@@ -503,6 +545,11 @@ def check_approval(backend: Backend, tool: Tool, args: dict[str, Any]) -> None:
         run = backend.run(str(approval.get("runId")))
         if run is None or run.get("requirementRef") != args.get("requirementRef"):
             raise ToolError("approval_mismatch", "the approval is for a run on a different requirement")
+        # TS-E4-05: only what the recruiter actually said at the gate, for that candidate
+        said = {(d.get("item"), str(d.get("reason") or "").strip()) for d in approval.get("decisions") or []
+                if d.get("decision") == "reject"}  # fmt: skip
+        if (args.get("candidateRef"), str(args.get("text") or "").strip()) not in said:
+            raise ToolError("approval_mismatch", "the approval holds no such rejection reason")
 
 
 def call(backend: Backend, name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:

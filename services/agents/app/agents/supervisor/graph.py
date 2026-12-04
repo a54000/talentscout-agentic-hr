@@ -176,7 +176,10 @@ def _guarded(name: str, worker: Worker) -> Callable[[RunState], dict[str, Any]]:
             changed = True
         if changed:
             update = {"escalation": f"{name} tried to change the mandatory constraints"}
-        observation = {"agent": name, **{k: v for k, v in update.items() if k in ("qualified", "summary")}}
+        keep = ("qualified", "summary", "memories", "roleFamily")  # memories: TS-E4-05 (FR-MEM-3)
+        observation = {"agent": name, **{k: v for k, v in update.items() if k in keep}}
+        update.pop("memories", None)
+        update.pop("roleFamily", None)
         used = update.pop("tokens", 0)
         return {
             **update,
@@ -196,7 +199,17 @@ def stub_worker(name: str) -> Worker:
     return worker
 
 
+def _remember(worker: Worker | None) -> Callable[[RunState], dict[str, Any]]:
+    """TS-E4-05: after the gate, save the recruiter's rejection reasons as feedback memory."""
+
+    def node(state: RunState) -> dict[str, Any]:
+        return dict(worker(state) or {}) if worker else {}
+
+    return node
+
+
 def build_graph(workers: dict[str, Worker] | None = None, checkpointer: Any = None):
+    remember = (workers or {}).get("remember")
     workers = {name: (workers or {}).get(name) or stub_worker(name) for name in WORKERS}
     g = StateGraph(RunState)
     g.add_node("supervisor", _supervisor)
@@ -207,6 +220,7 @@ def build_graph(workers: dict[str, Worker] | None = None, checkpointer: Any = No
     g.add_node("escalate", _escalate)
     g.add_node("approval", _approval)
     g.add_node("stop", _stop)
+    g.add_node("remember", _remember(remember))
     g.add_edge(START, "supervisor")
     g.add_conditional_edges(
         "supervisor",
@@ -217,5 +231,6 @@ def build_graph(workers: dict[str, Worker] | None = None, checkpointer: Any = No
     g.add_edge("stop", END)
     g.add_edge("replan", "supervisor")
     g.add_edge("escalate", "approval")  # an escalation also waits for a person (FR-AGT-8)
-    g.add_edge("approval", END)
+    g.add_edge("approval", "remember")
+    g.add_edge("remember", END)
     return g.compile(checkpointer=checkpointer)

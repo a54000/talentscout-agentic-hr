@@ -56,7 +56,8 @@ def test_a_new_key_is_a_new_call_and_a_key_cannot_be_reused_for_another_tool(exe
     feedback = {
         "approvalId": APPROVED,
         "requirementRef": "ats:7",
-        "text": "x",
+        "candidateRef": "ats:3",
+        "text": "Notice 90 days",
         "idempotencyKey": ARGS["idempotencyKey"],
     }
     out = calls(

@@ -50,11 +50,16 @@ def finalise(args, sink=None):
         ({"approvalId": APPROVED, "runId": OTHER_RUN, "candidateRefs": ["ats:1"]}, "approval_mismatch"),
         ({"approvalId": APPROVED, "runId": RUN, "candidateRefs": ["ats:1", "ats:3"]}, "approval_mismatch"),
         ({"approvalId": APPROVED, "runId": RUN, "candidateRefs": ["ats:9"]}, "approval_mismatch"),
-        ({"_tool": "memory.save_feedback", "approvalId": APPROVED, "requirementRef": "ats:8", "text": "x"},
-         "approval_mismatch"),
+        ({"_tool": "memory.save_feedback", "approvalId": APPROVED, "requirementRef": "ats:8",
+          "candidateRef": "ats:3", "text": "Notice 90 days"}, "approval_mismatch"),
+        ({"_tool": "memory.save_feedback", "approvalId": APPROVED, "requirementRef": "ats:7",
+          "candidateRef": "ats:3", "text": "Never hire anyone from Pune"}, "approval_mismatch"),
+        ({"_tool": "memory.save_feedback", "approvalId": APPROVED, "requirementRef": "ats:7",
+          "candidateRef": "ats:1", "text": "Notice 90 days"}, "approval_mismatch"),
     ],
     ids=["no id", "empty id", "not an id", "unknown approval", "other run", "rejected candidate",
-         "never approved", "feedback for another requirement"],
+         "never approved", "feedback for another requirement", "words the recruiter never wrote",
+         "a candidate who was approved"],
 )  # fmt: skip
 def test_without_a_matching_approval_the_side_effect_is_refused_and_audited(args, code):
     sink = MemoryAuditSink()
@@ -65,7 +70,8 @@ def test_without_a_matching_approval_the_side_effect_is_refused_and_audited(args
 
 def test_with_the_matching_approval_the_gate_lets_it_through():
     sink = MemoryAuditSink()
-    # The gate passes; the tool itself is built with the sourcing stories, so it answers not_available.
+    # The gate passes; shortlist.finalise is built with the sourcing stories (not_available), and
+    # this backend holds no requirement ats:7, so the feedback tool answers not_found.
     assert (
         finalise(
             {
@@ -82,10 +88,11 @@ def test_with_the_matching_approval_the_gate_lets_it_through():
         "_tool": "memory.save_feedback",
         "approvalId": APPROVED,
         "requirementRef": "ats:7",
-        "text": "x",
+        "candidateRef": "ats:3",
+        "text": "Notice 90 days",
         "idempotencyKey": f"{RUN}:13:m:1",
     }
-    assert finalise(feedback, sink) == "not_available"
+    assert finalise(feedback, sink) == "not_found"
     assert sink.events == []
 
 

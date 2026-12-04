@@ -19,8 +19,10 @@ graph TD;
 	escalate(escalate)
 	approval(approval)
 	stop(stop)
+	remember(remember)
 	__end__([<p>__end__</p>]):::last
 	__start__ --> supervisor;
+	approval --> remember;
 	escalate --> approval;
 	quality --> supervisor;
 	replan --> supervisor;
@@ -35,7 +37,7 @@ graph TD;
 	supervisor -.-> screening;
 	supervisor -.-> sourcing;
 	supervisor -.-> stop;
-	approval --> __end__;
+	remember --> __end__;
 	stop --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0

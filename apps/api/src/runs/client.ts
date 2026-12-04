@@ -36,7 +36,9 @@ export interface RunEvent {
     | "awaiting_approval"
     | "decision"
     | "status"
-    | "limit"; // TS-E5-04: a hard limit ended the run
+    | "limit" // TS-E5-04: a hard limit ended the run
+    | "memory" // TS-E4-05: feedback the Sourcing agent took into account
+    | "memory_saved"; // TS-E4-05: rejection reasons saved after the gate
   at: string;
   data: Record<string, unknown>;
 }
@@ -126,7 +128,8 @@ export class HttpRunClient implements RunClient {
 
   async list(status: "awaiting_approval") {
     const res = await this.call(`/v1/runs?status=${status}`);
-    if (!res.ok) throw new RunServiceError(502, `Run list refused (${res.status})`);
+    if (!res.ok)
+      throw new RunServiceError(502, `Run list refused (${res.status})`);
     return ((await res.json()) as { items: RunView[] }).items;
   }
 
