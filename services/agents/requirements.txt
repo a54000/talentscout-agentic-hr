@@ -1,5 +1,8 @@
 # Runtime dependencies (pinned). Dependabot keeps these current.
 fastapi==0.165.0
+# FastAPI's built-in telemetry imports this transitively. 1.46.0 changed `get_logger` and breaks every
+# request with a TypeError, so it is pinned to the last working release until FastAPI catches up.
+opentelemetry-api==1.45.3
 uvicorn==0.54.0
 pydantic-settings==2.16.3
 # ATS connector (TS-EA-08)
