@@ -956,7 +956,7 @@
         "Given a query and filters, when searched, then results honour notice and CTC filters",
         "Given 50k profiles, when searched, then p95 latency is under 1 s locally"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-39"
     },

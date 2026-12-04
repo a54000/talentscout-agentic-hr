@@ -48,6 +48,10 @@ class Backend(Protocol):
     def candidate_names(self, ref: str) -> tuple[str, ...]: ...
     def save_feedback(self, note: dict[str, Any]) -> None: ...
     def feedback(self, role_family: str | None, limit: int = 500) -> list[dict[str, Any]]: ...
+    # TS-E2-04: hybrid pool search (vector + keyword over masked CV chunks, hard filters first)
+    def search_pool(
+        self, requirement: dict[str, Any], query: str, limit: int, mode: str
+    ) -> dict[str, Any]: ...
 
 
 class ToolError(Exception):
@@ -111,9 +115,12 @@ class ChunksIn(Strict):
 
 
 class SearchIn(Strict):
-    requirementRef: str = Field(pattern=REF)
+    requirementRef: str = Field(pattern=REF, description="Its mandatory constraints are the hard filters")
     query: str = Field(min_length=1, max_length=500)
     limit: int = Field(default=20, ge=1, le=100)
+    mode: Literal["hybrid", "vector", "keyword"] = Field(
+        default="hybrid", description="hybrid = vector + keyword fused with RRF (TS-E2-04)"
+    )
 
 
 class Claim(Strict):
@@ -332,6 +339,14 @@ def _message_send(b: Backend, a: MessageSendIn) -> dict[str, Any]:
     return {"messageId": a.messageId, "status": "sent"}
 
 
+def _search_hybrid(b: Backend, a: SearchIn) -> dict[str, Any]:
+    """TS-E2-04: candidates for a requirement. Its budget, notice, location and experience limits
+    are hard filters (nobody outside them ranks); results carry masked CV evidence, never contact
+    details."""
+    req = _requirement(b, a.requirementRef)
+    return {"requirementRef": a.requirementRef, **b.search_pool(req, a.query, a.limit, a.mode)}
+
+
 def _memory_search(b: Backend, a: FeedbackSearchIn) -> dict[str, Any]:
     """TS-E4-05 (FR-MEM-3): feedback from earlier requirements of the same role family, closest
     first. Never embeddings, never candidate refs."""
@@ -415,7 +430,7 @@ CATALOGUE: tuple[Tool, ...] = (
         "Hybrid (keyword + vector) candidate search for a requirement.",
         SearchIn,
         "candidates:read",
-        _not_available("the sourcing agent stories (UC-001)"),
+        _search_hybrid,
     ),
     Tool(
         "candidates.funnel",

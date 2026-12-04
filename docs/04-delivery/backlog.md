@@ -480,7 +480,7 @@ Acceptance criteria:
 - Given atlas-local, when the setup script runs, then vector_index and text_index exist
 - Given the script runs twice, then it is idempotent
 
-### TS-E2-04: Hybrid search with RRF and filters  (5 pts, Sprint 8, To do, Jira TS-39)
+### TS-E2-04: Hybrid search with RRF and filters  (5 pts, Sprint 8, Done, Jira TS-39)
 
 *As a recruiter I want meaning-based and keyword search combined so that I find relevant people who use different words.*
 

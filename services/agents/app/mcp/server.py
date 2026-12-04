@@ -115,6 +115,17 @@ class MongoBackend:
             raise RuntimeError("no embedder configured")
         return self.embedder.embed(EMBED_TASK, texts, self.embed_model).vectors
 
+    def search_pool(self, requirement: dict[str, Any], query: str, limit: int, mode: str) -> dict[str, Any]:
+        from app.ingest.chunks import EMBED_TASK
+        from app.search.hybrid import MongoSearchStore, search
+
+        def embed(texts: list[str]) -> list[list[float]]:  # the CV model, local only (Router.embed)
+            if self.embedder is None:
+                raise RuntimeError("no embedder configured")
+            return self.embedder.embed(EMBED_TASK, texts, self.embed_model).vectors
+
+        return search(MongoSearchStore(self.db, self.embed_model), embed, requirement, query, limit, mode)  # type: ignore[arg-type]
+
     def candidate_names(self, ref: str) -> tuple[str, ...]:
         """Only to mask the name out of a feedback note; never returned by a tool."""
         doc = self.db["candidates"].find_one({"externalRef": {"$eq": ref}}, {"pii.name": 1}) or {}
@@ -206,6 +217,7 @@ class MemoryBackend:
         self.outbox: list[dict[str, str]] = []
         self.mail_down = False
         self.notes: dict[str, dict[str, Any]] = {}
+        self.chunks: list[dict[str, Any]] = []  # TS-E2-04: masked CV chunks with embeddings
         self.embed_calls: list[list[str]] = []
 
     def embed(self, texts: list[str]) -> list[list[float]]:
@@ -220,6 +232,12 @@ class MemoryBackend:
             words = _re.findall(r"[a-z-]+", t.lower())
             out.append([float(words.count(v)) for v in vocab] + [0.01])
         return out
+
+    def search_pool(self, requirement: dict[str, Any], query: str, limit: int, mode: str) -> dict[str, Any]:
+        from app.search.hybrid import MemorySearchStore, search
+
+        store = MemorySearchStore(list(self.candidates.values()), self.chunks)
+        return search(store, self.embed, requirement, query, limit, mode)  # type: ignore[arg-type]
 
     def candidate_names(self, ref: str) -> tuple[str, ...]:
         name = ((self.candidates.get(ref) or {}).get("pii") or {}).get("name")
