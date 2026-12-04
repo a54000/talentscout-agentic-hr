@@ -150,7 +150,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E8-05 | Reply capture from email | 3 | Done |
 | TS-E8-06 | Local reply classification and outcome comparison | 5 | To do |
 | TS-E8-07 | Follow-up replanning, escalation and results view | 5 | To do |
-| TS-E8-08 | Verification evaluation set | 3 | To do |
+| TS-E8-08 | Verification evaluation set | 3 | Done |
 | TS-E8-09 | Email opt-out: STOP ends all verification messages | 2 | Done |
 
 ## Sprint 8 - Pool retrieval, replanning and AI safety
