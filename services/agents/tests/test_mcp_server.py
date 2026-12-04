@@ -24,6 +24,7 @@ LLD_TOOLS = {
     "policy.check",
     "shortlist.finalise",
     "message.send",  # TS-E8-04
+    "pitch.search",  # TS-E9-01
 }
 REQ = {
     "externalRef": "ats:7",

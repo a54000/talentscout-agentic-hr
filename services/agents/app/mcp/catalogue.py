@@ -21,6 +21,8 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.pitch.search import PitchBrief
+
 REF = r"^ats:\d+$"
 APPROVAL_ID_PATTERN = r"^apr_[0-9a-f]{32}$"  # TS-E5-05: an approval record's id
 IDEMPOTENCY_KEY = r"^[A-Za-z0-9:_.-]{8,160}$"  # TS-E4-04: e.g. <runId>:<step>:<tool>:<n>
@@ -57,6 +59,8 @@ class Backend(Protocol):
         mode: str,
         strategies: list[str] | None = None,
     ) -> dict[str, Any]: ...
+    # TS-E9-01: {ref: {verification, verifiedAt, auditStatus}} for trust ranking; never contact details
+    def trust_signals(self, refs: list[str]) -> dict[str, dict[str, Any]]: ...
 
 
 class ToolError(Exception):
@@ -360,6 +364,14 @@ def _search_hybrid(b: Backend, a: SearchIn) -> dict[str, Any]:
     }
 
 
+def _pitch_search(b: Backend, a: Any) -> dict[str, Any]:
+    """TS-E9-01 (FR-PIT-2): the ATS pool for a pitch brief, hard filters first, ranked by fit and then
+    trust (recent confirmed verification, clean audit); escalates instead of padding."""
+    from app.pitch.search import search_pitch
+
+    return search_pitch(b, a)
+
+
 def _memory_search(b: Backend, a: FeedbackSearchIn) -> dict[str, Any]:
     """TS-E4-05 (FR-MEM-3): feedback from earlier requirements of the same role family, closest
     first. Never embeddings, never candidate refs."""
@@ -444,6 +456,13 @@ CATALOGUE: tuple[Tool, ...] = (
         SearchIn,
         "candidates:read",
         _search_hybrid,
+    ),
+    Tool(
+        "pitch.search",
+        "Candidates in the ATS pool for a client pitch brief, ranked by fit then trust; never padded.",
+        PitchBrief,
+        "candidates:read",
+        _pitch_search,
     ),
     Tool(
         "candidates.funnel",

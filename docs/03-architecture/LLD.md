@@ -429,6 +429,7 @@ Latency (acceptance: 50k profiles, p95 < 1 s locally): `scripts/bench_search.py`
 | `jd.parse`, `resume.parse` | requirements:read, candidates:read | built (7.1) |
 | `requirement.get` | requirements:read | built: title, client, constraints, must-have names, open questions |
 | `candidates.get`, `candidates.get_resume_chunks`, `candidates.funnel` | candidates:read | built |
+| `pitch.search` (TS-E9-01) | candidates:read | built |
 | `evidence.verify` | candidates:read | built: each quote in the CV, yes or no |
 | `policy.check` | policy:check | built: constraint fit (CTC, notice, location) |
 | `candidates.search_hybrid` | candidates:read | built (TS-E2-04): see section 6 |
@@ -505,6 +506,18 @@ Errors: input over the limit or empty → `invalid_input`; parser exception → 
 - **Where data goes.** The trace gets counts and timing (`screened`, `screeningSeconds`, `concurrency`). Verdicts, with their quotes, stay in the run state.
 
 Timing is recorded in `docs/04-delivery/sprint-9-review.md`.
+
+## 7a-2. Pitch brief and trust-ranked search (TS-E9-01, FR-PIT-1, FR-PIT-2)
+
+`services/agents/app/pitch/search.py`, exposed as the MCP tool `pitch.search` and as `POST /v1/pitches/search` (service token).
+
+- **Brief.** `PitchBrief` holds the client, role, role families, must-have skills, an experience band, locations, count (1-50), and an optional budget and notice limit. Extra fields are refused, so a brief carries no candidate data. It is turned into a requirement-shaped search with `pitch_id()` as its reference.
+- **Search.** The same hybrid search, hard filters and funnel as sourcing (§6, TS-E2-04). The brief's limits are hard.
+- **Ranking.** Sort key: fit band (number of limits a candidate could not be checked on, then a relevance band of ≥80% / ≥50% of the best score), then trust, then the search score. Trust = 2 for a `confirmed` verification reply in the last 180 days plus 1 for a `clean` latest audit (`trust_signals` on both backends). Trust never lifts a weaker fit band.
+- **No padding.** While fewer than `count` qualify, one strategy is added at a time (as a sourcing replan; never a limit). When none is left, the result is `escalated` with the funnel, the bottleneck and `bottleneck.options`. It shows only those within the brief.
+- **Output.** References, scores, fit band, trust and `matchedBy`; never names or contacts. Anonymised packs are TS-E9-02.
+
+Tests: `tests/test_pitch_search.py`.
 
 ## 7b. Pitch packs: anonymisation leak test (TS-E9-04, FR-PIT-6, BR-12)
 

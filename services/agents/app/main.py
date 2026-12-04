@@ -303,6 +303,19 @@ def supervisor_run_integrity(run_id: str) -> dict[str, Any]:
             "completeness": completeness(run, events)}  # fmt: skip
 
 
+@app.post("/v1/pitches/search", dependencies=[Depends(require_service_token)])
+def pitch_search(body: dict[str, Any]) -> dict[str, Any]:
+    """TS-E9-01 (FR-PIT-1/2): a pitch brief in, the trust-ranked pool out, through the MCP tool
+    `pitch.search` (sourcing scopes). A brief the pool cannot fill comes back `escalated` with options."""
+    from app.mcp.client import ToolCallFailed
+
+    try:
+        return get_tools().for_agent("sourcing").call("pitch.search", body)
+    except ToolCallFailed as exc:
+        status = 422 if exc.code == "invalid_arguments" else 502
+        raise HTTPException(status_code=status, detail=exc.code) from None
+
+
 @app.get("/v1/runs", dependencies=[Depends(require_service_token)])
 def list_supervisor_runs(
     status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed|stopped_limit)$"),

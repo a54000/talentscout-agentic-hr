@@ -134,6 +134,27 @@ class MongoBackend:
         store = MongoSearchStore(self.db, self.embed_model)
         return search(store, embed, requirement, query, limit, mode, strategies=strategies or ())  # type: ignore[arg-type]
 
+    def trust_signals(self, refs: list[str]) -> dict[str, dict[str, Any]]:
+        """TS-E9-01: the latest audit status and the latest confirmed verification per candidate."""
+        out: dict[str, dict[str, Any]] = {r: {} for r in refs}
+        for c in self.db["candidates"].find(
+            {"externalRef": {"$in": list(refs)}}, {"externalRef": 1, "auditState": 1}
+        ):
+            out[c["externalRef"]]["auditStatus"] = (c.get("auditState") or {}).get("status")
+        rows = (
+            self.db["verification_messages"]
+            .find(
+                {"submissionRef": {"$in": list(refs)}, "outcome": {"$exists": True}},
+                {"submissionRef": 1, "outcome": 1, "sentAt": 1},
+            )
+            .sort("sentAt", -1)
+        )
+        for m in rows:
+            sig = out.get(m["submissionRef"])
+            if sig is not None and "verification" not in sig:  # the latest outcome wins
+                sig.update(verification=m.get("outcome"), verifiedAt=m.get("sentAt"))
+        return out
+
     def candidate_names(self, ref: str) -> tuple[str, ...]:
         """Only to mask the name out of a feedback note; never returned by a tool."""
         doc = self.db["candidates"].find_one({"externalRef": {"$eq": ref}}, {"pii.name": 1}) or {}
@@ -253,6 +274,19 @@ class MemoryBackend:
 
         store = MemorySearchStore(list(self.candidates.values()), self.chunks)
         return search(store, self.embed, requirement, query, limit, mode, strategies=strategies or ())  # type: ignore[arg-type]
+
+    def trust_signals(self, refs: list[str]) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        for r in refs:
+            sig: dict[str, Any] = {
+                "auditStatus": ((self.candidates.get(r) or {}).get("auditState") or {}).get("status")
+            }
+            done = [m for m in self.messages.values() if m.get("submissionRef") == r and m.get("outcome")]
+            if done:
+                latest = max(done, key=lambda m: m.get("sentAt") or datetime.min.replace(tzinfo=UTC))
+                sig.update(verification=latest["outcome"], verifiedAt=latest.get("sentAt"))
+            out[r] = sig
+        return out
 
     def candidate_names(self, ref: str) -> tuple[str, ...]:
         name = ((self.candidates.get(ref) or {}).get("pii") or {}).get("name")
