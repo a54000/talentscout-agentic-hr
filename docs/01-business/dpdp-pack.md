@@ -13,6 +13,7 @@ The **HR Guru ATS is the system of record** (ADR-0007). Recruiters enter candida
 | `resume_chunks` | Masked CV chunks with their embeddings (vectors) | Yes (derived from the CV) | Search (UC-001) |
 | `submission_audits`, `audit_decisions` | Audit results with short CV quotes; leads' decisions | Yes (quotes, judgements) | Quality review, recruiter coaching |
 | Lead decisions on verification (`leadDecision` on the message) | Issue confirmed or not, with the lead's reason | Yes (a judgement about a submission) | A fair, recorded human decision (BR-11); no automatic action |
+| `feedback_memory` | A recruiter's approved rejection reason ("no hands-on EKS"), **masked** (no name, email, phone), its embedding, the role family and the candidate's ATS id | Yes (a judgement about a candidate) | Future searches avoid the same mistakes (TS-E4-05); embedded on the local model only; erased with the candidate |
 | `opt_outs` | A hash (sha256) of the address of each candidate who replied STOP or unsubscribed; when and how | No plain address (a one-way hash) | Never contact them again, even after a re-import (TS-E8-09) |
 | `erasures` | Which ATS record was erased, when, by whom, why | No (an ATS id only) | Prove an erasure; stop re-copying |
 | `talentscout_audit.audit_events`, `run_events`, `admin_actions` | Metadata: model, tokens, counts, ids, who did what | No candidate data (tested) | Accountability (FR-OBS-1) |
@@ -50,7 +51,7 @@ The **HR Guru ATS is the system of record** (ADR-0007). Recruiters enter candida
 When a candidate asks to be erased (by email to HR Guru, or STOP plus an erasure request):
 
 1. **Check identity:** reply from the same email address the ATS holds, or a call to the same phone.
-2. **Erase in TalentScout.** An admin, with a password entered in the last 10 minutes, calls `POST /api/v1/admin/erasures {candidateId}` (runbook section P). This deletes the candidate, the CV sections, chunks and embeddings, audits, lead decisions, memory references, and verification emails and replies. It records the erasure (who, when, counts), writes an `erasure` audit event, and stops the connector copying the candidate again, even if the ATS row changes.
+2. **Erase in TalentScout.** An admin, with a password entered in the last 10 minutes, calls `POST /api/v1/admin/erasures {candidateId}` (runbook section P). This deletes the candidate, the CV sections, chunks and embeddings, audits, lead decisions, feedback memory notes about them, and verification emails and replies. It records the erasure (who, when, counts), writes an `erasure` audit event, and stops the connector copying the candidate again, even if the ATS row changes.
 3. **Delete in the ATS** with the ATS's own delete (an admin action in the ATS). Until then, TalentScout keeps it out.
 4. **Confirm to the person** within the time the Act requires; note the date in the request log.
 

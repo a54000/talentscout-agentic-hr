@@ -43,7 +43,7 @@ const notFound = () =>
 
 /** Runs that will not produce more events. `awaiting_approval` is not one: a decision resumes it. */
 const FINISHED = new Set(["completed", "failed", "stopped_limit"]); // stopped_limit: TS-E5-04
-const EVENT_TYPES = new Set(["plan", "tool_call", "observation", "replan", "escalation", "awaiting_approval", "decision", "status", "limit"]);
+const EVENT_TYPES = new Set(["plan", "tool_call", "observation", "replan", "escalation", "awaiting_approval", "decision", "status", "limit", "memory", "memory_saved"]); // memory*: TS-E4-05
 
 /**
  * One SSE message. Served as `text/event-stream` (with `nosniff`), never HTML. The id and event

@@ -62,6 +62,9 @@ class MongoStore:
         audits.create_index([("submissionRef", ASCENDING), ("version", ASCENDING)], unique=True)
         audits.create_index([("requirementRef", ASCENDING), ("status", ASCENDING)])
         audits.create_index([("recruiterEmail", ASCENDING), ("auditedAt", ASCENDING)])
+        memory = self.db["feedback_memory"]  # TS-E4-05: read by role family; erased by candidate
+        memory.create_index([("roleFamily", ASCENDING), ("createdAt", ASCENDING)])
+        memory.create_index([("candidateRef", ASCENDING)])
 
     def close(self) -> None:
         self._client.close()

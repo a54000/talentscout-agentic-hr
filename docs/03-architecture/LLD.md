@@ -212,8 +212,12 @@ The result carries `auditVersion` and `cvFileSha256`; TS-E7-04 adds an `auditKey
 - The same person submitted to another requirement is listed in `otherRequirements`, not flagged.
 - Contact details are hashed in memory for the run (`submission_contacts`); audit records hold only refs. The duplicate outcome is part of `auditKey`, so a submission is re-audited when it becomes or stops being a duplicate (e.g. the original is deleted).
 
-### feedback_memory (long-term memory, Sprint 4)
-`{ roleFamily, text, embedding, sourceApprovalId, createdAt }`
+### feedback_memory (long-term memory, TS-E4-05)
+`{ _id: fb_<24 hex of approvalId|candidateRef>, roleFamily, text, embedding, requirementRef, candidateRef, sourceApprovalId, createdAt }`, indexes `(roleFamily, createdAt)` and `candidateRef` (erasure).
+
+- **Saved** by the supervisor after the approval gate (`remember` node, after `approval`): one `memory.save_feedback` per rejected candidate with a reason, with the approval id. The tool's approval check (BR-5) requires the approval's run to be on this requirement **and** the approval to hold exactly this rejection (`candidateRef`, `text` equal to the recorded reason), so the agent cannot save words the recruiter did not write. The text is masked (`app.ingest.cv.mask`: contact details and the candidate's name), embedded with the local model (`memory.embed`, local-only plan, `search_document:` prefix) and tagged with the requirement's role family (`app/memory/feedback.py`: the ATS taxonomy on the title, then title + mandatory skills, then a small fallback list, else `Other`). Idempotent: the key is `<run>:<step>:memory.save_feedback:<n>` and the id is derived from approval and candidate. Run event `memory_saved {saved, failed}`.
+- **Retrieved** by the Sourcing worker at its first step: `memory.search_feedback {requirementRef}` embeds `search_query: <title>. Must have: <skills>` and ranks the notes of the same role family (all notes for `Other`) by cosine similarity in Python (at most 500, newest first; floor 0.2; top 5). It returns text, role family, requirement and score: never embeddings or candidate refs. The worker records them on its observation and the run log emits `memory {agent, roleFamily, notes}`, which the live run view shows ("1 note from earlier Software Architecture searches: …"). A replan does not search again. Memory is advice: if the tool fails, the plan goes on.
+- Python ranking keeps the third free Atlas search-index slot unused; move to `$vectorSearch` with a `roleFamily` filter if the collection grows past a few thousand notes.
 
 LangGraph checkpoints use the official MongoDB checkpointer collections (`checkpoints`, `checkpoint_writes`).
 
@@ -401,7 +405,7 @@ Stored in the run state (`limits`, `deadline`, `tokens`) and checked by `route_n
 
 ## 7. MCP tool catalogue (Sprint 4, outline)
 
-**As built (TS-E4-01, `services/agents/app/mcp/`):** `catalogue.py` declares every tool below with a Pydantic input model (published as JSON Schema with `additionalProperties: false`), its `scope` and whether it is side-effecting; `server.py` serves it over MCP (`mcp==1.30.0`, ADR-0002 addendum; stdio entry point `python -m app.mcp.server`). Arguments are validated before a handler runs: an invalid call returns `isError: true` with `{error: {code: "invalid_arguments", message, fields: [{field, message}]}}` (never the submitted values) and nothing is read or written. Other codes: `unknown_tool`, `not_found`, `no_cv`, `invalid_input` / `parse_failed` (parsers), `not_available` (tool listed, its feature built in a later story: `candidates.search_hybrid`, `memory.*`, `shortlist.finalise`). Candidate tools never return `pii`; CV text is the masked sections only; `requirement.get` leaves out the JD text. Each tool's scope and side-effecting flag are in its `_meta` (`talentscout/scope`, `talentscout/sideEffecting`) and annotations (`readOnlyHint`).
+**As built (TS-E4-01, `services/agents/app/mcp/`):** `catalogue.py` declares every tool below with a Pydantic input model (published as JSON Schema with `additionalProperties: false`), its `scope` and whether it is side-effecting; `server.py` serves it over MCP (`mcp==1.30.0`, ADR-0002 addendum; stdio entry point `python -m app.mcp.server`). Arguments are validated before a handler runs: an invalid call returns `isError: true` with `{error: {code: "invalid_arguments", message, fields: [{field, message}]}}` (never the submitted values) and nothing is read or written. Other codes: `unknown_tool`, `not_found`, `no_cv`, `invalid_input` / `parse_failed` (parsers), `not_available` (tool listed, its feature built in a later story: `candidates.search_hybrid`, `shortlist.finalise`). Candidate tools never return `pii`; CV text is the masked sections only; `requirement.get` leaves out the JD text. Each tool's scope and side-effecting flag are in its `_meta` (`talentscout/scope`, `talentscout/sideEffecting`) and annotations (`readOnlyHint`).
 
 | Tool | Scope | Status |
 |---|---|---|
@@ -411,7 +415,7 @@ Stored in the run state (`limits`, `deadline`, `tokens`) and checked by `route_n
 | `evidence.verify` | candidates:read | built: each quote in the CV, yes or no |
 | `policy.check` | policy:check | built: constraint fit (CTC, notice, location) |
 | `candidates.search_hybrid` | candidates:read | not_available (UC-001 sourcing) |
-| `memory.search_feedback` / `memory.save_feedback` | memory:read / memory:write (side-effecting) | not_available (TS-E4-05) |
+| `memory.search_feedback` / `memory.save_feedback` | memory:read / memory:write (side-effecting) | built (TS-E4-05): see feedback_memory |
 | `shortlist.finalise` | shortlist:write (side-effecting) | not_available (UC-001 sourcing) |
 
 **Per-agent scopes (TS-E4-03, NFR-1).** Every MCP request names its agent (`X-Agent`) and run (`X-Run-Id`) next to the service token; an unknown or missing agent gets 403 before MCP. `AGENT_SCOPES` (`app/mcp/catalogue.py`) decides what each agent's session lists and may call:

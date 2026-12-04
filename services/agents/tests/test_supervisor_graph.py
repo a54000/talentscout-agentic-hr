@@ -62,6 +62,7 @@ def test_nodes_and_conditional_edges_match_the_lld():
         "escalate",
         "approval",
         "stop",
+        "remember",  # TS-E4-05: rejection reasons to feedback memory after the gate
     }
     edges = {(e.source, e.target, e.conditional) for e in g.edges}
     from_supervisor = {t for s, t, c in edges if s == "supervisor" and c}
@@ -70,7 +71,8 @@ def test_nodes_and_conditional_edges_match_the_lld():
     assert {
         ("replan", "supervisor", False),
         ("escalate", "approval", False),
-        ("approval", "__end__", False),
+        ("approval", "remember", False),
+        ("remember", "__end__", False),
         ("stop", "__end__", False),  # TS-E5-04: a hard limit ends the run, no approval
         ("__start__", "supervisor", False),
     } <= edges

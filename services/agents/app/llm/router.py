@@ -144,6 +144,7 @@ DEFAULT_PLANS: dict[str, list[str]] = {
     "audit.extract": ["local"],  # CV facts for the detail-accuracy check (TS-E7-01)
     "reply.classify": ["local"],
     "cv.embed": ["local"],  # CV chunks (TS-E2-02): local only, enforced in Router.embed
+    "memory.embed": ["local"],  # recruiter feedback notes (TS-E4-05): local only
 }
 
 

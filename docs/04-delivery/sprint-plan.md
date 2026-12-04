@@ -143,7 +143,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 
 | Story | Title | Points | Status |
 |---|---|---|---|
-| TS-E4-05 | Long-term feedback memory | 5 | To do |
+| TS-E4-05 | Long-term feedback memory | 5 | Done |
 | TS-E5-10 | DPDP compliance pack | 3 | Done |
 | TS-E8-03 | Verification batches, templates and drafting | 5 | Done |
 | TS-E8-04 | message.send tool (email) with approval token and rate limits | 5 | Done |

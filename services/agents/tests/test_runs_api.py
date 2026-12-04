@@ -18,10 +18,12 @@ class FakeTools:
         return [{"name": "requirement.get"}]
 
     def for_agent(self, agent, run_id=""):
-        assert agent == "requirement"
+        assert agent in ("requirement", "sourcing")
         return self
 
     def call(self, name, arguments):
+        if name == "memory.search_feedback":  # TS-E4-05
+            return {"roleFamily": "Other", "feedback": []}
         assert name == "requirement.get"
         return {"constraints": UC, "openQuestions": []}
 

@@ -36,7 +36,9 @@ export interface RunEvent {
     | "awaiting_approval"
     | "decision"
     | "status"
-    | "limit"; // TS-E5-04: a hard limit ended the run
+    | "limit" // TS-E5-04: a hard limit ended the run
+    | "memory" // TS-E4-05: feedback the Sourcing agent took into account
+    | "memory_saved"; // TS-E4-05: rejection reasons saved after the gate
   at: string;
   data: Record<string, unknown>;
 }

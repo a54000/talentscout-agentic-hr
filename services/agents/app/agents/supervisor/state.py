@@ -99,3 +99,4 @@ class RunState(TypedDict, total=False):
     tokens: int  # model tokens used so far (workers report `tokens`)
     limit: str | None  # why the run was stopped
     partial: dict[str, Any]
+    remembered: dict[str, int]  # TS-E4-05: rejection reasons saved to feedback memory after the gate

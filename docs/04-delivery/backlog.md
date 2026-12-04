@@ -631,7 +631,7 @@ Acceptance criteria:
 - Given the agent process is killed mid-run, when restarted, then the run resumes from the last checkpoint
 - Given a resumed run, then no tool call with the same idempotency key is executed twice
 
-### TS-E4-05: Long-term feedback memory  (5 pts, Sprint 7, To do, Jira TS-52)
+### TS-E4-05: Long-term feedback memory  (5 pts, Sprint 7, Done, Jira TS-52)
 
 *As a recruiter I want my rejection reasons remembered so that future searches avoid the same mistakes.*
 

@@ -3,10 +3,16 @@ no worker imports tool code. Workers not built yet stay stubs (graph.stub_worker
 
 The Requirement worker confirms the brief the run works to: it reads the requirement through
 `requirement.get` and reports how many mandatory skills and open client questions there are.
+
+TS-E4-05 (FR-MEM-2/3): the Sourcing worker starts its plan by reading the feedback recruiters gave
+on earlier, similar requirements (`memory.search_feedback`) and puts it in the trace; candidate
+search itself comes with the UC-001 sourcing stories. After the approval gate the supervisor saves
+each rejection reason the recruiter gave (`memory.save_feedback`, with the approval id).
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.agents.supervisor.state import MAX_TOOL_CALLS_PER_STEP, LimitExceeded
@@ -65,5 +71,66 @@ def requirement_worker(tools: Tools):
     return worker
 
 
+def sourcing_worker(tools: Tools):
+    def worker(state: dict[str, Any]) -> dict[str, Any]:
+        earlier = [
+            o for o in state.get("observations") or [] if o.get("agent") == "sourcing" and "memories" in o
+        ]
+        if earlier:  # a replan: the feedback was read at the first sourcing step and is in the trace
+            n = len(earlier[0]["memories"])
+            return {"summary": f"sourcing: {n} past feedback notes still apply; candidate search comes "
+                    "with the sourcing stories"}  # fmt: skip
+        session = step_session(tools, "sourcing", state)
+        try:
+            found = session.call("memory.search_feedback", {"requirementRef": state["requirement_ref"]})
+        except ToolCallFailed as exc:  # memory is advice: the plan goes on without it
+            return {"summary": f"sourcing: past feedback not available ({exc.code})", "memories": []}
+        notes = [{"text": n["text"], "score": n.get("score")} for n in found.get("feedback") or []]
+        family = found.get("roleFamily")
+        said = (
+            f"{len(notes)} past feedback notes for {family} roles taken into account"
+            if notes
+            else (f"no past feedback for {family} roles yet")
+        )
+        return {"summary": f"sourcing: {said}; candidate search comes with the sourcing stories",
+                "memories": notes, "roleFamily": family}  # fmt: skip
+
+    return worker
+
+
+REF = re.compile(r"^ats:\d+$")
+
+
+def remember_feedback(tools: Tools):
+    """After the gate: save every rejection reason of a shortlist decision (FR-MEM-2). One failure
+    does not stop the others; the run is already decided, so nothing here can change it."""
+
+    def remember(state: dict[str, Any]) -> dict[str, Any]:
+        decision = state.get("decision") or {}
+        if decision.get("kind") != "shortlist" or not decision.get("approvalId"):
+            return {"remembered": {"saved": 0, "failed": 0}}
+        rejects = [
+            d
+            for d in decision.get("decisions") or []
+            if d.get("decision") == "reject" and REF.match(str(d.get("item"))) and d.get("reason")
+        ]
+        run_id = state.get("run_id", "")
+        session = CountedTools(tools.for_agent("supervisor", run_id), max(len(rejects), 1), run_id,
+                               state.get("iterations", 0) + 1)  # fmt: skip
+        saved = failed = 0
+        for d in rejects:
+            try:
+                session.call("memory.save_feedback", {"approvalId": decision["approvalId"],
+                             "requirementRef": state["requirement_ref"], "candidateRef": d["item"],
+                             "text": d["reason"]})  # fmt: skip
+                saved += 1
+            except ToolCallFailed:
+                failed += 1
+        return {"remembered": {"saved": saved, "failed": failed}}
+
+    return remember
+
+
 def default_workers(tools: Tools) -> dict[str, Any]:
-    return {"requirement": requirement_worker(tools)}
+    return {"requirement": requirement_worker(tools), "sourcing": sourcing_worker(tools),
+            "remember": remember_feedback(tools)}  # fmt: skip

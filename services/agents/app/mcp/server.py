@@ -102,9 +102,33 @@ def build_server(
 class MongoBackend:
     """Reads TalentScout's MongoDB. Candidate documents never leave with `pii`."""
 
-    def __init__(self, db: Any, mailer: Any = None) -> None:
+    def __init__(self, db: Any, mailer: Any = None, embedder: Any = None, embed_model: str = "") -> None:
         self.db = db
         self.mailer = mailer
+        self.embedder, self.embed_model = embedder, embed_model
+
+    # TS-E4-05: feedback memory. The embedder is the router, which embeds with local routes only.
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        from app.memory.feedback import EMBED_TASK
+
+        if self.embedder is None:
+            raise RuntimeError("no embedder configured")
+        return self.embedder.embed(EMBED_TASK, texts, self.embed_model).vectors
+
+    def candidate_names(self, ref: str) -> tuple[str, ...]:
+        """Only to mask the name out of a feedback note; never returned by a tool."""
+        doc = self.db["candidates"].find_one({"externalRef": {"$eq": ref}}, {"pii.name": 1}) or {}
+        name = str((doc.get("pii") or {}).get("name") or "").strip()
+        return (name,) if name else ()
+
+    def save_feedback(self, note: dict[str, Any]) -> None:
+        self.db["feedback_memory"].replace_one({"_id": note["_id"]}, note, upsert=True)
+
+    def feedback(self, role_family: str | None, limit: int = 500) -> list[dict[str, Any]]:
+        query = {"roleFamily": {"$eq": role_family}} if role_family else {}
+        return list(
+            self.db["feedback_memory"].find(query, {"candidateRef": 0}).sort("createdAt", -1).limit(limit)
+        )
 
     # TS-E8-04: verification email. Addresses and text stay in MongoDB and the mail; never logged.
     def message(self, message_id: str) -> dict[str, Any] | None:
@@ -181,6 +205,32 @@ class MemoryBackend:
         self.opted_out: set[str] = set()
         self.outbox: list[dict[str, str]] = []
         self.mail_down = False
+        self.notes: dict[str, dict[str, Any]] = {}
+        self.embed_calls: list[list[str]] = []
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        """A tiny bag-of-words stand-in for the local model: similar words, similar vectors."""
+        import re as _re
+
+        self.embed_calls.append(list(texts))
+        vocab = ("eks", "kubernetes", "aws", "notice", "budget", "terraform", "java", "spring", "react",
+                 "hands-on", "architect", "cloud", "sales", "location")  # fmt: skip
+        out = []
+        for t in texts:
+            words = _re.findall(r"[a-z-]+", t.lower())
+            out.append([float(words.count(v)) for v in vocab] + [0.01])
+        return out
+
+    def candidate_names(self, ref: str) -> tuple[str, ...]:
+        name = ((self.candidates.get(ref) or {}).get("pii") or {}).get("name")
+        return (name,) if name else ()
+
+    def save_feedback(self, note: dict[str, Any]) -> None:
+        self.notes[note["_id"]] = dict(note)
+
+    def feedback(self, role_family: str | None, limit: int = 500) -> list[dict[str, Any]]:
+        rows = [n for n in self.notes.values() if role_family is None or n["roleFamily"] == role_family]
+        return [{k: v for k, v in n.items() if k != "candidateRef"} for n in rows][:limit]
 
     def message(self, message_id: str) -> dict[str, Any] | None:
         m = self.messages.get(message_id)
@@ -293,10 +343,12 @@ def main(argv: list[str] | None = None) -> None:  # pragma: no cover - process e
     settings = get_settings()
     db = MongoClient(settings.mongodb_uri, tz_aware=True)[settings.app_db]
     from app.audit.events import MongoAuditSink
+    from app.llm.router import router_from_settings
     from app.verification.mailer import SmtpMailer
 
     server = build_server(
-        MongoBackend(db, SmtpMailer()), MongoAuditSink(settings.mongodb_uri, settings.audit_db)
+        MongoBackend(db, SmtpMailer(), router_from_settings(), settings.embedding_model),
+        MongoAuditSink(settings.mongodb_uri, settings.audit_db),
     )
     if "--http" in (argv if argv is not None else sys.argv[1:]):
         import uvicorn
