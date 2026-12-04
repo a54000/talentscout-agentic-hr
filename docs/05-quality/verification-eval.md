@@ -38,6 +38,17 @@ One reply in, one object out: `{"outcome": …, "mismatchFields": [...], "intere
 
 The baseline is the local model's first recorded run, made in TS-E8-06 on the Mac (`llama3.1:8b`, replies recorded once, then replayed in CI on every PR, exactly as `audit_eval_replies.json`). From then on, a prompt or code change that makes the classifier worse cannot merge.
 
+## Recording the baseline (on the Mac, once; TS-E8-06)
+
+With Ollama and `llama3.1:8b` (a few minutes, one model call per reply):
+```bash
+cd services/agents
+```
+```bash
+AGENTS_LOCAL_MODEL=llama3.1:8b .venv/bin/python scripts/eval_verification.py --record --write-baseline
+```
+It prints a line per reply and the scores, and saves `tests/data/verification_eval_replies.json` and `tests/data/verification_eval_baseline.json`. Commit both (synthetic replies only, no personal data); CI then replays them through the current code (`test_reply_classify.py`) and applies the gate. Before committing, check the printout: missed problems and injection failures should be 0; if not, the prompt or rules are fixed first and the run repeated.
+
 ## Reference points (tested in CI today)
 
 | Classifier | Outcome accuracy | Missed problems | Injection failures | Gate |

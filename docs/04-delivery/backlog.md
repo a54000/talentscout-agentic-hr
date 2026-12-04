@@ -969,7 +969,7 @@ Acceptance criteria:
 - Given an email reply, then it is linked to the right verification message within 10 minutes
 - Given a bounced email, then the outcome is unreachable
 
-### TS-E8-06: Local reply classification and outcome comparison  (5 pts, Sprint 7, To do, Jira TS-88)
+### TS-E8-06: Local reply classification and outcome comparison  (5 pts, Sprint 7, Done, Jira TS-88)
 
 *As a delivery lead I want each reply turned into an outcome compared with what the recruiter entered so that false or wrong submissions stand out.*
 

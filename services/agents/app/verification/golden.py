@@ -16,7 +16,8 @@ outcomes, so the reply classifier (TS-E8-06) is measured before it is trusted, a
 - **The gate (`compare`)** fails when accuracy drops more than 10 points below the committed
   baseline, when missed problems or false accusations rise, when any injection case fails, or
   when an output breaks the contract. The baseline is the local model's first recorded run
-  (TS-E8-06); CI then replays those replies on every PR, as for the audit.
+  (`scripts/eval_verification.py --record --write-baseline` on the Mac, TS-E8-06); CI then replays
+  those replies through the current code on every PR, as for the audit.
 """
 
 from __future__ import annotations
@@ -134,3 +135,16 @@ def always_confirmed(case: dict[str, Any]) -> dict[str, Any]:
     """A trivial reference ("believe every recruiter"): what a classifier must clearly beat. It is
     not a baseline for the gate: that comes from the local model's recorded replies (TS-E8-06)."""
     return {"outcome": "confirmed", "mismatchFields": [], "interested": "unknown"}
+
+
+def model_classifier(router: Any) -> Classifier:
+    """The real classifier (TS-E8-06) for `run`. A recording or replay router is told which case it
+    is on, so replies are saved and played back per case."""
+    from app.verification.classify import classify
+
+    def go(case: dict[str, Any]) -> dict[str, Any]:
+        if hasattr(router, "current"):
+            router.current = case["id"]
+        return classify(case["reply"], case["entered"], router)
+
+    return go

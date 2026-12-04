@@ -129,6 +129,17 @@ def draft(
     return {"subject": TEMPLATE["subject"].format(**values), "body": TEMPLATE["body"].format(**values)}
 
 
+def entered(sub: dict[str, Any], req: dict[str, Any]) -> dict[str, Any]:
+    """The recruiter's entries the email shows the candidate (no contact details)."""
+    num = lambda v: v if isinstance(v, int | float) and not isinstance(v, bool) else None  # noqa: E731
+    return {
+        "role": req.get("title") or sub.get("roleName"), "client": req.get("client"),
+        "ctcLpa": num(sub.get("currentCtcLpa")), "ectcLpa": num(sub.get("expectedCtcLpa")),
+        "noticeDays": None if sub.get("servingNotice") else num(sub.get("noticeDays")),
+        "servingNotice": bool(sub.get("servingNotice")),
+    }  # fmt: skip
+
+
 def build_batch(
     store: VerificationStore,
     week_start: date,
@@ -174,6 +185,7 @@ def build_batch(
             "requirementRef": ref, "ownerKey": audit.get("ownerKey"), "reason": why, "channel": "email",
             "to": str(sub["pii"]["email"]).strip().lower(), **text,
             "templateVersion": TEMPLATE["version"], "status": "draft",
+            "entered": entered(sub, requirements[ref]),  # TS-E8-06: what the reply is compared with
         })  # fmt: skip
     batch = {
         "_id": batch_id, "weekStart": week_start.isoformat(), "status": "draft", "createdBy": created_by,
