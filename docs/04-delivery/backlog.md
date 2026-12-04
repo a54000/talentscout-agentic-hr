@@ -1046,7 +1046,7 @@ Traces to: FR-PIT-5
 Acceptance criteria:
 - Given a drive brief, then the summary shows available counts by skill, experience band, location and notice period
 
-### TS-E9-04: Anonymisation leak test  (2 pts, Sprint 9, To do, Jira TS-94)
+### TS-E9-04: Anonymisation leak test  (2 pts, Sprint 9, Done, Jira TS-94)
 
 *As a privacy owner I want every pitch export scanned for identifiers so that no candidate is exposed by mistake.*
 
