@@ -103,6 +103,20 @@ class MongoVerificationStore:
     def mark_message(self, message_id: str, fields: dict[str, Any]) -> None:
         self.db["verification_messages"].update_one({"_id": {"$eq": message_id}}, {"$set": fields})
 
+    # TS-E8-06: classification
+    def pending_replies(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = self.db["verification_replies"].find({"classification": "pending"}).sort("receivedAt", 1)
+        return list(rows.limit(limit))
+
+    def save_classification(self, reply_id: str, message_id: str, result: dict[str, Any]) -> None:
+        self.db["verification_replies"].update_one(
+            {"_id": {"$eq": reply_id}}, {"$set": {"classification": "done", "result": result}}
+        )
+        self.db["verification_messages"].update_one(
+            {"_id": {"$eq": message_id}},
+            {"$set": {"outcome": result["outcome"], "toLead": result["toLead"], "replyId": reply_id}},
+        )
+
     def add_opt_out(self, record: dict[str, Any]) -> bool:
         from pymongo.errors import DuplicateKeyError
 
@@ -202,6 +216,16 @@ class MemoryVerificationStore:
 
     def mark_message(self, message_id, fields) -> None:
         self.msgs[message_id].update(fields)
+
+    def pending_replies(self, limit=50):
+        rows = [dict(r) for r in self.replies.values() if r.get("classification") == "pending"]
+        return sorted(rows, key=lambda r: r["receivedAt"])[:limit]
+
+    def save_classification(self, reply_id, message_id, result) -> None:
+        self.replies[reply_id].update({"classification": "done", "result": dict(result)})
+        self.msgs[message_id].update(
+            {"outcome": result["outcome"], "toLead": result["toLead"], "replyId": reply_id}
+        )
 
     def add_opt_out(self, record) -> bool:
         if record["_id"] in self._opted_out:

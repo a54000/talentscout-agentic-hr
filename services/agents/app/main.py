@@ -413,7 +413,7 @@ def unsubscribe(body: UnsubscribeBody) -> dict[str, Any]:
 
 def _dispatch_loop() -> None:
     """TS-E8-04/05: every few minutes (AGENTS_MAIL_DISPATCH_SECONDS), send what the rate limits held
-    back, then read the mailbox for replies and bounces."""
+    back, then read the mailbox for replies and bounces, then classify new replies (local model)."""
     import os
     import time
 
@@ -432,6 +432,16 @@ def _dispatch_loop() -> None:
             poll_inbox(get_verification_store(), _mailer(), get_audit_sink(), ImapInbox())
         except Exception:  # filing is idempotent: a mail seen again changes nothing
             log.exception("verification inbox round failed")
+        try:  # TS-E8-06: replies filed as pending are read by the local model and compared
+            from app.audit.events import Audit, new_run_id
+            from app.verification.classify import classify_pending
+
+            audit = Audit(get_audit_sink(), new_run_id(), "agent:verification")
+            counts = classify_pending(get_verification_store(), get_router(), audit)
+            if counts:
+                log.info("verification replies classified: %s", counts)  # counts only
+        except Exception:  # a reply that failed stays pending for the next round
+            log.exception("verification classification round failed")
 
 
 # --- DPDP erasure (TS-E5-10) -------------------------------------------------------------------------

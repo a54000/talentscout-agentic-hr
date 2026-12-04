@@ -208,3 +208,14 @@ def test_mongo_store_reads_the_week_and_keeps_batches_messages_and_approvals():
         assert [b["_id"] for b in st.recent_batches()] == [batch["_id"]]
     finally:
         client.drop_database(name)
+
+
+def test_each_message_keeps_the_entries_it_shows_for_the_reply_comparison():
+    s = store([sub(1), sub(2, servingNotice=True)], flagged={"ats:1", "ats:2"})
+    b = build_batch(s, MONDAY, "lead", LIVE)
+    entered = {m["submissionRef"]: m["entered"] for m in s.messages(b["_id"])}
+    req = REQ["ats:7"]
+    assert entered["ats:1"] == {"role": req.get("title"), "client": req.get("client"), "ctcLpa": 38,
+                                "ectcLpa": 46, "noticeDays": 30, "servingNotice": False}  # fmt: skip
+    assert entered["ats:2"]["noticeDays"] is None and entered["ats:2"]["servingNotice"] is True
+    assert "@" not in str(entered)
