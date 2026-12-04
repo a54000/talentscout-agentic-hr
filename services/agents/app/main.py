@@ -316,6 +316,82 @@ def pitch_search(body: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=status, detail=exc.code) from None
 
 
+def get_pitch_store() -> Any:
+    from pymongo import MongoClient
+
+    from app.pitch.pack import MongoPitchStore
+
+    s = get_settings()
+    if not s.mongodb_uri:
+        raise HTTPException(status_code=503, detail="store not configured")
+    return MongoPitchStore(MongoClient(s.mongodb_uri, tz_aware=True)[s.app_db])
+
+
+class PackBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=2, max_length=120)
+    candidateRefs: list[str] = Field(min_length=1, max_length=50)
+    skills: list[str] = Field(default_factory=list, max_length=10)
+    createdBy: str = Field(min_length=1, max_length=120)
+
+
+class PackDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    by: str = Field(min_length=1, max_length=120)
+    approvalId: str | None = Field(default=None, pattern=r"^apr_[0-9a-f]{32}$")
+
+
+_PACK_STATUS = {"not_found": 404, "source_missing": 422, "approval_required": 409,
+                "approval_mismatch": 409, "not_draft": 409, "changed": 409}  # fmt: skip
+
+
+def _pack_call(fn: Any, *args: Any) -> dict[str, Any]:
+    from app.pitch.leak import ExportBlocked
+    from app.pitch.pack import PackError
+
+    try:
+        return fn(get_pitch_store(), *args)
+    except PackError as exc:
+        raise HTTPException(status_code=_PACK_STATUS.get(exc.code, 409), detail=exc.code) from None
+    except ExportBlocked as exc:  # kinds and counts only, never the values
+        kinds = sorted({f.kind for f in exc.findings})
+        raise HTTPException(status_code=422, detail={"code": "export_blocked", "kinds": kinds}) from None
+
+
+@app.post("/v1/pitches/packs", dependencies=[Depends(require_service_token)], status_code=201)
+def create_pack(body: PackBody) -> dict[str, Any]:
+    """TS-E9-02 (FR-PIT-3): a draft anonymised pack from chosen candidates."""
+    from app.pitch.pack import build_pack
+
+    return _pack_call(build_pack, body.candidateRefs, body.title, body.createdBy, body.skills)
+
+
+@app.get("/v1/pitches/packs/{pack_id}", dependencies=[Depends(require_service_token)])
+def get_pack(pack_id: str) -> dict[str, Any]:
+    from app.pitch.pack import public
+
+    pack = get_pitch_store().pack(pack_id)
+    if pack is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return public(pack)
+
+
+@app.post("/v1/pitches/packs/{pack_id}/approve", dependencies=[Depends(require_service_token)])
+def approve_pack(pack_id: str, body: PackDecision) -> dict[str, Any]:
+    from app.pitch.pack import approve_pack as approve
+
+    return _pack_call(approve, pack_id, body.by)
+
+
+@app.post("/v1/pitches/packs/{pack_id}/export", dependencies=[Depends(require_service_token)])
+def export_pack(pack_id: str, body: PackDecision) -> dict[str, Any]:
+    """TS-E9-02 (FR-PIT-4): only with the pack's approval; leak-tested again and logged."""
+    from app.pitch.pack import export_pack as export
+
+    audit = Audit(get_audit_sink(), new_run_id(), f"user:{body.by}")
+    return _pack_call(export, pack_id, body.approvalId, body.by, audit)
+
+
 @app.get("/v1/runs", dependencies=[Depends(require_service_token)])
 def list_supervisor_runs(
     status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed|stopped_limit)$"),
