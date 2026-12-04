@@ -536,6 +536,18 @@ How matching works:
 
 Tests: `tests/test_pitch_leak.py` covers 18 kinds of leak, a clean 200-profile pack with zero hits, and a check that the scan's own output holds no identifier.
 
+## 7c. Anonymised pitch pack (TS-E9-02, FR-PIT-3, FR-PIT-4, BR-5)
+
+`services/agents/app/pitch/pack.py`; API `POST /v1/pitches/packs`, `GET /v1/pitches/packs/{id}`, `POST .../approve`, `POST .../export` (service token).
+
+- **Profile fields.** `profileId` (`P01`...), `role`, `years` (whole years), `skills` (the brief's first, at most 8, each with a CV `evidence` quote or none), `noticeBand`, `ctcBand` (5 LPA bands; 10 LPA from 50), `location`. Nothing else: no name, phone, email, employer, CV file, record reference or photo. Candidate refs stay in `pitch_packs` and are never returned.
+- **Clean by construction.** Evidence comes from masked CV chunks. Job-history lines (a year or "Present") are never used, as they name employers. Each quote, and then each profile, is leak-tested (§7b): a quote with a hit is skipped, any other field with a hit is emptied.
+- **Approval.** `approve_pack` records an approval (`kind: pitch_pack`) holding the SHA-256 of the profiles.
+- **Export.** Refused without that approval (`approval_required`), for another pack (`approval_mismatch`), after a change (`changed`) or when a candidate was erased (`source_missing`). Then `check_export` runs again: a hit sets the pack `blocked` and is audited. A success is written to `pitch_exports` (who, when, approval, profile count, hash) and audited as an `observation`; never the content.
+- **Erasure.** `pitch_packs` naming an erased candidate are deleted with it (`ERASE`).
+
+Tests: `tests/test_pitch_pack.py`.
+
 ## 8. Guardrails (Sprint 5, outline)
 Input: PII masking (Presidio-style regex plus a name list), injection heuristics, untrusted-content delimiters. Output: schema validation, evidence verification, protected-attribute filter, toxicity filter. Action: scope check, approval token check, rate and loop limits.
 

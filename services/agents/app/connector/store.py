@@ -187,7 +187,8 @@ class MongoStore:
     ERASE = (("candidates", "externalRef"), ("resume_chunks", "candidateRef"),
              ("submission_audits", "submissionRef"), ("audit_decisions", "submissionRef"),
              ("feedback_memory", "candidateRef"), ("verification_messages", "submissionRef"),
-             ("verification_replies", "submissionRef"))  # fmt: skip
+             ("verification_replies", "submissionRef"),
+             ("pitch_packs", "candidateRefs"))  # fmt: skip  # TS-E9-02: a pack naming the candidate
 
     def erase_candidate(self, ref: str) -> dict[str, int]:
         return {

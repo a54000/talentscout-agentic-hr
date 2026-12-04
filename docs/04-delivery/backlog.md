@@ -1027,7 +1027,7 @@ Acceptance criteria:
 - Given equal fit, then candidates with a recent confirmed verification and a clean audit rank first
 - Given a brief the pool can't fill, then the run escalates with options instead of padding
 
-### TS-E9-02: Anonymised pitch pack export  (5 pts, Sprint 9, To do, Jira TS-92)
+### TS-E9-02: Anonymised pitch pack export  (5 pts, Sprint 9, Done, Jira TS-92)
 
 *As a business development lead I want an anonymised pitch pack so that I can share our talent with a client without exposing candidates.*
 
