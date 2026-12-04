@@ -1037,7 +1037,7 @@ Acceptance criteria:
 - Given a pack, then each profile has role, years, skills with evidence, notice band, CTC band and location, and no name, phone, email, employer or photo
 - Given an export, then it needs approval and is logged
 
-### TS-E9-03: Hiring-drive pool summary  (3 pts, Sprint 9, To do, Jira TS-93)
+### TS-E9-03: Hiring-drive pool summary  (3 pts, Sprint 9, Done, Jira TS-93)
 
 *As a delivery lead planning a drive I want counts by skill, experience band, location and notice so that I can promise realistic numbers.*
 

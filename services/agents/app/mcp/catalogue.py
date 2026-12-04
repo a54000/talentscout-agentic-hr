@@ -21,6 +21,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.pitch.drive import DriveBrief
 from app.pitch.search import PitchBrief
 
 REF = r"^ats:\d+$"
@@ -61,6 +62,8 @@ class Backend(Protocol):
     ) -> dict[str, Any]: ...
     # TS-E9-01: {ref: {verification, verifiedAt, auditStatus}} for trust ranking; never contact details
     def trust_signals(self, refs: list[str]) -> dict[str, dict[str, Any]]: ...
+    # TS-E9-03: the search pool's filter fields (no contact details), for counts only
+    def pool(self) -> list[dict[str, Any]]: ...
 
 
 class ToolError(Exception):
@@ -372,6 +375,13 @@ def _pitch_search(b: Backend, a: Any) -> dict[str, Any]:
     return search_pitch(b, a)
 
 
+def _drive_summary(b: Backend, a: Any) -> dict[str, Any]:
+    """TS-E9-03 (FR-PIT-5): counts of available candidates for a hiring drive; never a candidate."""
+    from app.pitch.drive import summarise
+
+    return summarise(b.pool(), a)
+
+
 def _memory_search(b: Backend, a: FeedbackSearchIn) -> dict[str, Any]:
     """TS-E4-05 (FR-MEM-3): feedback from earlier requirements of the same role family, closest
     first. Never embeddings, never candidate refs."""
@@ -463,6 +473,13 @@ CATALOGUE: tuple[Tool, ...] = (
         PitchBrief,
         "candidates:read",
         _pitch_search,
+    ),
+    Tool(
+        "pitch.drive_summary",
+        "Counts of available candidates for a hiring drive by skill, experience, location and notice.",
+        DriveBrief,
+        "candidates:read",
+        _drive_summary,
     ),
     Tool(
         "candidates.funnel",

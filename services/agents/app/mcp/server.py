@@ -134,6 +134,11 @@ class MongoBackend:
         store = MongoSearchStore(self.db, self.embed_model)
         return search(store, embed, requirement, query, limit, mode, strategies=strategies or ())  # type: ignore[arg-type]
 
+    def pool(self) -> list[dict[str, Any]]:
+        from app.search.hybrid import MongoSearchStore
+
+        return MongoSearchStore(self.db, self.embed_model).pool()
+
     def trust_signals(self, refs: list[str]) -> dict[str, dict[str, Any]]:
         """TS-E9-01: the latest audit status and the latest confirmed verification per candidate."""
         out: dict[str, dict[str, Any]] = {r: {} for r in refs}
@@ -274,6 +279,11 @@ class MemoryBackend:
 
         store = MemorySearchStore(list(self.candidates.values()), self.chunks)
         return search(store, self.embed, requirement, query, limit, mode, strategies=strategies or ())  # type: ignore[arg-type]
+
+    def pool(self) -> list[dict[str, Any]]:
+        from app.search.hybrid import MemorySearchStore
+
+        return MemorySearchStore(list(self.candidates.values()), self.chunks).pool()
 
     def trust_signals(self, refs: list[str]) -> dict[str, dict[str, Any]]:
         out: dict[str, dict[str, Any]] = {}

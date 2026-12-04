@@ -180,7 +180,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E6-02 | Parallel screening fan-out | 3 | Done |
 | TS-E9-01 | Pitch brief and trust-ranked pool search | 3 | Done |
 | TS-E9-02 | Anonymised pitch pack export | 5 | Done |
-| TS-E9-03 | Hiring-drive pool summary | 3 | To do |
+| TS-E9-03 | Hiring-drive pool summary | 3 | Done |
 | TS-E9-04 | Anonymisation leak test | 2 | Done |
 
 ## Sprint 10 - Dashboard, performance and pilot
