@@ -12,7 +12,7 @@ import pytest
 from app.mcp import catalogue
 from app.mcp.server import MemoryBackend
 from app.search import hybrid
-from app.search.hybrid import Limits, MemorySearchStore, eligibility, prefilter, rrf, search
+from app.search.hybrid import Limits, MemorySearchStore, eligibility, rrf, search
 
 TODAY = date(2026, 12, 4)
 REQ = {
@@ -90,7 +90,7 @@ def test_a_missing_value_is_not_a_violation_but_is_reported():
     assert by_ref["ats:5"]["unknown"] == ["notice"]
     assert by_ref["ats:1"]["unknown"] == []
     ok, unknown = eligibility(cand(9, expectedCtcLpa=None), Limits.from_requirement(REQ), TODAY)
-    assert ok and unknown == ["ctc"]
+    assert ok and unknown == ["budget"]
 
 
 def test_serving_notice_counts_by_last_working_day():
@@ -135,13 +135,19 @@ def test_no_eligible_candidate_means_no_search_at_all():
     assert out["results"] == [] and store.calls == []
 
 
-def test_the_prefilter_only_removes_certain_violations():
-    q = prefilter(Limits.from_requirement(REQ))
-    assert {"isDuplicate": {"$ne": True}} in q["$and"]
-    assert {"$or": [{"expectedCtcLpa": {"$lte": 45}}, {"expectedCtcLpa": None}]} in q["$and"]
-    assert prefilter(Limits.from_requirement({"constraints": {}})) == {
-        "$and": [{"isDuplicate": {"$ne": True}}]
-    }
+def test_the_funnel_counts_each_stage_in_order_and_skills_last():
+    funnel = run()["funnel"]
+    # pool 7 (no duplicate) -> experience drops ats:6 -> budget ats:2 -> notice ats:3 -> location ats:4
+    assert funnel == {"pool": 7, "experience": 6, "budget": 5, "notice": 4, "location": 3, "skills": 3}
+
+
+def test_when_the_local_model_is_down_keyword_search_still_answers():
+    def down(texts):
+        raise ConnectionError("ollama")
+
+    out = search(MemorySearchStore(POOL, CHUNKS), down, REQ, "EKS Terraform", 10, "hybrid", TODAY)
+    assert out["vectorUnavailable"] is True and out["mode"] == "keyword"
+    assert [r["candidateRef"] for r in out["results"]] == ["ats:1"]
 
 
 def test_the_tool_returns_evidence_never_contact_details():

@@ -99,4 +99,5 @@ class RunState(TypedDict, total=False):
     tokens: int  # model tokens used so far (workers report `tokens`)
     limit: str | None  # why the run was stopped
     partial: dict[str, Any]
+    candidates: list[dict[str, Any]]  # TS-E2-05: found by sourcing, with masked CV evidence (state only)
     remembered: dict[str, int]  # TS-E4-05: rejection reasons saved to feedback memory after the gate

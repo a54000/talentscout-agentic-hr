@@ -975,7 +975,7 @@
         "Given an analysed requirement, when the agent runs, then it issues at most 5 tool calls and returns candidates with retrieved evidence",
         "Given the UC-001 dataset, when the agent searches, then it reports funnel counts per stage (experience, skills, budget, notice)"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-40"
     },

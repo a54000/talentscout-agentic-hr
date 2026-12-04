@@ -490,7 +490,7 @@ Acceptance criteria:
 - Given a query and filters, when searched, then results honour notice and CTC filters
 - Given 50k profiles, when searched, then p95 latency is under 1 s locally
 
-### TS-E2-05: Sourcing agent with tool calling  (5 pts, Sprint 8, To do, Jira TS-40)
+### TS-E2-05: Sourcing agent with tool calling  (5 pts, Sprint 8, Done, Jira TS-40)
 
 *As a recruiter I want an agent to formulate searches from the requirement so that I do not write boolean strings.*
 
