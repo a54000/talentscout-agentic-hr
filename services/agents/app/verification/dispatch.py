@@ -12,6 +12,7 @@ approval, the opt-outs, the rate limits and the idempotency key for every messag
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.mcp.client import ToolCallFailed, ToolsUnavailable
@@ -62,9 +63,47 @@ def dispatch_pending(store: Any, tools: Any, mailer: Any = None) -> int:
         from app.verification.optout import retry_confirmations
 
         retry_confirmations(store, mailer)
+    follow_up_round(store, tools)
     rounds = 0
     for batch in store.recent_batches(50):
         if batch.get("status") == "approved":
             dispatch_batch(store, tools, batch["_id"])
             rounds += 1
     return rounds
+
+
+# --- TS-E8-07 (FR-VER-10): one follow-up after 72 h without a reply, then no_response ---------------
+WAIT = timedelta(hours=72)
+
+
+def follow_up_round(store: Any, tools: Any, now: datetime | None = None) -> dict[str, int]:
+    """Send the one reminder to every candidate who has not answered 72 h after the email, and mark
+    `no_response` 72 h after the reminder. A reply at any point stops both (the message is then
+    `replied`). Sending goes through `message.send` (kind `followup`), which checks the batch
+    approval, opt-outs and rate limits, and never sends a second reminder."""
+    now = now or datetime.now(UTC)
+    counts = {"followUps": 0, "queued": 0, "noResponse": 0}
+    session = None
+    for m in store.awaiting_follow_up(now - WAIT):
+        batch = store.batch(m["batchId"]) or {}
+        if not batch.get("approvalId"):
+            continue
+        session = session or tools.for_agent("supervisor", "verify:follow-up")
+        try:
+            args = {"approvalId": batch["approvalId"], "messageId": m["_id"],
+                    "idempotencyKey": f"{m['_id']}:followup", "kind": "followup"}  # fmt: skip
+            session.call("message.send", args)
+            counts["followUps"] += 1
+        except ToolCallFailed as exc:
+            counts["queued"] += 1
+            if exc.code in STOP:
+                break
+        except ToolsUnavailable:
+            counts["queued"] += 1
+            break
+    for m in store.awaiting_answer_after_follow_up(now - WAIT):
+        store.mark_message(m["_id"], {"outcome": "no_response", "toLead": False, "outcomeAt": now})
+        counts["noResponse"] += 1
+    if any(counts.values()):
+        log.info("verification follow-ups: %s", counts)
+    return counts

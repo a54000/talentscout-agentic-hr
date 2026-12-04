@@ -31,6 +31,43 @@ export interface Batch {
   messages?: BatchMessage[];
 }
 
+/** TS-E8-07: one outcome for the lead: the email, the reply and the recruiter's entry side by side. */
+export interface VerificationResult {
+  messageId: string;
+  batchId: string;
+  submissionRef: string;
+  requirementRef: string | null;
+  ownerKey: string | null;
+  reason: string;
+  outcome: string;
+  toLead: boolean;
+  to: string;
+  subject: string;
+  body: string;
+  entered: Record<string, unknown>;
+  sentAt: string | null;
+  followUpSentAt: string | null;
+  reply: {
+    receivedAt: string;
+    text: string;
+    fromCandidate: boolean;
+    mismatches: {
+      field: string;
+      entered: number;
+      said: number;
+      quote: string;
+    }[];
+    interested: string | null;
+    confidence: string | null;
+  } | null;
+  decision: {
+    decision: string;
+    reason: string;
+    decidedBy: string;
+    at: string;
+  } | null;
+}
+
 export interface VerificationClient {
   create(
     weekStart: string,
@@ -40,6 +77,19 @@ export interface VerificationClient {
   list(): Promise<Batch[]>;
   get(batchId: string): Promise<Batch | null>;
   approve(batchId: string, decidedBy: string): Promise<Batch>;
+  /** TS-E8-07: outcomes (all = every outcome, otherwise those for the lead). */
+  results?(all: boolean): Promise<VerificationResult[]>;
+  decide?(
+    messageId: string,
+    decision: "issue_confirmed" | "no_issue",
+    reason: string,
+    decidedBy: string,
+  ): Promise<{
+    decision: string;
+    reason: string;
+    decidedBy: string;
+    at: string;
+  }>;
   /** TS-E8-09: the candidate's unsubscribe link. null = the link is not recognised. */
   unsubscribe?(
     messageId: string,
@@ -122,6 +172,29 @@ export class HttpVerificationClient implements VerificationClient {
       `/v1/verification/batches/${encodeURIComponent(batchId)}/approve`,
       { method: "POST", body: JSON.stringify({ decidedBy }) },
     );
+  }
+  async results(all: boolean) {
+    return (
+      await this.call<{ items: VerificationResult[] }>(
+        `/v1/verification/results${all ? "?all=true" : ""}`,
+      )
+    ).items;
+  }
+  decide(
+    messageId: string,
+    decision: "issue_confirmed" | "no_issue",
+    reason: string,
+    decidedBy: string,
+  ) {
+    return this.call<{
+      decision: string;
+      reason: string;
+      decidedBy: string;
+      at: string;
+    }>(`/v1/verification/messages/${encodeURIComponent(messageId)}/decision`, {
+      method: "POST",
+      body: JSON.stringify({ decision, reason, decidedBy }),
+    });
   }
   async unsubscribe(messageId: string, token: string) {
     try {

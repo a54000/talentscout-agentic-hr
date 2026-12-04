@@ -8,12 +8,31 @@ import {
   requireRecentAuth,
   requireRole,
 } from "../middleware/auth.js";
-import type { Batch, VerificationClient } from "../verification/client.js";
+import type {
+  Batch,
+  VerificationClient,
+  VerificationResult,
+} from "../verification/client.js";
 
 const BatchParam = z.object({
   batchId: z.string().regex(/^vb_\d{8}_[0-9a-f]{8}$/, "unknown batch"),
 });
 const CreateBody = z.object({ weekStart: z.iso.date() }).strict();
+const MessageParam = z.object({
+  messageId: z.string().regex(/^vm_[0-9a-f]{16}$/, "unknown message"),
+});
+const DecisionBody = z
+  .object({
+    decision: z.enum(["issue_confirmed", "no_issue"]),
+    reason: z
+      .string()
+      .trim()
+      .min(10, "Give a reason of at least 10 characters")
+      .max(1000),
+  })
+  .strict();
+const messageNotFound = () =>
+  Object.assign(new Error("Message not found"), { status: 404 });
 const notFound = () =>
   Object.assign(new Error("Batch not found"), { status: 404 });
 
@@ -86,6 +105,35 @@ export function verificationRouter(
       res.json(done);
     },
   );
+
+  // TS-E8-07 (FR-VER-11, BR-11): outcomes for the lead, side by side, and the lead's decision.
+  // A lead sees only their clients' requirements. Recording a decision changes nothing else.
+  const inScope = (refs: string[] | null, r: VerificationResult) =>
+    refs === null ||
+    (r.requirementRef !== null && refs.includes(r.requirementRef));
+
+  router.get("/results", async (req, res) => {
+    const all = req.query.all === "true";
+    const refs = await scope(req.user!);
+    const items = client.results ? await client.results(all) : [];
+    res.json({ items: items.filter((r) => inScope(refs, r)) });
+  });
+
+  router.post("/messages/:messageId/decision", async (req, res) => {
+    const { messageId } = MessageParam.parse(req.params);
+    const { decision, reason } = DecisionBody.parse(req.body);
+    if (!client.results || !client.decide) throw messageNotFound();
+    const found = (await client.results(true)).find(
+      (r) => r.messageId === messageId,
+    );
+    if (!found || !inScope(await scope(req.user!), found)) throw messageNotFound();
+    const done = await client.decide(messageId, decision, reason, req.user!.id);
+    req.log?.info(
+      { message: messageId, by: req.user!.id, decision },
+      "verification decision recorded",
+    );
+    res.json(done);
+  });
 
   return router;
 }

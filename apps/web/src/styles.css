@@ -89,3 +89,7 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; margin-bottom
 /* TS-E8-03: verification batches */
 .batch-messages { padding-left: 1.4rem; }
 .email-body { white-space: pre-wrap; background: var(--bg); padding: 8px 12px; border-radius: 6px; }
+/* TS-E8-07: verification results, the entry and the reply side by side */
+.side-by-side { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px) { .side-by-side { grid-template-columns: 1fr; } }
+.verify-results > li { border-top: 1px solid var(--border, #ddd); padding: 12px 0; }

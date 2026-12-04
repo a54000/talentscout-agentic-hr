@@ -103,6 +103,27 @@ class MongoVerificationStore:
     def mark_message(self, message_id: str, fields: dict[str, Any]) -> None:
         self.db["verification_messages"].update_one({"_id": {"$eq": message_id}}, {"$set": fields})
 
+    # TS-E8-07: results for the lead
+    def messages_with_outcome(self, to_lead_only: bool, limit: int) -> list[dict[str, Any]]:
+        query: dict[str, Any] = {"outcome": {"$exists": True}}
+        if to_lead_only:
+            query["toLead"] = True
+        return list(self.db["verification_messages"].find(query).sort("_id", -1).limit(limit))
+
+    def reply(self, reply_id: str) -> dict[str, Any] | None:
+        return self.db["verification_replies"].find_one({"_id": {"$eq": reply_id}})
+
+    # TS-E8-07: follow-ups
+    def awaiting_follow_up(self, sent_before: datetime) -> list[dict[str, Any]]:
+        query = {"status": "sent", "sentAt": {"$lte": sent_before},
+                 "$or": [{"followUp": {"$exists": False}}, {"followUp.status": "queued"}]}  # fmt: skip
+        return list(self.db["verification_messages"].find(query, {"_id": 1, "batchId": 1}).limit(200))
+
+    def awaiting_answer_after_follow_up(self, followed_up_before: datetime) -> list[dict[str, Any]]:
+        query = {"status": "sent", "followUp.status": "sent", "followUp.sentAt": {"$lte": followed_up_before},
+                 "outcome": {"$exists": False}}  # fmt: skip
+        return list(self.db["verification_messages"].find(query, {"_id": 1}).limit(500))
+
     # TS-E8-06: classification
     def pending_replies(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = self.db["verification_replies"].find({"classification": "pending"}).sort("receivedAt", 1)
@@ -216,6 +237,26 @@ class MemoryVerificationStore:
 
     def mark_message(self, message_id, fields) -> None:
         self.msgs[message_id].update(fields)
+
+    def messages_with_outcome(self, to_lead_only, limit):
+        rows = [
+            dict(m) for m in self.msgs.values() if m.get("outcome") and (m.get("toLead") or not to_lead_only)
+        ]
+        return sorted(rows, key=lambda m: m["_id"], reverse=True)[:limit]
+
+    def reply(self, reply_id):
+        r = self.replies.get(reply_id)
+        return dict(r) if r else None
+
+    def awaiting_follow_up(self, sent_before):
+        return [dict(m) for k, m in sorted(self.msgs.items())
+                if m.get("status") == "sent" and m.get("sentAt") and m["sentAt"] <= sent_before
+                and (m.get("followUp") or {}).get("status") in (None, "queued")]  # fmt: skip
+
+    def awaiting_answer_after_follow_up(self, followed_up_before):
+        return [dict(m) for k, m in sorted(self.msgs.items())
+                if m.get("status") == "sent" and (m.get("followUp") or {}).get("status") == "sent"
+                and m["followUp"]["sentAt"] <= followed_up_before and "outcome" not in m]  # fmt: skip
 
     def pending_replies(self, limit=50):
         rows = [dict(r) for r in self.replies.values() if r.get("classification") == "pending"]

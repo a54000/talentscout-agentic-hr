@@ -353,6 +353,37 @@ def get_verification_batch(batch_id: str) -> dict[str, Any]:
     return {**_public_batch(batch), "messages": messages}
 
 
+@app.get("/v1/verification/results", dependencies=[Depends(require_service_token)])
+def verification_results(all: bool = False, limit: int = 200) -> dict[str, Any]:
+    """TS-E8-07: outcomes for the lead (all=true: every outcome). The API filters by the lead's clients."""
+    from app.verification.results import list_results
+
+    return {
+        "items": list_results(get_verification_store(), to_lead_only=not all, limit=max(1, min(limit, 500)))
+    }
+
+
+class DecisionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: str = Field(pattern=r"^(issue_confirmed|no_issue)$")
+    reason: str = Field(min_length=10, max_length=1000)
+    decidedBy: str = Field(min_length=1, max_length=64)
+
+
+@app.post("/v1/verification/messages/{message_id}/decision", dependencies=[Depends(require_service_token)])
+def verification_decision(message_id: str, body: DecisionBody) -> dict[str, Any]:
+    """TS-E8-07: the lead's decision with a reason. Records it and nothing else (BR-11)."""
+    from app.verification.results import ResultError, record_decision
+
+    try:
+        return record_decision(get_verification_store(), message_id, body.decision, body.reason,
+                               body.decidedBy, get_audit_sink())  # fmt: skip
+    except LookupError:
+        raise HTTPException(status_code=404, detail="message not found") from None
+    except ResultError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+
+
 class ApproveBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decidedBy: str = Field(min_length=1, max_length=64)

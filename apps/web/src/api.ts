@@ -142,6 +142,26 @@ export interface VerificationBatch {
   messages?: { messageId: string; submissionRef: string; reason: "flagged" | "sample"; to: string; subject: string; body: string; status: string }[];
 }
 
+/** TS-E8-07: one verification outcome: the email, the reply and the recruiter's entry side by side. */
+export interface VerificationResult {
+  messageId: string;
+  batchId: string;
+  submissionRef: string;
+  requirementRef: string | null;
+  ownerKey: string | null;
+  reason: string;
+  outcome: string;
+  toLead: boolean;
+  to: string;
+  subject: string;
+  body: string;
+  entered: { role?: string | null; client?: string | null; ctcLpa?: number | null; ectcLpa?: number | null; noticeDays?: number | null; servingNotice?: boolean };
+  sentAt: string | null;
+  followUpSentAt: string | null;
+  reply: { receivedAt: string; text: string; fromCandidate: boolean; mismatches: { field: string; entered: number; said: number; quote: string }[]; interested: string | null; confidence: string | null } | null;
+  decision: { decision: string; reason: string; decidedBy: string; at: string } | null;
+}
+
 /** TS-E3-05 / TS-E3-06: supervisor runs. */
 export interface RunView {
   runId: string;
@@ -297,6 +317,16 @@ export class Api {
   }
   batch(batchId: string) {
     return this.call<VerificationBatch>(`/verification/batches/${encodeURIComponent(batchId)}`);
+  }
+  /** TS-E8-07: outcomes for the lead (all = every outcome). */
+  verificationResults(all = false) {
+    return this.call<{ items: VerificationResult[] }>(`/verification/results${all ? "?all=true" : ""}`);
+  }
+  decideVerification(messageId: string, decision: "issue_confirmed" | "no_issue", reason: string) {
+    return this.call<{ decision: string; reason: string; decidedBy: string; at: string }>(
+      `/verification/messages/${encodeURIComponent(messageId)}/decision`,
+      { method: "POST", body: JSON.stringify({ decision, reason }) },
+    );
   }
   approveBatch(batchId: string) {
     return this.call<VerificationBatch>(`/verification/batches/${encodeURIComponent(batchId)}/approve`, { method: "POST" });

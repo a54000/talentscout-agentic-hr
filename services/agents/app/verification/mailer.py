@@ -55,8 +55,9 @@ class SmtpMailer:
         if not message_id.endswith("-optout"):
             from app.verification.optout import unsubscribe_url
 
-            options = [f"<mailto:{self.sender}?subject=STOP%20{message_id}>"]
-            url = unsubscribe_url(message_id, self.env)
+            base_id = message_id.split("-", 1)[0]  # a follow-up (vm_…-f1) unsubscribes its message
+            options = [f"<mailto:{self.sender}?subject=STOP%20{base_id}>"]
+            url = unsubscribe_url(base_id, self.env)
             if url:
                 options.append(f"<{url}>")
                 msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
