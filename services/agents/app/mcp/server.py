@@ -114,7 +114,12 @@ class MongoBackend:
         self.db["verification_messages"].update_one({"_id": {"$eq": message_id}}, {"$set": fields})
 
     def sent_count(self, since: datetime) -> int:
-        return self.db["verification_messages"].count_documents({"status": "sent", "sentAt": {"$gte": since}})
+        """Emails that went out since `since`, whatever happened next (a reply does not free a slot),
+        follow-ups included (TS-E8-07)."""
+        coll = self.db["verification_messages"]
+        return coll.count_documents({"sentAt": {"$gte": since}}) + coll.count_documents(
+            {"followUp.sentAt": {"$gte": since}}
+        )
 
     def is_opted_out(self, email: str) -> bool:
         from app.verification.batches import email_hash
@@ -182,10 +187,18 @@ class MemoryBackend:
         return dict(m) if m else None
 
     def mark_message(self, message_id: str, fields: dict[str, Any]) -> None:
-        self.messages[message_id].update(fields)
+        for key, value in fields.items():  # "followUp.status" sets a nested field, as in MongoDB
+            if "." in key:
+                outer, inner = key.split(".", 1)
+                self.messages[message_id].setdefault(outer, {})[inner] = value
+            else:
+                self.messages[message_id][key] = value
 
     def sent_count(self, since: datetime) -> int:
-        return sum(1 for m in self.messages.values() if m.get("status") == "sent" and m["sentAt"] >= since)
+        firsts = sum(1 for m in self.messages.values() if m.get("sentAt") and m["sentAt"] >= since)
+        follow_ups = [(m.get("followUp") or {}).get("sentAt") for m in self.messages.values()]
+        follow = sum(1 for at in follow_ups if at and at >= since)
+        return firsts + follow
 
     def is_opted_out(self, email: str) -> bool:
         return email.strip().lower() in self.opted_out

@@ -12,6 +12,7 @@ The **HR Guru ATS is the system of record** (ADR-0007). Recruiters enter candida
 | `candidates.cvParse.sections` | CV text in sections, **masked**: no email, phone or links | Yes (career history) | Check submissions against the CV |
 | `resume_chunks` | Masked CV chunks with their embeddings (vectors) | Yes (derived from the CV) | Search (UC-001) |
 | `submission_audits`, `audit_decisions` | Audit results with short CV quotes; leads' decisions | Yes (quotes, judgements) | Quality review, recruiter coaching |
+| Lead decisions on verification (`leadDecision` on the message) | Issue confirmed or not, with the lead's reason | Yes (a judgement about a submission) | A fair, recorded human decision (BR-11); no automatic action |
 | `opt_outs` | A hash (sha256) of the address of each candidate who replied STOP or unsubscribed; when and how | No plain address (a one-way hash) | Never contact them again, even after a re-import (TS-E8-09) |
 | `erasures` | Which ATS record was erased, when, by whom, why | No (an ATS id only) | Prove an erasure; stop re-copying |
 | `talentscout_audit.audit_events`, `run_events`, `admin_actions` | Metadata: model, tokens, counts, ids, who did what | No candidate data (tested) | Accountability (FR-OBS-1) |

@@ -8,7 +8,7 @@ import { RequirementList } from "./RequirementList";
 import { RunLive } from "./RunLive";
 import { RunsWaiting } from "./RunsWaiting";
 import { AdminUsers } from "./AdminUsers";
-import { VerificationBatchView, VerificationList } from "./Verification";
+import { VerificationBatchView, VerificationList, VerificationResults } from "./Verification";
 import { Scorecard } from "./Scorecard";
 import { type ServiceStatus, useHealth } from "./useHealth";
 
@@ -97,7 +97,7 @@ export function App({ fetcher }: { fetcher?: typeof fetch }) {
           {view === "users" && api.user?.role === "admin" && <AdminUsers api={api} />}
           {view === "verification" && (api.user?.role === "admin" || api.user?.role === "delivery_lead") &&
             (batchId ? <VerificationBatchView key={batchId} api={api} batchId={batchId} back={() => go("verification")} />
-              : <VerificationList api={api} open={(b) => (window.location.hash = `#/verification/${b}`)} />)}
+              : <><VerificationResults api={api} /><VerificationList api={api} open={(b) => (window.location.hash = `#/verification/${b}`)} /></>)}
           {view === "runs" && !runId && <RunsWaiting api={api} open={(r) => (window.location.hash = `#/runs/${r}`)} />}
         </>
       )}

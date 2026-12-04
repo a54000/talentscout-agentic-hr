@@ -8,10 +8,22 @@ const MSG = { messageId: "vm_1", submissionRef: "ats:1", reason: "flagged", to: 
   subject: "Your application for AWS Cloud Architect with Fictional Bank (ref ABC12345)",
   body: "Dear Synthetic,\n\nThis is HR Guru.\n\nIf you do not want to hear from us again, reply STOP." }; // prettier-ignore
 
+const RESULT = {
+  messageId: "vm_0000000000000001", batchId: ID, submissionRef: "ats:1", requirementRef: "ats:7", ownerKey: "tm:12",
+  reason: "flagged", outcome: "details_mismatch", toLead: true, to: "person1@example.com", subject: "s", body: "Dear Synthetic",
+  entered: { role: "AWS Cloud Architect", client: "Fictional Bank", ctcLpa: 38, ectcLpa: 46, noticeDays: 30, servingNotice: false },
+  sentAt: null, followUpSentAt: null,
+  reply: { receivedAt: "2026-12-09T10:00:00Z", text: "Yes, but my notice is 60 days.", fromCandidate: true,
+    mismatches: [{ field: "notice", entered: 30, said: 60, quote: "my notice is 60 days" }], interested: "unknown", confidence: "high" },
+  decision: null,
+}; // prettier-ignore
+
 function fakeApi(role: string) {
   let batch: Record<string, unknown> = { batchId: ID, weekStart: "2026-12-07", status: "draft", createdAt: "2026-12-08T09:00:00Z",
     counts: { messages: 1, flagged: 1, sample: 0, leftOut: { beforeGoLive: 0, noEmail: 2, optedOut: 1, erased: 0 } }, messages: [MSG] }; // prettier-ignore
   const posts: string[] = [];
+  const decisions: string[] = [];
+  let results: Record<string, unknown>[] = [RESULT];
   let fresh = false;
   const fetcher = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const path = new URL(String(input), "http://x").pathname.replace("/api/v1", "");
@@ -34,9 +46,15 @@ function fakeApi(role: string) {
       return json(batch);
     }
     if (path === `/verification/batches/${ID}`) return json(batch);
+    if (path === "/verification/results") return json({ items: results });
+    if (path === "/verification/messages/vm_0000000000000001/decision") {
+      decisions.push(String(init.body));
+      results = results.map((r) => ({ ...r, decision: { ...JSON.parse(String(init.body)), decidedBy: "u", at: "2026-12-10T09:00:00Z" } }));
+      return json(results[0]!.decision);
+    }
     return json({}, 404);
   }) as typeof fetch;
-  return { fetcher, posts };
+  return { fetcher, posts, decisions };
 }
 
 beforeEach(() => {
@@ -59,6 +77,23 @@ describe("verification batches (TS-E8-03)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm and approve" }));
     await waitFor(() => expect(screen.getByTestId("batch-status")).toHaveTextContent("approved"));
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+  });
+
+  it("a lead sees the entry and the reply side by side and records a decision with a reason (TS-E8-07)", async () => {
+    const { fetcher, decisions } = fakeApi("delivery_lead");
+    render(<App fetcher={fetcher} />);
+    expect(await screen.findByText("Details differ")).toBeInTheDocument();
+    expect(screen.getByText("30 days")).toBeInTheDocument();
+    expect(screen.getByTestId("reply-text")).toHaveTextContent("my notice is 60 days");
+    expect(screen.getByText("“my notice is 60 days”")).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save decision" });
+    fireEvent.click(screen.getByLabelText(/Issue confirmed/));
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "short" } });
+    expect(save).toBeDisabled(); // a reason is required
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "Candidate gave 60 days; recruiter to update" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.getByTestId("decision")).toHaveTextContent("issue confirmed"));
+    expect(decisions).toEqual([JSON.stringify({ decision: "issue_confirmed", reason: "Candidate gave 60 days; recruiter to update" })]);
   });
 
   it("is not shown to recruiters", async () => {

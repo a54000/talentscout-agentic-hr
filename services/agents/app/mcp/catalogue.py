@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -151,6 +151,9 @@ class MessageSendIn(Strict):
     idempotencyKey: str = Field(
         pattern=IDEMPOTENCY_KEY, description="Same key = same send: it goes once (TS-E4-04)"
     )
+    kind: Literal["first", "followup"] = Field(
+        default="first", description="The email, or its one follow-up after 72 h without a reply (TS-E8-07)"
+    )
 
 
 class ShortlistIn(Strict):
@@ -264,11 +267,21 @@ def _mail_limits() -> tuple[int, int]:
             int(os.getenv("AGENTS_MAIL_PER_DAY", str(MAIL_PER_DAY))))  # fmt: skip
 
 
+FOLLOW_UP_PREFIX = (
+    "Hello again,\n\nWe wrote to you a few days ago and have not heard back. If you have a minute, "
+    "please reply to the email below. This is the only reminder we will send.\n\n"
+    "----- Our earlier email -----\n"
+)
+
+
 def _message_send(b: Backend, a: MessageSendIn) -> dict[str, Any]:
     """TS-E8-04: send one approved verification email. A message already sent is not sent again;
     an opted-out address is refused; over the hourly or daily cap the message waits (`queued`).
     Only a real send is recorded under the idempotency key, so a queued or failed message can be
-    tried again. The result never contains the address or the text."""
+    tried again. The result never contains the address or the text.
+
+    TS-E8-07: `kind: followup` sends the one reminder the batch approval allows: only after the
+    first email went out and nothing came back (status still `sent`), and never twice."""
     from datetime import timedelta
 
     from app.verification.mailer import MailError, MailNotConfigured
@@ -276,25 +289,39 @@ def _message_send(b: Backend, a: MessageSendIn) -> dict[str, Any]:
     m = b.message(a.messageId)
     if m is None:
         raise ToolError("not_found", f"message {a.messageId} not found")
-    if m.get("status") == "sent":
+    follow = a.kind == "followup"
+    if follow:
+        if (m.get("followUp") or {}).get("status") == "sent":
+            return {"messageId": a.messageId, "kind": "followup", "status": "sent", "alreadySent": True}
+        if m.get("status") != "sent":
+            raise ToolError("not_due", f"message is {m.get('status')}: no follow-up")
+    elif m.get("status") in ("sent", "replied", "bounced"):
         return {"messageId": a.messageId, "status": "sent", "alreadySent": True}
-    if m.get("status") not in ("approved", "queued"):
+    elif m.get("status") not in ("approved", "queued"):
         raise ToolError("not_approved", f"message is {m.get('status')}, not approved")
     if b.is_opted_out(m["to"]):
-        b.mark_message(a.messageId, {"status": "opted_out"})
+        b.mark_message(a.messageId, {"followUp.status" if follow else "status": "opted_out"})
         raise ToolError("opted_out", "the candidate has opted out; nothing was sent")
     now = datetime.now(UTC)
     per_hour, per_day = _mail_limits()
     if b.sent_count(now - timedelta(hours=1)) >= per_hour or b.sent_count(now - timedelta(days=1)) >= per_day:
-        b.mark_message(a.messageId, {"status": "queued"})
+        b.mark_message(a.messageId, {"followUp.status" if follow else "status": "queued"})
         raise ToolError("rate_limited", f"over {per_hour} an hour or {per_day} a day; the message is queued")
+    subject = f"Reminder: {m['subject']}" if follow else m["subject"]
+    body = FOLLOW_UP_PREFIX + m["body"] if follow else m["body"]
+    header_id = f"{a.messageId}-f1" if follow else a.messageId
     try:
-        provider_id = b.send_email(m["to"], m["subject"], m["body"], a.messageId)
+        provider_id = b.send_email(m["to"], subject, body, header_id)
     except MailNotConfigured:
         raise ToolError("mail_not_configured", "no mailbox is configured; nothing was sent") from None
     except MailError as exc:
         b.mark_message(a.messageId, {"lastError": str(exc)})
         raise ToolError("send_failed", "the mail server did not accept it; it will be retried") from None
+    if follow:
+        b.mark_message(
+            a.messageId, {"followUp": {"status": "sent", "sentAt": now, "providerMessageId": provider_id}}
+        )
+        return {"messageId": a.messageId, "kind": "followup", "status": "sent"}
     b.mark_message(a.messageId, {"status": "sent", "sentAt": now, "providerMessageId": provider_id})
     return {"messageId": a.messageId, "status": "sent"}
 

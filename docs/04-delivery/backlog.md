@@ -981,7 +981,7 @@ Acceptance criteria:
 - Given a reply containing instructions to the model, then it is treated as data and the output is schema-checked
 - Given low classifier confidence, then the reply goes to the lead
 
-### TS-E8-07: Follow-up replanning, escalation and results view  (5 pts, Sprint 7, To do, Jira TS-89)
+### TS-E8-07: Follow-up replanning, escalation and results view  (5 pts, Sprint 7, Done, Jira TS-89)
 
 *As a delivery lead I want unanswered candidates followed up once and possible false submissions escalated with evidence so that I can decide fairly.*
 
