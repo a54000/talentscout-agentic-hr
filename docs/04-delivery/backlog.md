@@ -704,7 +704,7 @@ Traces to: FR-AUTH-1
 Acceptance criteria:
 - Given a session older than 10 minutes, when approving a shortlist or a constraint relaxation, then password re-entry is required
 
-### TS-E5-07: Tamper-evident audit trail  (3 pts, Sprint 9, To do, Jira TS-59)
+### TS-E5-07: Tamper-evident audit trail  (3 pts, Sprint 9, Done, Jira TS-59)
 
 *As an auditor I want to detect altered audit events so that the trail can be trusted.*
 

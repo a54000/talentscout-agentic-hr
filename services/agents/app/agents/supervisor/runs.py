@@ -127,10 +127,14 @@ class EventLog:
         self.repo, self.run = repo, run
 
     def emit(self, type_: str, **data: Any) -> None:
+        from app.audit.chain import now_ms, seal
+
         seq = int(self.run.get("eventSeq", 0)) + 1
-        self.run["eventSeq"] = seq
-        self.repo.add_events([{"runId": self.run["_id"], "seq": seq, "type": type_,
-                               "at": datetime.now(UTC), "data": data}])  # fmt: skip
+        # TS-E5-07: each event is chained to the one before it; the run keeps the head
+        event = seal({"runId": self.run["_id"], "seq": seq, "type": type_, "at": now_ms(), "data": data},
+                     self.run.get("eventHash"))  # fmt: skip
+        self.repo.add_events([event])
+        self.run["eventSeq"], self.run["eventHash"] = seq, event["hash"]
 
     def from_update(self, node: str, update: Any) -> None:
         """Turns one `stream_mode="updates"` chunk into events."""

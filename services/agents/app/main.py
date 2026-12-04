@@ -283,6 +283,22 @@ def supervisor_run_events(
     return {"runId": run_id, "status": run.get("status"), "items": items, "next": nxt}
 
 
+@app.get("/v1/runs/{run_id}/integrity", dependencies=[Depends(require_service_token)])
+def supervisor_run_integrity(run_id: str) -> dict[str, Any]:
+    """TS-E5-07: is the run's event trail intact (hash chain), and does every step have its event?"""
+    from app.audit.chain import completeness, verify
+
+    repo = get_run_repo()
+    run = repo.get(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="run not found")
+    events: list[dict[str, Any]] = []
+    while page := repo.events(run_id, events[-1]["seq"] if events else 0, 500):
+        events.extend(page)
+    return {"runId": run_id, "status": run.get("status"), "chain": verify(run, events),
+            "completeness": completeness(run, events)}  # fmt: skip
+
+
 @app.get("/v1/runs", dependencies=[Depends(require_service_token)])
 def list_supervisor_runs(
     status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed|stopped_limit)$"),
