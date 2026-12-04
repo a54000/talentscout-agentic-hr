@@ -4,7 +4,7 @@
 |---|---|
 | **Planned dates** | 2027-03-29 → 2027-04-09 |
 | **Actual** | Finished 2026-12-04, about 17 weeks ahead of plan |
-| **Goal** | Met. UC-001 now runs end to end in tests on the synthetic set. <br>• The Sourcing agent searches the pool through tools. <br>• Only 2 qualify, and the supervisor names notice period (12 → 2). <br>• It replans with serving notice and alternative titles (2 → 4 → 6) and reaches the shortlist; when that is not enough, it escalates with options. <br>• Injection defence and tracing are in place. <br>Hybrid vs keyword is measured for keyword only until the vectors are recorded on the Mac. |
+| **Goal** | Met. UC-001 now runs end to end in tests on the synthetic set. <br>• The Sourcing agent searches the pool through tools. <br>• Only 2 qualify, and the supervisor names notice period (12 → 2). <br>• It replans with serving notice and alternative titles (2 → 4 → 6) and reaches the shortlist; when that is not enough, it escalates with options. <br>• Injection defence and tracing are in place. <br>Hybrid beats keyword on the retrieval set (nDCG@10 0.79 vs 0.76). |
 | **Points** | 30 of 30 committed |
 
 ## Delivered
@@ -25,7 +25,7 @@ Also: Sprint 7 review and Sprint 8 plan (#107).
 | What | Result |
 |---|---|
 | Search latency (atlas-local, synthetic) | 50k profiles: hybrid p95 244 ms (typical filters), 475 ms (loose filters). The target was under 1 s |
-| Retrieval quality (20 queries) | Keyword: recall@10 0.70, nDCG@10 0.76, 0 filter leaks. **Hybrid and vector not measured yet**: they need the vectors recorded on the Mac (local model) |
+| Retrieval quality (20 queries, vectors recorded on the Mac) | Recall@10 / nDCG@10: keyword 0.70 / 0.76, hybrid 0.73 / 0.79, vector 0.76 / 0.80. 0 filter leaks in every mode. Hybrid beats keyword, so the gate holds. Vector alone is slightly better on this paraphrase-heavy set. Hybrid stays the default for exact terms (`docs/05-quality/retrieval-eval.md`) |
 | UC-001 (500 synthetic profiles) | First search: 2 qualify, notice named as the bottleneck (12 → 2). Replans: serving notice gives 4, alternative titles 6, then the shortlist. With a target of 7: escalated after 3 replans, with "Relax notice to 45 days?" among the options. Constraints unchanged after every replan |
 | Injection corpus (20 cases) | 20 of 20 detected. With a model that obeys every payload, 0 score, skill, outcome or tool-call changes. 0 false positives on more than 5,000 clean synthetic lines |
 | Tracing | Spans per node and tool on the UC-001 run. No name, email or CV text in the payload. Prompt version on every model call. **Not yet sent to Langfuse**: the smoke test runs on the Mac |
@@ -43,7 +43,6 @@ Also: Sprint 7 review and Sprint 8 plan (#107).
 
 | Item | Where |
 |---|---|
-| **Record the retrieval vectors on the Mac**: `cd services/agents && python scripts/eval_retrieval.py --record --local --write-baseline`. Send the table, and I commit the vectors and baseline | `docs/05-quality/retrieval-eval.md` |
 | **Langfuse smoke test on the Mac**: `cd services/agents && set -a && . ../../.env && set +a && python scripts/trace_smoke.py` (expect HTTP 207 or 200) | LLD §8a |
 | Groq and/or Google AI Studio status codes (TS-E0-07) | Chat instructions 2026-12-04 |
 | Still open from Sprint 7: the verification mailbox, the classifier baseline, DPDP sign-off, logins, the recruiter baseline (TS-E0-08) | Sprint 7 review |
