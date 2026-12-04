@@ -993,7 +993,7 @@
         "Given 20 golden queries, when the eval runs, then hybrid and keyword scores are reported side by side",
         "Given results, then they are recorded in the sprint review notes"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-41"
     },
