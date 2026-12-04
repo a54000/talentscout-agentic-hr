@@ -1016,7 +1016,7 @@ Acceptance criteria:
 
 UC-004: search the audited and verified ATS pool for a pitch brief and build anonymised pitch packs and drive summaries.
 
-### TS-E9-01: Pitch brief and trust-ranked pool search  (3 pts, Sprint 9, To do, Jira TS-91)
+### TS-E9-01: Pitch brief and trust-ranked pool search  (3 pts, Sprint 9, Done, Jira TS-91)
 
 *As a business development lead I want to describe a pitch and get the best matches from our pool so that we pitch candidates we can actually deliver.*
 
