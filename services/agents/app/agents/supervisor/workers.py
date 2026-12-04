@@ -12,7 +12,9 @@ each rejection reason the recruiter gave (`memory.save_feedback`, with the appro
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from typing import Any
 
 from app.agents.supervisor.state import MAX_TOOL_CALLS_PER_STEP, LimitExceeded
@@ -31,9 +33,15 @@ class CountedTools:
     """
 
     def __init__(
-        self, tools: Tools, limit: int = MAX_TOOL_CALLS_PER_STEP, run_id: str = "", step: int = 0
+        self,
+        tools: Tools,
+        limit: int = MAX_TOOL_CALLS_PER_STEP,
+        run_id: str = "",
+        step: int = 0,
+        agent: str = "",
     ) -> None:
         self.tools, self.limit, self.calls, self.run_id, self.step = tools, limit, 0, run_id, step
+        self.agent = agent
         self.per_tool: dict[str, int] = {}
 
     def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -43,7 +51,36 @@ class CountedTools:
         if name in SIDE_EFFECTING and "idempotencyKey" not in arguments:
             n = self.per_tool[name] = self.per_tool.get(name, 0) + 1
             arguments = {**arguments, "idempotencyKey": f"{self.run_id}:{self.step}:{name}:{n}"}
-        return self.tools.call(name, arguments)
+        started, meta = time.time(), {"tool": name, "agent": self.agent, "step": self.step}
+        try:
+            out = self.tools.call(name, arguments)
+        except ToolCallFailed as exc:
+            _trace_tool(self.run_id, started, {**meta, "ok": False, "errorCode": exc.code}, "WARNING")
+            raise
+        except Exception as exc:
+            _trace_tool(self.run_id, started, {**meta, "ok": False, "errorCode": type(exc).__name__}, "ERROR")
+            raise
+        _trace_tool(self.run_id, started, {**meta, "ok": True, **_tool_counts(out)})
+        return out
+
+
+def _tool_counts(out: Any) -> dict[str, Any]:
+    """Counts only: how many results, the funnel (TS-E5-03). Never the results themselves."""
+    if not isinstance(out, dict):
+        return {}
+    counts = {f"{k}Count": len(v) for k, v in out.items() if isinstance(v, list)}
+    return {**counts, **({"funnel": out["funnel"]} if isinstance(out.get("funnel"), dict) else {})}
+
+
+def _trace_tool(run_id: str, started: float, meta: dict[str, Any], level: str = "DEFAULT") -> None:
+    if not run_id:
+        return
+    try:
+        from app.observability.tracing import get_tracer
+
+        get_tracer().span(run_id, f"tool:{meta['tool']}", started, time.time(), meta, level)
+    except Exception as exc:  # tracing never breaks a step
+        logging.getLogger(__name__).debug("tool span skipped (%s)", type(exc).__name__)
 
 
 def step_session(tools: Tools, agent: str, state: dict[str, Any]) -> CountedTools:
@@ -51,7 +88,7 @@ def step_session(tools: Tools, agent: str, state: dict[str, Any]) -> CountedTool
     limit (TS-E5-04) and deterministic idempotency keys (TS-E4-04)."""
     run_id = state.get("run_id", "")
     limit = (state.get("limits") or {}).get("maxToolCallsPerStep", MAX_TOOL_CALLS_PER_STEP)
-    return CountedTools(tools.for_agent(agent, run_id), limit, run_id, state.get("iterations", 0) + 1)
+    return CountedTools(tools.for_agent(agent, run_id), limit, run_id, state.get("iterations", 0) + 1, agent)
 
 
 def requirement_worker(tools: Tools):

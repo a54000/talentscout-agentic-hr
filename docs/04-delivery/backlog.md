@@ -665,7 +665,7 @@ Acceptance criteria:
 - Given any cloud-bound prompt, when inspected in tests, then no email, phone or name from the candidate store appears
 - Given pii=true, then only the local route is ever used
 
-### TS-E5-03: Langfuse tracing and prompt versioning  (3 pts, Sprint 8, To do, Jira TS-55)
+### TS-E5-03: Langfuse tracing and prompt versioning  (3 pts, Sprint 8, Done, Jira TS-55)
 
 *As a tech lead I want traces and prompt versions so that I can debug and compare agent behaviour.*
 

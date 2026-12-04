@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 import time
 import uuid
@@ -181,12 +182,43 @@ class EventLog:
 
 
 def _stream(graph: Any, payload: Any, config: dict[str, Any], log: EventLog, repo: RunRepo) -> None:
-    for chunk in graph.stream(payload, config, stream_mode="updates"):
-        for node, update in chunk.items():
-            if node == "supervisor" and (update or {}).get("plan") and "plan" not in log.run:
-                log.run["plan"] = update["plan"]  # stored as soon as the supervisor makes it (FR-AGT-2)
-            log.from_update(node, update)
-        repo.save(log.run)  # each step's events and the run's eventSeq move forward together
+    from app.observability.tracing import get_tracer
+
+    tracer, run_id = get_tracer(), log.run["_id"]  # TS-E5-03: one trace per run, a span per node
+    tracer.trace(run_id, "sourcing_run", {"requirementRef": log.run.get("requirementRef"),
+                                          "targetShortlist": log.run.get("targetShortlist")})  # fmt: skip
+    started = time.time()
+    try:
+        for chunk in graph.stream(payload, config, stream_mode="updates"):
+            for node, update in chunk.items():
+                if node == "supervisor" and (update or {}).get("plan") and "plan" not in log.run:
+                    log.run["plan"] = update["plan"]  # stored as soon as the supervisor makes it (FR-AGT-2)
+                log.from_update(node, update)
+                ended = time.time()
+                _trace_node(tracer, run_id, node, update, started, ended)
+                started = ended
+            repo.save(log.run)  # each step's events and the run's eventSeq move forward together
+    finally:
+        tracer.flush()
+
+
+def _trace_node(tracer: Any, run_id: str, node: str, update: Any, start: float, end: float) -> None:
+    """Counts and labels only; `scrub` drops every other string (summaries, notes, reasons)."""
+    try:
+        if node == "__interrupt__":
+            tracer.event(run_id, "awaiting_approval", {"node": node})
+            return
+        u = dict(update or {})
+        last = (u.get("observations") or [{}])[-1] if node in WORKERS else {}
+        meta = {"node": node, "step": u.get("step_index"), "iteration": u.get("iterations"),
+                "qualified": last.get("qualified", u.get("qualified")), "funnel": last.get("funnel"),
+                "foundCount": len(last.get("found") or []), "replans": u.get("replans"),
+                "bottleneck": u.get("bottleneck"), "strategies": u.get("strategies"),
+                "status": u.get("status"), "tokens": u.get("tokens")}  # fmt: skip
+        level = "WARNING" if node in ("escalate", "stop") else "DEFAULT"
+        tracer.span(run_id, node, start, end, {k: v for k, v in meta.items() if v is not None}, level)
+    except Exception as exc:  # tracing never breaks a run
+        logging.getLogger(__name__).debug("trace span skipped (%s)", type(exc).__name__)
 
 
 def _pending(graph: Any, config: dict[str, Any]) -> dict[str, Any] | None:

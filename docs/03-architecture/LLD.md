@@ -510,6 +510,16 @@ Input: PII masking (Presidio-style regex plus a name list), injection heuristics
 
 **Known limit.** A CV can still simply claim a skill ("Kubernetes: expert"); that is a claim, not an injection. The Quality agent and the lead's review handle it.
 
+## 8a. Tracing and prompt versions (TS-E5-03, FR-OBS-2)
+
+`app/observability/tracing.py` sends traces to Langfuse Cloud through the public ingestion API (`POST {LANGFUSE_HOST}/api/public/ingestion`, basic auth with the project keys, batches of up to 50 or every 5 s). It uses plain httpx; there is no SDK.
+
+- **What is traced.** One trace per run (the run id; an audit or analysis run uses its audit run id). A span per graph node, with duration, step, qualified count, funnel, bottleneck and strategies. A span per tool call (tool, agent, step, ok or error code, result counts, funnel). A generation per model call (task, model, route, tokens, latency, **prompt version** as the generation `version`). Guardrail blocks and observations are events.
+- **Nothing personal leaves.** Langfuse Cloud is an outside processor. `scrub` keeps only numbers, booleans and an allowlist of short labels (agent, tool, route, model, stage, strategy, error code, prompt version, candidate refs). Any other string is dropped, including prompts, CV and JD text, replies, names, emails, summaries and recruiter notes. Tested on the UC-001 run: no name, CV text or email in the payload.
+- **Best effort.** Tracing never fails or slows a run; the audit trail stays the fail-closed record (FR-OBS-1). It is on only when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set and `AGENTS_TRACING` is not `off`. A failed send is logged with the status code only.
+- **Prompt versions.** Each prompt file has a `PROMPT_VERSION` in its module. `tests/data/prompt_versions.json` locks each file's sha256 to its version, so changing a prompt without a new version fails CI. Every model call records the version (audit event and Langfuse generation).
+- **Smoke test on the Mac:** `scripts/trace_smoke.py` sends one synthetic trace and prints the HTTP status.
+
 ## 9. Error handling and retries
 - Product API: central error middleware maps errors to problem+json. Never leak stack traces.
 - Agent service: `tenacity` retries (exponential, jitter, max 3) on 429/5xx/timeouts per provider. LiteLLM fallbacks across providers. Raise `RetryLater` when all providers fail, and checkpoint.
