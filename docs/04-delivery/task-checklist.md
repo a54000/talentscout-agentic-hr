@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 76 | 1 | 0 | 14 | 4 | 95 |
+| 77 | 1 | 0 | 13 | 4 | 95 |
 
 ## Your actions (outside the backlog)
 
@@ -131,7 +131,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 9 - Client pitches and drives (UC-004) and LLMOps (2027-04-12 → 2027-04-23)
 
 - [x] **TS-E5-07 Tamper-evident audit trail**: To detect altered audit events, so that the trail can be trusted. _(3 pts, owner: Claude, Jira TS-59)_
-- [ ] **TS-E5-08 Evaluation gate in CI**: Evals to run on agent changes, so that quality regressions block merges. _(5 pts, owner: Claude, Jira TS-60)_
+- [x] **TS-E5-08 Evaluation gate in CI**: Evals to run on agent changes, so that quality regressions block merges. _(5 pts, owner: Claude, Jira TS-60)_
 - [ ] **TS-E6-01 LiteLLM gateway with multi-provider fallback**: Routing across free providers with fallback, so that rate limits do not stop work. _(5 pts, owner: Claude, Jira TS-62)_
 - [ ] **TS-E6-02 Parallel screening fan-out**: Candidates screened in parallel, so that shortlists arrive faster. _(3 pts, owner: Claude, Jira TS-63)_
 - [ ] **TS-E9-01 Pitch brief and trust-ranked pool search**: To describe a pitch and get the best matches from our pool, so that we pitch candidates we can actually deliver. _(3 pts, owner: Claude, Jira TS-91)_

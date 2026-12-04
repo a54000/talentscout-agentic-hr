@@ -1,0 +1,32 @@
+{
+ "cv": {
+  "audit.evidence": {
+   "claims": 304,
+   "droppedRate": 0.3158,
+   "droppedWhy": {
+    "no quote from the CV": 81,
+    "quote does not describe the skill": 1,
+    "the same quote was given for several skills": 14
+   },
+   "fabricatedKept": 0,
+   "kept": 208,
+   "keptRate": 0.6842,
+   "replies": 77
+  },
+  "audit.extract": {
+   "claims": 318,
+   "droppedRate": 0.0,
+   "droppedWhy": {},
+   "fabricatedKept": 0,
+   "kept": 318,
+   "keptRate": 1.0,
+   "replies": 53
+  }
+ },
+ "requirement": {
+  "fabricated": 10,
+  "fabricatedKept": 0,
+  "jds": 10,
+  "removed": 0
+ }
+}

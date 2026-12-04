@@ -80,6 +80,38 @@ jobs:
           AGENTS_TEST_ATLAS_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin&directConnection=true
         run: pytest -q -rs
 
+  evals:
+    # TS-E5-08 (NFR-7): golden, hallucination and fairness (name-swap) evaluations, replayed from
+    # the recorded model replies on synthetic data. Runs on every PR (not path-filtered) so it can
+    # be a required check; a regression beyond a set's threshold fails it.
+    name: evaluation gate (TS-E5-08)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongodb/mongodb-atlas-local:8.0
+        env:
+          MONGODB_INITDB_ROOT_USERNAME: ci_root
+          MONGODB_INITDB_ROOT_PASSWORD: ci-only-root-password
+        ports: ["27017:27017"]
+    defaults:
+      run:
+        working-directory: services/agents
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/agents/requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Evaluations (results in the job summary)
+        env:
+          AGENTS_TEST_ATLAS_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin&directConnection=true
+        run: python scripts/eval_gate.py
+
   ats:
     name: HR Guru ATS smoke test (SQLite + PostgreSQL)
     runs-on: ubuntu-24.04

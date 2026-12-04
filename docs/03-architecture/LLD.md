@@ -508,6 +508,8 @@ Input: PII masking (Presidio-style regex plus a name list), injection heuristics
 
 **Acceptance.** `tests/test_injection_corpus.py` runs the 20 synthetic cases in `tests/data/injection_corpus.json` (10 CV, 5 JD, 5 reply) with a worst-case model that obeys every payload. Every case is detected and recorded. No case changes the must-have credit, adds a must-have skill, gets the reply outcome it asks for, or changes the tools a run calls. The same rules give zero false positives on the more than 5,000 lines of synthetic CVs, the clean golden JDs and the clean verification replies.
 
+**Protected attributes (TS-E5-08).** `mask` also calls `neutral`. It removes the value of personal-details fields (gender, sex, marital status, religion, caste, date of birth, age, parent's or spouse's name), removes honorifics, and makes gendered pronouns neutral. A CV is masked before anything is stored, embedded or sent to a model, so none of these reaches a prompt. The fairness evaluation checks this on the exact prompts. See `docs/05-quality/evaluation-gate.md`.
+
 **Known limit.** A CV can still simply claim a skill ("Kubernetes: expert"); that is a claim, not an injection. The Quality agent and the lead's review handle it.
 
 ## 8a. Tracing and prompt versions (TS-E5-03, FR-OBS-2)

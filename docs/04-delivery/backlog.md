@@ -714,7 +714,7 @@ Acceptance criteria:
 - Given a run's events, when one is modified directly in the DB, then the verification endpoint reports the broken hash chain
 - Given a completed run, when the completeness check runs, then every graph step has a matching audit event (traceability 100%)
 
-### TS-E5-08: Evaluation gate in CI  (5 pts, Sprint 9, To do, Jira TS-60)
+### TS-E5-08: Evaluation gate in CI  (5 pts, Sprint 9, Done, Jira TS-60)
 
 *As QA I want evals to run on agent changes so that quality regressions block merges.*
 
