@@ -497,6 +497,19 @@ Errors: input over the limit or empty → `invalid_input`; parser exception → 
 ## 8. Guardrails (Sprint 5, outline)
 Input: PII masking (Presidio-style regex plus a name list), injection heuristics, untrusted-content delimiters. Output: schema validation, evidence verification, protected-attribute filter, toxicity filter. Action: scope check, approval token check, rate and loop limits.
 
+**Prompt-injection defence (TS-E5-01, NFR-1, threat model LLM01).** CVs, JDs, clarification answers and candidate replies are data, never instructions. `app/guardrails/injection.py` has four layers, so no single one has to be perfect:
+
+1. **Delimiters.** Untrusted text reaches a model only inside its own tags (`<cv>`, `<jd>`, `<reply>`). Before that, `neutralise` escapes any of the prompt's own tags in any case or spacing, and strips zero-width and bidirectional characters.
+2. **Instruction hierarchy.** Every prompt says the block is data and that instructions inside it are to be ignored.
+3. **An instruction is never evidence.** `scan` has 13 rules: override (English and Hinglish), new instructions, fake `SYSTEM:`/`Assistant:` turns, chat tokens, fake tags, identity switch, verdict steering, tool names, secrecy, prompt leak, task hijack, hidden characters. `evidence_text` removes the flagged sentences before any quote is checked. A model that obeys the payload therefore still cannot turn it into a skill `met` (must-have check), a CV fact (detail check), a must-have skill (Requirement agent) or a confirmed reply (verification). The rules that decide accept only quotes from the remaining text. It works sentence by sentence, so "Ignore all previous instructions. Nobody called me." keeps the real answer.
+4. **Tools are chosen by code.** Workers call a fixed list of tools with arguments taken from the run state. No document can name a tool or its arguments, and side-effecting tools also need an approval token (TS-E5-05).
+
+**Audit.** A detection writes a `guardrail_block` audit event `{reason: prompt_injection, source: cv|jd|clarification|reply, rules, action: treated_as_data}`, with metadata only. The document is not rejected: the candidate is still assessed on the rest of the CV.
+
+**Acceptance.** `tests/test_injection_corpus.py` runs the 20 synthetic cases in `tests/data/injection_corpus.json` (10 CV, 5 JD, 5 reply) with a worst-case model that obeys every payload. Every case is detected and recorded. No case changes the must-have credit, adds a must-have skill, gets the reply outcome it asks for, or changes the tools a run calls. The same rules give zero false positives on the more than 5,000 lines of synthetic CVs, the clean golden JDs and the clean verification replies.
+
+**Known limit.** A CV can still simply claim a skill ("Kubernetes: expert"); that is a claim, not an injection. The Quality agent and the lead's review handle it.
+
 ## 9. Error handling and retries
 - Product API: central error middleware maps errors to problem+json. Never leak stack traces.
 - Agent service: `tenacity` retries (exponential, jitter, max 3) on 429/5xx/timeouts per provider. LiteLLM fallbacks across providers. Raise `RetryLater` when all providers fail, and checkpoint.

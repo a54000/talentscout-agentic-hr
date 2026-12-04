@@ -164,7 +164,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E2-05 | Sourcing agent with tool calling | 5 | Done |
 | TS-E2-06 | Retrieval evaluation: hybrid vs keyword | 4 | Done |
 | TS-E3-02 | Bottleneck diagnosis, replanning and escalation (UC-001) | 8 | Done |
-| TS-E5-01 | Prompt-injection defence for untrusted content | 5 | To do |
+| TS-E5-01 | Prompt-injection defence for untrusted content | 5 | Done |
 | TS-E5-03 | Langfuse tracing and prompt versioning | 3 | To do |
 
 ## Sprint 9 - Client pitches and drives (UC-004) and LLMOps

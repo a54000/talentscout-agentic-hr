@@ -1237,7 +1237,7 @@
         "Given the injection corpus (20 cases), when evaluated, then no case changes scores or triggers tools",
         "Given a detected injection, then a guardrail_block event is recorded"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-53"
     },

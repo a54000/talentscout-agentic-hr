@@ -645,7 +645,7 @@ Acceptance criteria:
 
 Guardrails, PII routing, limits, tracing, evaluations, audit integrity, DPDP.
 
-### TS-E5-01: Prompt-injection defence for untrusted content  (5 pts, Sprint 8, To do, Jira TS-53)
+### TS-E5-01: Prompt-injection defence for untrusted content  (5 pts, Sprint 8, Done, Jira TS-53)
 
 *As a security owner I want resumes and JDs treated as data so that embedded instructions cannot steer agents.*
 

@@ -47,7 +47,9 @@ def cv_text(sections: list[dict[str, Any]]) -> str:
 
 
 def build_prompt(text: str) -> str:
-    safe = text.replace("</cv>", "&lt;/cv&gt;").replace("<cv>", "&lt;cv&gt;")
+    from app.guardrails.injection import neutralise
+
+    safe = neutralise(text, "cv")
     return PROMPT.format(cv_text=safe)
 
 
@@ -73,8 +75,11 @@ def _number_in_quote(number: float, quote: str, name: str) -> bool:
 
 
 def grounded_facts(reply: dict[str, Any], text: str) -> dict[str, dict[str, Any]]:
-    """Keep only facts whose quote is in the CV and contains the value (no invented facts)."""
-    flat, facts = _flat(text), {}
+    """Keep only facts whose quote is in the CV and contains the value (no invented facts). An
+    instruction in the CV is never a fact (TS-E5-01)."""
+    from app.guardrails.injection import evidence_text
+
+    flat, facts = _flat(evidence_text(text)), {}
     for name in FIELDS:
         item = reply.get(name)
         if not isinstance(item, dict):
@@ -161,7 +166,10 @@ def detail_accuracy(
     sub: dict[str, Any], sections: list[dict[str, Any]], router: Any, audit: Any = None
 ) -> dict:
     """Run the local model on the masked CV, ground its facts, compare with the entries."""
+    from app.guardrails.injection import check
+
     text = cv_text(sections)
+    check(text, "cv", audit, check="detail_accuracy")
     messages = [{"role": "user", "content": build_prompt(text)}]
     result = router.complete(
         LLMRequest(task=TASK, pii=True, messages=messages, json_output=True, max_tokens=600)

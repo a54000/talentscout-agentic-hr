@@ -27,6 +27,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.guardrails import injection
 from app.llm.router import LLMRequest
 
 TASK = "reply.classify"
@@ -47,7 +48,7 @@ def _lpa(v: Any) -> str:
 
 
 def build_prompt(reply: str, entered: dict[str, Any]) -> str:
-    safe = reply[:MAX_REPLY_CHARS].replace("</reply>", "&lt;/reply&gt;").replace("<reply>", "&lt;reply&gt;")
+    safe = injection.neutralise(reply[:MAX_REPLY_CHARS], "reply")
     notice = entered.get("noticeDays")
     return PROMPT.format(
         reply=safe,
@@ -138,6 +139,7 @@ def decide(read: dict[str, Any] | None, entered: dict[str, Any]) -> dict[str, An
 
 def classify(reply: str, entered: dict[str, Any], router: Any, audit: Any = None) -> dict[str, Any]:
     """One reply, compared with what the recruiter entered. Local model only."""
+    injection.check(reply[:MAX_REPLY_CHARS], "reply", audit)  # TS-E5-01: recorded, then read as data
     messages = [{"role": "user", "content": build_prompt(reply, entered)}]
     result = router.complete(
         LLMRequest(task=TASK, pii=True, messages=messages, json_output=True, max_tokens=500)
@@ -146,7 +148,8 @@ def classify(reply: str, entered: dict[str, Any], router: Any, audit: Any = None
         audit.event("model_call", task=TASK, pii=True, route=result.route, model=result.model,
                     tokensIn=result.tokens_in, tokensOut=result.tokens_out, latencyS=result.latency_s,
                     skippedRoutes=result.attempts, promptVersion=PROMPT_VERSION)  # fmt: skip
-    out = decide(read_reply(result.text, reply[:MAX_REPLY_CHARS]), entered)
+    # only quotes from the reply's non-instruction sentences count (TS-E5-01)
+    out = decide(read_reply(result.text, injection.evidence_text(reply[:MAX_REPLY_CHARS])), entered)
     if audit:  # the outcome and counts only
         audit.event("observation", kind="reply_classification", outcome=out["outcome"],
                     mismatches=len(out["mismatches"]), toLead=out["toLead"], checkFailed=out["checkFailed"],
