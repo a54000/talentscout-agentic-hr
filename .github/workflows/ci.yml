@@ -171,6 +171,10 @@ jobs:
           ATS_UPLOAD_WORKER: external
           ATS_SMOKE_RESUME: "1"
         run: tests/smoke_test.sh "$(command -v python)"
+      - name: Staging mask leaves no name, e-mail or phone (synthetic, TS-EA-18)
+        env:
+          ADMIN_DATABASE_URL: postgresql://hrguru:ci-only-password@127.0.0.1:5432/postgres
+        run: python ../../ops/staging/mask_check.py
       - name: TalentScout connector contract test (read-only role, FR-ATS-4) and synthetic data into a _dev ATS (TS-E2-01)
         env:
           PGPASSWORD: ci-only-password
@@ -228,3 +232,5 @@ jobs:
         run: |
           for f in $(git ls-files 'ops/*.sh' 'apps/ats/scripts/*.sh' 'apps/ats/tests/*.sh'); do bash -n "$f"; done
           shellcheck --severity=error $(git ls-files 'ops/*.sh')
+      - name: Deploy goes live only after staging (TS-EA-18)
+        run: ops/deploy/test_deploy_gate.sh
