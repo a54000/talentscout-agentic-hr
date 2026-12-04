@@ -57,10 +57,9 @@ async def lifespan(app_: FastAPI):
 
 def _recover_runs() -> None:
     from app.agents.supervisor.runs import recover_runs
-    from app.agents.supervisor.workers import default_workers
 
     try:
-        resumed = recover_runs(get_run_repo(), get_checkpointer(), workers=default_workers(get_tools()))
+        resumed = recover_runs(get_run_repo(), get_checkpointer(), workers=_workers())
         if resumed:
             log.info("resumed %d interrupted run(s) from their checkpoints", len(resumed))
     except Exception:  # never stops the service; the runs stay `running` and are tried at next start
@@ -242,14 +241,19 @@ def _public_run(run: dict[str, Any]) -> dict[str, Any]:
     return {("runId" if k == "_id" else k): run.get(k) for k in keys}
 
 
+def _workers() -> dict[str, Any]:
+    """The run's workers; screening gets the model router (TS-E6-02)."""
+    from app.agents.supervisor.workers import default_workers
+    from app.llm.router import router_from_settings
+
+    return default_workers(get_tools(), router_from_settings())
+
+
 def _execute_in_background(run: dict[str, Any]) -> None:
     from app.agents.supervisor.runs import execute_run
-    from app.agents.supervisor.workers import default_workers
 
     try:
-        execute_run(
-            run, get_run_repo(), workers=default_workers(get_tools()), checkpointer=get_checkpointer()
-        )
+        execute_run(run, get_run_repo(), workers=_workers(), checkpointer=get_checkpointer())
     except Exception:  # recorded on the run as status failed with a `status` event; ids only in the log
         log.exception("run %s failed", run["_id"])
 
@@ -525,10 +529,9 @@ def erase_candidate(body: ErasureBody) -> dict[str, Any]:
 
 def _retry_in_background(run_id: str) -> None:
     from app.agents.supervisor.runs import retry_run
-    from app.agents.supervisor.workers import default_workers
 
     try:
-        retry_run(run_id, get_run_repo(), get_checkpointer(), workers=default_workers(get_tools()))
+        retry_run(run_id, get_run_repo(), get_checkpointer(), workers=_workers())
     except Exception:
         log.exception("retry of run %s failed", run_id)
 

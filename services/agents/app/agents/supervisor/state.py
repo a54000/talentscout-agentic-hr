@@ -100,6 +100,7 @@ class RunState(TypedDict, total=False):
     limit: str | None  # why the run was stopped
     partial: dict[str, Any]
     candidates: list[dict[str, Any]]  # TS-E2-05: found by sourcing, with masked CV evidence (state only)
+    screening: list[dict[str, Any]]  # TS-E6-02: must-have verdicts per candidate, with quotes (state only)
     remembered: dict[str, int]  # TS-E4-05: rejection reasons saved to feedback memory after the gate
     # TS-E3-02 (FR-AGT-4/4b): search strategies added by replans (never a constraint), the latest
     # diagnosis, why the plan changed, and what an escalation puts in front of the recruiter

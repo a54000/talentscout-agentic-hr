@@ -748,7 +748,7 @@ Acceptance criteria:
 - Given provider A returns 429, when called, then provider B is used, then Ollama
 - Given routing policy tests, then pii=true never reaches a cloud provider
 
-### TS-E6-02: Parallel screening fan-out  (3 pts, Sprint 9, To do, Jira TS-63)
+### TS-E6-02: Parallel screening fan-out  (3 pts, Sprint 9, Done, Jira TS-63)
 
 *As a recruiter I want candidates screened in parallel so that shortlists arrive faster.*
 

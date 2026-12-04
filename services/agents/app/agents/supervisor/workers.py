@@ -224,6 +224,12 @@ def remember_feedback(tools: Tools):
     return remember
 
 
-def default_workers(tools: Tools) -> dict[str, Any]:
-    return {"requirement": requirement_worker(tools), "sourcing": sourcing_worker(tools),
-            "remember": remember_feedback(tools)}  # fmt: skip
+def default_workers(tools: Tools, router: Any = None) -> dict[str, Any]:
+    """With a model router, screening runs too (TS-E6-02); without one it stays a stub."""
+    workers = {"requirement": requirement_worker(tools), "sourcing": sourcing_worker(tools),
+               "remember": remember_feedback(tools)}  # fmt: skip
+    if router is not None:
+        from app.agents.supervisor.screening import screening_worker
+
+        workers["screening"] = screening_worker(tools, router)
+    return workers
