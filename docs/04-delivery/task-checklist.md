@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 70 | 1 | 0 | 20 | 4 | 95 |
+| 71 | 1 | 0 | 19 | 4 | 95 |
 
 ## Your actions (outside the backlog)
 
@@ -123,7 +123,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 - [x] **TS-E2-04 Hybrid search with RRF and filters**: Meaning-based and keyword search combined, so that I find relevant people who use different words. _(5 pts, owner: Claude, Jira TS-39)_
 - [ ] **TS-E2-05 Sourcing agent with tool calling**: An agent to formulate searches from the requirement, so that I do not write boolean strings. _(5 pts, owner: Claude, Jira TS-40)_
-- [ ] **TS-E2-06 Retrieval evaluation: hybrid vs keyword**: Recall@10 and nDCG@10 measured, so that the hybrid design is justified with data. _(4 pts, owner: Claude, Jira TS-41)_
+- [x] **TS-E2-06 Retrieval evaluation: hybrid vs keyword**: Recall@10 and nDCG@10 measured, so that the hybrid design is justified with data. _(4 pts, owner: Claude, Jira TS-41)_
 - [ ] **TS-E3-02 Bottleneck diagnosis, replanning and escalation (UC-001)**: The system to recognise why the objective was not met and change strategy, without breaking my hiring constraints, and to tell me when it cannot succeed. _(8 pts, owner: Claude, Jira TS-43)_
 - [ ] **TS-E5-01 Prompt-injection defence for untrusted content**: Resumes and JDs treated as data, so that embedded instructions cannot steer agents. _(5 pts, owner: Claude, Jira TS-53)_
 - [ ] **TS-E5-03 Langfuse tracing and prompt versioning**: Traces and prompt versions, so that I can debug and compare agent behaviour. _(3 pts, owner: Claude, Jira TS-55)_

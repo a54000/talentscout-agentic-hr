@@ -1,0 +1,1226 @@
+{
+ "version": "retrieval-eval@1",
+ "note": "Synthetic profiles only (ADR-0005). Relevance is per case: grade 2 strong, 1 partial, 0 not relevant; every other case's candidates are 0 for this case. over_budget candidates are strong matches the hard filter must exclude.",
+ "cases": [
+  {
+   "id": "RQ-01",
+   "title": "AWS Cloud Architect",
+   "query": "AWS Cloud Architect. Must have: AWS, EKS, Terraform",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:1",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "AWS, EKS, Terraform, Helm",
+     "experience": "Designed AWS landing zones and ran EKS clusters provisioned with Terraform for 40 services."
+    },
+    {
+     "ref": "ats:2",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "AWS, EKS, Terraform, CloudFormation",
+     "experience": "Lead cloud architect: migrated workloads to EKS on AWS, all infrastructure in Terraform."
+    },
+    {
+     "ref": "ats:3",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Amazon Web Services, Kubernetes, infrastructure as code",
+     "experience": "Architected Amazon's managed Kubernetes platform for a bank; HashiCorp modules for every environment."
+    },
+    {
+     "ref": "ats:4",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Cloud architecture, container orchestration on Amazon",
+     "experience": "Built the company's Amazon cloud from scratch: managed Kubernetes clusters, VPC design, IaC with HCL."
+    },
+    {
+     "ref": "ats:5",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "AWS, EC2, S3",
+     "experience": "Administered EC2 instances and S3 buckets; no container or Terraform work."
+    },
+    {
+     "ref": "ats:6",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Sales, CRM, cloud reselling",
+     "experience": "Sold AWS, EKS and Terraform consulting packages to mid-market clients; exceeded quota."
+    },
+    {
+     "ref": "ats:7",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "AWS, EKS, Terraform, Helm",
+     "experience": "Designed AWS landing zones and ran EKS clusters provisioned with Terraform for 40 services.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-02",
+   "title": "Java Backend Developer",
+   "query": "Java Backend Developer. Must have: Java, Spring Boot, Microservices",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:8",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Java, Spring Boot, Microservices, Kafka",
+     "experience": "Built Spring Boot microservices in Java for a payments platform."
+    },
+    {
+     "ref": "ats:9",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Java 17, Spring Boot, REST, microservices",
+     "experience": "Senior Java developer: decomposed a monolith into Spring Boot microservices."
+    },
+    {
+     "ref": "ats:10",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "JVM, Spring framework, service-oriented design",
+     "experience": "Wrote backend services on the JVM with the Spring ecosystem; split the legacy app into small independently deployed services."
+    },
+    {
+     "ref": "ats:11",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Core Java, Spring MVC, distributed services",
+     "experience": "Server-side engineer building small REST services in Java with Spring, deployed independently."
+    },
+    {
+     "ref": "ats:12",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Java, Swing",
+     "experience": "Maintained a Java desktop application; no web services."
+    },
+    {
+     "ref": "ats:13",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Recruitment, IT hiring",
+     "experience": "Hired Java, Spring Boot and microservices developers for product companies."
+    },
+    {
+     "ref": "ats:14",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Java, Spring Boot, Microservices, Kafka",
+     "experience": "Built Spring Boot microservices in Java for a payments platform.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-03",
+   "title": "Data Engineer",
+   "query": "Data Engineer. Must have: Spark, Airflow, Python",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:15",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Spark, Airflow, Python, Hive",
+     "experience": "Built Spark batch pipelines orchestrated with Airflow, written in Python."
+    },
+    {
+     "ref": "ats:16",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "PySpark, Airflow, Python, Kafka",
+     "experience": "Data engineer: Airflow DAGs running PySpark jobs over a 40 TB lake."
+    },
+    {
+     "ref": "ats:17",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Distributed data processing, workflow scheduling, Python",
+     "experience": "Designed large-scale ETL on a Hadoop-style cluster with DAG-based scheduling and Python transforms."
+    },
+    {
+     "ref": "ats:18",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Big data pipelines, ETL orchestration",
+     "experience": "Moved nightly ETL to a cluster computing engine with scheduled DAGs; Python throughout."
+    },
+    {
+     "ref": "ats:19",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Python, Pandas, SQL",
+     "experience": "Wrote Python scripts and SQL reports; small data only."
+    },
+    {
+     "ref": "ats:20",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Training, corporate learning",
+     "experience": "Ran workshops introducing Spark, Airflow and Python to managers."
+    },
+    {
+     "ref": "ats:21",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Spark, Airflow, Python, Hive",
+     "experience": "Built Spark batch pipelines orchestrated with Airflow, written in Python.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-04",
+   "title": "React Frontend Developer",
+   "query": "React Frontend Developer. Must have: React, TypeScript, Redux",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:22",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "React, TypeScript, Redux, Jest",
+     "experience": "Built React single-page apps in TypeScript with Redux state management."
+    },
+    {
+     "ref": "ats:23",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "React 18, TypeScript, Redux Toolkit",
+     "experience": "Frontend lead for a React and TypeScript design system; Redux for state."
+    },
+    {
+     "ref": "ats:24",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Component-based UI, typed JavaScript, state containers",
+     "experience": "Built rich browser UIs from reusable components with statically typed JavaScript and a central state store."
+    },
+    {
+     "ref": "ats:25",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Single-page applications, TS, Flux architecture",
+     "experience": "Front-end engineer on SPAs using typed JS and a Flux-style store."
+    },
+    {
+     "ref": "ats:26",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "JavaScript, jQuery, HTML",
+     "experience": "Built web pages with jQuery and HTML; no React."
+    },
+    {
+     "ref": "ats:27",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Content writing",
+     "experience": "Wrote blog posts comparing React, TypeScript and Redux for a tech magazine."
+    },
+    {
+     "ref": "ats:28",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "React, TypeScript, Redux, Jest",
+     "experience": "Built React single-page apps in TypeScript with Redux state management.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-05",
+   "title": "QA Automation Engineer",
+   "query": "QA Automation Engineer. Must have: Selenium, Java, TestNG",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:29",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Selenium, Java, TestNG, Maven",
+     "experience": "Built a Selenium WebDriver framework in Java with TestNG suites."
+    },
+    {
+     "ref": "ats:30",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Selenium, TestNG, Java, Jenkins",
+     "experience": "QA automation: 1,200 Selenium tests in Java run with TestNG in CI."
+    },
+    {
+     "ref": "ats:31",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Browser test automation, WebDriver, Java test runner",
+     "experience": "Automated regression tests for web apps through WebDriver, organised in a Java test runner with data providers."
+    },
+    {
+     "ref": "ats:32",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "UI automation, page object model, Java",
+     "experience": "Wrote page-object UI automation in Java; nightly cross-browser regression."
+    },
+    {
+     "ref": "ats:33",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Manual testing, test cases",
+     "experience": "Wrote and executed manual test cases; some exposure to automation."
+    },
+    {
+     "ref": "ats:34",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Selenium sales",
+     "experience": "Account manager for a Selenium and TestNG tooling vendor; Java ecosystem clients."
+    },
+    {
+     "ref": "ats:35",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Selenium, Java, TestNG, Maven",
+     "experience": "Built a Selenium WebDriver framework in Java with TestNG suites.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-06",
+   "title": "DevOps Engineer",
+   "query": "DevOps Engineer. Must have: Jenkins, Docker, Ansible",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:36",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Jenkins, Docker, Ansible, Linux",
+     "experience": "Ran Jenkins pipelines building Docker images; servers configured with Ansible."
+    },
+    {
+     "ref": "ats:37",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Docker, Jenkins, Ansible, Git",
+     "experience": "DevOps engineer: Jenkins CI, Dockerised services, Ansible playbooks."
+    },
+    {
+     "ref": "ats:38",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "CI/CD, containers, configuration management",
+     "experience": "Owned the build-and-release pipeline, containerised every service and automated server configuration with playbooks."
+    },
+    {
+     "ref": "ats:39",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Build automation, container images, IaC playbooks",
+     "experience": "Set up continuous integration servers, image builds and agentless configuration management."
+    },
+    {
+     "ref": "ats:40",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Linux administration",
+     "experience": "Linux system administrator; patching and backups."
+    },
+    {
+     "ref": "ats:41",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Event management",
+     "experience": "Organised a DevOps meetup on Jenkins, Docker and Ansible."
+    },
+    {
+     "ref": "ats:42",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Jenkins, Docker, Ansible, Linux",
+     "experience": "Ran Jenkins pipelines building Docker images; servers configured with Ansible.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-07",
+   "title": "Data Scientist",
+   "query": "Data Scientist. Must have: Python, machine learning, NLP",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:43",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Python, machine learning, NLP, scikit-learn",
+     "experience": "Data scientist building machine learning and NLP models in Python."
+    },
+    {
+     "ref": "ats:44",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "NLP, Python, machine learning, transformers",
+     "experience": "Built NLP classifiers in Python; machine learning for customer support."
+    },
+    {
+     "ref": "ats:45",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Statistical modelling, text analytics, predictive models",
+     "experience": "Built predictive models and text analytics (topic models, sentiment) for a retailer."
+    },
+    {
+     "ref": "ats:46",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Language models, text classification, data science",
+     "experience": "Trained text classifiers and entity extractors on support tickets."
+    },
+    {
+     "ref": "ats:47",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Python, Excel, reporting",
+     "experience": "Business analyst producing Python reports and dashboards."
+    },
+    {
+     "ref": "ats:48",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Marketing",
+     "experience": "Marketed a Python machine learning and NLP course."
+    },
+    {
+     "ref": "ats:49",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Python, machine learning, NLP, scikit-learn",
+     "experience": "Data scientist building machine learning and NLP models in Python.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-08",
+   "title": "Azure Cloud Engineer",
+   "query": "Azure Cloud Engineer. Must have: Azure, AKS, ARM templates",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:50",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Azure, AKS, ARM templates, Bicep",
+     "experience": "Deployed AKS clusters on Azure with ARM templates."
+    },
+    {
+     "ref": "ats:51",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Azure, AKS, ARM, Azure DevOps",
+     "experience": "Azure cloud engineer: ARM templates for AKS and networking."
+    },
+    {
+     "ref": "ats:52",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Microsoft cloud, managed Kubernetes, resource manager templates",
+     "experience": "Built Microsoft's managed Kubernetes clusters with resource manager templates for every subscription."
+    },
+    {
+     "ref": "ats:53",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Microsoft cloud platform, container hosting, IaC",
+     "experience": "Engineer on Microsoft cloud: Kubernetes hosting and declarative deployments."
+    },
+    {
+     "ref": "ats:54",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Office 365 administration",
+     "experience": "Administered Office 365 and Active Directory users."
+    },
+    {
+     "ref": "ats:55",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Azure licensing sales",
+     "experience": "Sold Azure, AKS and ARM template workshops to enterprises."
+    },
+    {
+     "ref": "ats:56",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Azure, AKS, ARM templates, Bicep",
+     "experience": "Deployed AKS clusters on Azure with ARM templates.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-09",
+   "title": ".NET Developer",
+   "query": ".NET Developer. Must have: C#, ASP.NET Core, SQL Server",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:57",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "C#, ASP.NET Core, SQL Server, Entity Framework",
+     "experience": "Built ASP.NET Core APIs in C# on SQL Server."
+    },
+    {
+     "ref": "ats:58",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "C#, ASP.NET Core, SQL Server, Azure",
+     "experience": ".NET developer: C# web APIs with ASP.NET Core and SQL Server."
+    },
+    {
+     "ref": "ats:59",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Microsoft web stack, dotnet, relational databases",
+     "experience": "Developed web APIs on Microsoft's dotnet stack with an MS relational database."
+    },
+    {
+     "ref": "ats:60",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Dotnet core web services, T-SQL",
+     "experience": "Backend developer writing dotnet web services and T-SQL stored procedures."
+    },
+    {
+     "ref": "ats:61",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "VB6, MS Access",
+     "experience": "Maintained VB6 desktop tools with Access databases."
+    },
+    {
+     "ref": "ats:62",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Training",
+     "experience": "Taught a C#, ASP.NET Core and SQL Server bootcamp's marketing module."
+    },
+    {
+     "ref": "ats:63",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "C#, ASP.NET Core, SQL Server, Entity Framework",
+     "experience": "Built ASP.NET Core APIs in C# on SQL Server.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-10",
+   "title": "Salesforce Developer",
+   "query": "Salesforce Developer. Must have: Salesforce, Apex, Lightning",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:64",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Salesforce, Apex, Lightning Web Components",
+     "experience": "Salesforce developer writing Apex triggers and Lightning components."
+    },
+    {
+     "ref": "ats:65",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Apex, Lightning, Salesforce CPQ",
+     "experience": "Built Lightning apps and Apex integrations on Salesforce."
+    },
+    {
+     "ref": "ats:66",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "CRM platform development, SFDC, LWC",
+     "experience": "Customised the SFDC CRM platform with server-side code and LWC front ends."
+    },
+    {
+     "ref": "ats:67",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "SFDC customisation, triggers, CRM integrations",
+     "experience": "Developer on the SFDC platform: triggers, batch classes, CRM integrations."
+    },
+    {
+     "ref": "ats:68",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Salesforce admin",
+     "experience": "Salesforce administrator: users, reports, page layouts."
+    },
+    {
+     "ref": "ats:69",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "CRM sales",
+     "experience": "Sold Salesforce, Apex and Lightning implementation services."
+    },
+    {
+     "ref": "ats:70",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Salesforce, Apex, Lightning Web Components",
+     "experience": "Salesforce developer writing Apex triggers and Lightning components.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-11",
+   "title": "SAP FICO Consultant",
+   "query": "SAP FICO Consultant. Must have: SAP FI, SAP CO, S/4HANA",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:71",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "SAP FI, SAP CO, S/4HANA",
+     "experience": "SAP FICO consultant on an S/4HANA rollout: FI and CO configuration."
+    },
+    {
+     "ref": "ats:72",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "SAP FICO, S/4HANA, GL, AP, AR",
+     "experience": "Configured SAP FI and CO modules in S/4HANA for a manufacturer."
+    },
+    {
+     "ref": "ats:73",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "ERP finance and controlling, SAP S4",
+     "experience": "Implemented the finance and controlling modules of the ERP's latest suite."
+    },
+    {
+     "ref": "ats:74",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Financial accounting and cost accounting in SAP",
+     "experience": "Functional consultant for financial accounting and cost centre accounting in SAP."
+    },
+    {
+     "ref": "ats:75",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "SAP MM",
+     "experience": "SAP materials management consultant; no finance modules."
+    },
+    {
+     "ref": "ats:76",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Recruiter",
+     "experience": "Recruited SAP FI, SAP CO and S/4HANA consultants."
+    },
+    {
+     "ref": "ats:77",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "SAP FI, SAP CO, S/4HANA",
+     "experience": "SAP FICO consultant on an S/4HANA rollout: FI and CO configuration.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-12",
+   "title": "Android Developer",
+   "query": "Android Developer. Must have: Android, Kotlin, Jetpack Compose",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:78",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Android, Kotlin, Jetpack Compose, Coroutines",
+     "experience": "Android developer building Kotlin apps with Jetpack Compose."
+    },
+    {
+     "ref": "ats:79",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Kotlin, Android, Jetpack Compose, MVVM",
+     "experience": "Built a Jetpack Compose UI in Kotlin for an Android banking app."
+    },
+    {
+     "ref": "ats:80",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Mobile apps for Google's OS, declarative UI",
+     "experience": "Shipped mobile apps for Google's mobile OS with a declarative UI toolkit."
+    },
+    {
+     "ref": "ats:81",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Native mobile development, modern JVM language",
+     "experience": "Native mobile engineer writing apps in a modern JVM language with declarative screens."
+    },
+    {
+     "ref": "ats:82",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Flutter, Dart",
+     "experience": "Built cross-platform apps in Flutter."
+    },
+    {
+     "ref": "ats:83",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "App store marketing",
+     "experience": "Promoted Android apps; wrote Kotlin and Jetpack Compose job posts."
+    },
+    {
+     "ref": "ats:84",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Android, Kotlin, Jetpack Compose, Coroutines",
+     "experience": "Android developer building Kotlin apps with Jetpack Compose.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-13",
+   "title": "Site Reliability Engineer",
+   "query": "Site Reliability Engineer. Must have: SRE, Prometheus, Grafana",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:85",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "SRE, Prometheus, Grafana, Kubernetes",
+     "experience": "SRE running Prometheus and Grafana monitoring and on-call."
+    },
+    {
+     "ref": "ats:86",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Prometheus, Grafana, SLOs, SRE",
+     "experience": "Site reliability engineer: Prometheus alerts, Grafana dashboards, SLOs."
+    },
+    {
+     "ref": "ats:87",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Reliability engineering, observability, metrics and dashboards",
+     "experience": "Owned uptime: metrics collection, alerting and dashboards, error budgets and incident reviews."
+    },
+    {
+     "ref": "ats:88",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Production operations, monitoring, alerting",
+     "experience": "Ran production on-call, time-series monitoring and service level objectives."
+    },
+    {
+     "ref": "ats:89",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Network support",
+     "experience": "L2 network support engineer."
+    },
+    {
+     "ref": "ats:90",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Conference speaker booking",
+     "experience": "Booked SRE, Prometheus and Grafana speakers for a conference."
+    },
+    {
+     "ref": "ats:91",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "SRE, Prometheus, Grafana, Kubernetes",
+     "experience": "SRE running Prometheus and Grafana monitoring and on-call.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-14",
+   "title": "Cybersecurity Analyst",
+   "query": "Cybersecurity Analyst. Must have: SIEM, Splunk, incident response",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:92",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "SIEM, Splunk, incident response, SOC",
+     "experience": "SOC analyst using Splunk SIEM for incident response."
+    },
+    {
+     "ref": "ats:93",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Splunk, SIEM, incident response, threat hunting",
+     "experience": "Security analyst: Splunk correlation rules and incident response."
+    },
+    {
+     "ref": "ats:94",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Security operations, log correlation, breach handling",
+     "experience": "Worked in the security operations centre correlating logs and handling breaches."
+    },
+    {
+     "ref": "ats:95",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Threat detection, security monitoring, forensics",
+     "experience": "Detected threats from central security monitoring and led forensic investigations."
+    },
+    {
+     "ref": "ats:96",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "IT helpdesk",
+     "experience": "Helpdesk engineer resetting passwords."
+    },
+    {
+     "ref": "ats:97",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Insurance sales",
+     "experience": "Sold cyber insurance covering SIEM, Splunk and incident response costs."
+    },
+    {
+     "ref": "ats:98",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "SIEM, Splunk, incident response, SOC",
+     "experience": "SOC analyst using Splunk SIEM for incident response.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-15",
+   "title": "Payroll Specialist",
+   "query": "Payroll Specialist. Must have: Payroll, PF, ESI",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:99",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Payroll, PF, ESI, TDS",
+     "experience": "Processed monthly payroll for 2,000 employees including PF and ESI."
+    },
+    {
+     "ref": "ats:100",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Payroll processing, PF, ESI, statutory compliance",
+     "experience": "Payroll executive handling PF and ESI filings."
+    },
+    {
+     "ref": "ats:101",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Salary processing, provident fund, employee state insurance",
+     "experience": "Ran salary processing with provident fund and employee state insurance deductions."
+    },
+    {
+     "ref": "ats:102",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Compensation processing, statutory deductions",
+     "experience": "Managed monthly salaries and statutory deductions and returns."
+    },
+    {
+     "ref": "ats:103",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "HR generalist",
+     "experience": "HR generalist: onboarding and exits."
+    },
+    {
+     "ref": "ats:104",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Software sales",
+     "experience": "Sold payroll software with PF and ESI modules."
+    },
+    {
+     "ref": "ats:105",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Payroll, PF, ESI, TDS",
+     "experience": "Processed monthly payroll for 2,000 employees including PF and ESI.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-16",
+   "title": "Talent Acquisition Recruiter",
+   "query": "Talent Acquisition Recruiter. Must have: Recruitment, IT hiring, Naukri",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:106",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Recruitment, IT hiring, Naukri, LinkedIn",
+     "experience": "IT recruiter sourcing on Naukri and LinkedIn; 15 hires a month."
+    },
+    {
+     "ref": "ats:107",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "IT hiring, Naukri, recruitment, screening",
+     "experience": "Recruitment consultant for IT hiring using Naukri."
+    },
+    {
+     "ref": "ats:108",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Talent acquisition, technology hiring, job portals",
+     "experience": "Talent acquisition partner for technology roles; sourcing from job portals and referrals."
+    },
+    {
+     "ref": "ats:109",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Tech hiring, sourcing, candidate screening",
+     "experience": "End-to-end hiring for engineering teams: sourcing, screening, offers."
+    },
+    {
+     "ref": "ats:110",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "HR operations",
+     "experience": "HR operations: attendance and leave."
+    },
+    {
+     "ref": "ats:111",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Software developer",
+     "experience": "Built a Naukri integration for an IT hiring and recruitment tool in Java."
+    },
+    {
+     "ref": "ats:112",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Recruitment, IT hiring, Naukri, LinkedIn",
+     "experience": "IT recruiter sourcing on Naukri and LinkedIn; 15 hires a month.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-17",
+   "title": "Accounts Executive",
+   "query": "Accounts Executive. Must have: GST, TDS, Tally",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:113",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "GST, TDS, Tally, accounts",
+     "experience": "Accounts executive filing GST and TDS returns in Tally."
+    },
+    {
+     "ref": "ats:114",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Tally, GST returns, TDS, reconciliation",
+     "experience": "Maintained books in Tally; GST and TDS compliance."
+    },
+    {
+     "ref": "ats:115",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Indirect tax returns, tax deducted at source, accounting software",
+     "experience": "Filed indirect tax returns and tax deducted at source; bookkeeping in an accounting package."
+    },
+    {
+     "ref": "ats:116",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Bookkeeping, statutory tax filings",
+     "experience": "Handled bookkeeping, ledgers and monthly statutory tax filings."
+    },
+    {
+     "ref": "ats:117",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Cashier",
+     "experience": "Cashier at a retail store."
+    },
+    {
+     "ref": "ats:118",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Tax software sales",
+     "experience": "Sold GST, TDS and Tally training courses."
+    },
+    {
+     "ref": "ats:119",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "GST, TDS, Tally, accounts",
+     "experience": "Accounts executive filing GST and TDS returns in Tally.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-18",
+   "title": "Business Development Manager",
+   "query": "Business Development Manager. Must have: B2B sales, SaaS, enterprise accounts",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:120",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "B2B sales, SaaS, enterprise accounts",
+     "experience": "Business development manager closing B2B SaaS deals with enterprise accounts."
+    },
+    {
+     "ref": "ats:121",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "SaaS, B2B sales, key accounts",
+     "experience": "Sold SaaS subscriptions in B2B; managed enterprise accounts."
+    },
+    {
+     "ref": "ats:122",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Business development, software subscriptions, large customers",
+     "experience": "Grew revenue selling software subscriptions to large corporate customers."
+    },
+    {
+     "ref": "ats:123",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "New business, cloud software, corporate clients",
+     "experience": "Hunted new business for a cloud software firm among corporate clients."
+    },
+    {
+     "ref": "ats:124",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Retail sales",
+     "experience": "Retail store sales associate."
+    },
+    {
+     "ref": "ats:125",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "SaaS developer",
+     "experience": "Built B2B SaaS features for enterprise accounts as a backend engineer."
+    },
+    {
+     "ref": "ats:126",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "B2B sales, SaaS, enterprise accounts",
+     "experience": "Business development manager closing B2B SaaS deals with enterprise accounts.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-19",
+   "title": "Tool Room Engineer",
+   "query": "Tool Room Engineer. Must have: CNC, EDM, die making",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:127",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "CNC, EDM, die making, tool room",
+     "experience": "Tool room engineer: CNC machining, EDM and die making."
+    },
+    {
+     "ref": "ats:128",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "EDM, CNC programming, press tools, die making",
+     "experience": "Made press dies on CNC and EDM machines."
+    },
+    {
+     "ref": "ats:129",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Precision machining, spark erosion, press tool manufacture",
+     "experience": "Manufactured press tools with precision machining and spark erosion."
+    },
+    {
+     "ref": "ats:130",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Mould and die manufacture, computer-controlled machining",
+     "experience": "Tool maker for moulds and dies on computer-controlled machines."
+    },
+    {
+     "ref": "ats:131",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Production supervisor",
+     "experience": "Shift supervisor on an assembly line."
+    },
+    {
+     "ref": "ats:132",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Machine sales",
+     "experience": "Sold CNC and EDM machines to die making shops."
+    },
+    {
+     "ref": "ats:133",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "CNC, EDM, die making, tool room",
+     "experience": "Tool room engineer: CNC machining, EDM and die making.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  },
+  {
+   "id": "RQ-20",
+   "title": "Analytics Engineer",
+   "query": "Analytics Engineer. Must have: Snowflake, dbt, SQL",
+   "constraints": {
+    "budgetMaxLpa": 45,
+    "noticeMaxDays": 60
+   },
+   "candidates": [
+    {
+     "ref": "ats:134",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "Snowflake, dbt, SQL, Looker",
+     "experience": "Analytics engineer building dbt models in SQL on Snowflake."
+    },
+    {
+     "ref": "ats:135",
+     "kind": "exact",
+     "grade": 2,
+     "skills": "dbt, Snowflake, SQL, data modelling",
+     "experience": "Modelled the warehouse in dbt on Snowflake."
+    },
+    {
+     "ref": "ats:136",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Cloud data warehouse, transformation framework, data modelling",
+     "experience": "Built transformation layers in a cloud data warehouse with version-controlled models and tests."
+    },
+    {
+     "ref": "ats:137",
+     "kind": "other_words",
+     "grade": 2,
+     "skills": "Warehouse modelling, ELT, analytics layer",
+     "experience": "Designed ELT and the analytics layer in a cloud warehouse."
+    },
+    {
+     "ref": "ats:138",
+     "kind": "partial",
+     "grade": 1,
+     "skills": "Excel, MIS",
+     "experience": "MIS executive preparing Excel reports."
+    },
+    {
+     "ref": "ats:139",
+     "kind": "decoy",
+     "grade": 0,
+     "skills": "Partner manager",
+     "experience": "Managed partnerships with Snowflake and dbt resellers; no SQL."
+    },
+    {
+     "ref": "ats:140",
+     "kind": "over_budget",
+     "grade": 2,
+     "skills": "Snowflake, dbt, SQL, Looker",
+     "experience": "Analytics engineer building dbt models in SQL on Snowflake.",
+     "expectedCtcLpa": 80
+    }
+   ]
+  }
+ ]
+}

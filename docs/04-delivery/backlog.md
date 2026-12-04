@@ -500,7 +500,7 @@ Acceptance criteria:
 - Given an analysed requirement, when the agent runs, then it issues at most 5 tool calls and returns candidates with retrieved evidence
 - Given the UC-001 dataset, when the agent searches, then it reports funnel counts per stage (experience, skills, budget, notice)
 
-### TS-E2-06: Retrieval evaluation: hybrid vs keyword  (4 pts, Sprint 8, To do, Jira TS-41)
+### TS-E2-06: Retrieval evaluation: hybrid vs keyword  (4 pts, Sprint 8, Done, Jira TS-41)
 
 *As an architect I want recall@10 and nDCG@10 measured so that the hybrid design is justified with data.*
 
