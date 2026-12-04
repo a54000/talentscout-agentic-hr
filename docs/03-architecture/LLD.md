@@ -430,6 +430,7 @@ Latency (acceptance: 50k profiles, p95 < 1 s locally): `scripts/bench_search.py`
 | `requirement.get` | requirements:read | built: title, client, constraints, must-have names, open questions |
 | `candidates.get`, `candidates.get_resume_chunks`, `candidates.funnel` | candidates:read | built |
 | `pitch.search` (TS-E9-01) | candidates:read | built |
+| `pitch.drive_summary` (TS-E9-03) | candidates:read | built |
 | `evidence.verify` | candidates:read | built: each quote in the CV, yes or no |
 | `policy.check` | policy:check | built: constraint fit (CTC, notice, location) |
 | `candidates.search_hybrid` | candidates:read | built (TS-E2-04): see section 6 |
@@ -547,6 +548,17 @@ Tests: `tests/test_pitch_leak.py` covers 18 kinds of leak, a clean 200-profile p
 - **Erasure.** `pitch_packs` naming an erased candidate are deleted with it (`ERASE`).
 
 Tests: `tests/test_pitch_pack.py`.
+
+## 7d. Hiring-drive pool summary (TS-E9-03, FR-PIT-5)
+
+`services/agents/app/pitch/drive.py`, exposed as the MCP tool `pitch.drive_summary` and `POST /v1/pitches/drive-summary` (service token). Counts only; no candidate is listed.
+
+- **Brief.** `DriveBrief`: skills (1-20), and optionally locations, an experience band, a notice limit and a budget. Extra fields are refused.
+- **Pool and limits.** Every non-duplicate candidate (the search pool, `Backend.pool()`). The brief's limits use the search's rules (`hybrid.fit`): outside any limit is left out; a missing value stays in and is counted under `unchecked`.
+- **Available.** Within the limits and recording at least one of the drive's skills.
+- **Counts.** `bySkill` (overlapping), `withAllSkills`, `byExperience` (0-2, 2-5, 5-8, 8-12, 12-18, 18+ years, not stated), `byLocation` (15 largest plus `other`), `byNotice` (the pitch pack's bands), and a funnel: pool → within limits → available. Each grouping except skills adds up to `available`.
+
+Tests: `tests/test_drive_summary.py`.
 
 ## 8. Guardrails (Sprint 5, outline)
 Input: PII masking (Presidio-style regex plus a name list), injection heuristics, untrusted-content delimiters. Output: schema validation, evidence verification, protected-attribute filter, toxicity filter. Action: scope check, approval token check, rate and loop limits.

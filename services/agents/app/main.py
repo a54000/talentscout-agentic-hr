@@ -392,6 +392,18 @@ def export_pack(pack_id: str, body: PackDecision) -> dict[str, Any]:
     return _pack_call(export, pack_id, body.approvalId, body.by, audit)
 
 
+@app.post("/v1/pitches/drive-summary", dependencies=[Depends(require_service_token)])
+def drive_summary(body: dict[str, Any]) -> dict[str, Any]:
+    """TS-E9-03 (FR-PIT-5): counts by skill, experience band, location and notice; no candidate."""
+    from app.mcp.client import ToolCallFailed
+
+    try:
+        return get_tools().for_agent("sourcing").call("pitch.drive_summary", body)
+    except ToolCallFailed as exc:
+        status = 422 if exc.code == "invalid_arguments" else 502
+        raise HTTPException(status_code=status, detail=exc.code) from None
+
+
 @app.get("/v1/runs", dependencies=[Depends(require_service_token)])
 def list_supervisor_runs(
     status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed|stopped_limit)$"),

@@ -45,9 +45,9 @@ def tool_server():
 def test_the_agents_discover_the_catalogue_and_call_a_tool(tool_server):
     tools = McpTools(tool_server, TOKEN, agent="supervisor")
     listed = {t["name"]: t for t in tools.list()}
-    # The supervisor's session (TS-E4-03): its 12 tools (with message.send, TS-E8-04, and pitch.search,
-    # TS-E9-01), not policy.check or memory.search_feedback.
-    assert len(listed) == 12 and "pitch.search" in listed and "message.send" in listed
+    # The supervisor's session (TS-E4-03): its 13 tools (with message.send, TS-E8-04, pitch.search and
+    # pitch.drive_summary, TS-E9-01/03), not policy.check or memory.search_feedback.
+    assert len(listed) == 13 and "pitch.search" in listed and "message.send" in listed
     assert "policy.check" not in listed
     assert listed["requirement.get"]["scope"] == "requirements:read"
     assert listed["shortlist.finalise"]["sideEffecting"] is True
