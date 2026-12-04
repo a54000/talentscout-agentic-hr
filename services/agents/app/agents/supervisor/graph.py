@@ -176,10 +176,11 @@ def _guarded(name: str, worker: Worker) -> Callable[[RunState], dict[str, Any]]:
             changed = True
         if changed:
             update = {"escalation": f"{name} tried to change the mandatory constraints"}
-        keep = ("qualified", "summary", "memories", "roleFamily")  # memories: TS-E4-05 (FR-MEM-3)
+        # memories: TS-E4-05 (FR-MEM-3); funnel and found refs: TS-E2-05. Never CV text.
+        keep = ("qualified", "summary", "memories", "roleFamily", "funnel", "found")
         observation = {"agent": name, **{k: v for k, v in update.items() if k in keep}}
-        update.pop("memories", None)
-        update.pop("roleFamily", None)
+        for k in ("memories", "roleFamily", "funnel", "found"):
+            update.pop(k, None)
         used = update.pop("tokens", 0)
         return {
             **update,

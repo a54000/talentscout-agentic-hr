@@ -161,7 +161,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | Story | Title | Points | Status |
 |---|---|---|---|
 | TS-E2-04 | Hybrid search with RRF and filters | 5 | Done |
-| TS-E2-05 | Sourcing agent with tool calling | 5 | To do |
+| TS-E2-05 | Sourcing agent with tool calling | 5 | Done |
 | TS-E2-06 | Retrieval evaluation: hybrid vs keyword | 4 | Done |
 | TS-E3-02 | Bottleneck diagnosis, replanning and escalation (UC-001) | 8 | To do |
 | TS-E5-01 | Prompt-injection defence for untrusted content | 5 | To do |

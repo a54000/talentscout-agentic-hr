@@ -24,6 +24,8 @@ class FakeTools:
     def call(self, name, arguments):
         if name == "memory.search_feedback":  # TS-E4-05
             return {"roleFamily": "Other", "feedback": []}
+        if name == "candidates.search_hybrid":  # TS-E2-05: nobody found, so the run escalates
+            return {"results": [], "funnel": {"pool": 0}}
         assert name == "requirement.get"
         return {"constraints": UC, "openQuestions": []}
 

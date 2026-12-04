@@ -1,10 +1,11 @@
 """Hybrid candidate search over the ATS pool (TS-E2-04, FR-CAND-2/3; ADR-0003).
 
-  1. **Hard filters first.** The requirement's mandatory constraints (budget, notice, location,
-     experience) decide who may rank at all, with the same rules the audit uses
-     (`app.audit.checks.constraint_fit`), so search and audit never disagree. A candidate whose
-     entered value is outside a limit never appears. A missing value is not outside: the candidate
-     can rank, and the result says which fields are `unknown`. Duplicates are left out.
+  1. **Hard filters first.** The requirement's mandatory constraints (experience, budget, notice,
+     location; counted as a funnel in that order, TS-E2-05) decide who may rank at all, with the
+     same rules the audit uses (`app.audit.checks.constraint_fit`), so search and audit never
+     disagree. A candidate whose entered value is outside a limit never appears. A missing value
+     is not outside: the candidate can rank, and the result says which fields are `unknown`.
+     Duplicates are left out.
   2. **Two searches over the masked CV chunks** (`resume_chunks`), each limited to the eligible
      candidates: vector (`$vectorSearch`, query embedded on the local model with the
      `search_query:` prefix) and keyword (`$search`, Lucene English analyser, for exact words
@@ -38,7 +39,7 @@ FILTER_FIELDS = ("externalRef", "expectedCtcLpa", "noticeDays", "servingNotice",
 
 
 class SearchStore(Protocol):
-    def pool(self, prefilter: dict[str, Any]) -> list[dict[str, Any]]: ...
+    def pool(self) -> list[dict[str, Any]]: ...
     def vector_hits(
         self, vector: list[float], refs: list[str] | None, limit: int
     ) -> list[dict[str, Any]]: ...
@@ -65,41 +66,36 @@ class Limits:
                 "locations": list(self.locations), "workMode": self.work_mode}  # fmt: skip
 
 
-def prefilter(limits: Limits) -> dict[str, Any]:
-    """A cheap MongoDB query that only removes candidates who are certainly outside; the exact
-    check (serving notice, cities and their aliases) runs in Python afterwards."""
-    clauses: list[dict[str, Any]] = [{"isDuplicate": {"$ne": True}}]
-    if limits.budget_max_lpa is not None:
-        clauses.append(
-            {"$or": [{"expectedCtcLpa": {"$lte": limits.budget_max_lpa}}, {"expectedCtcLpa": None}]}
-        )
-    if limits.min_years is not None:
-        clauses.append({"$or": [{"totalExperienceYears": {"$gte": limits.min_years}},
-                                {"totalExperienceYears": None}]})  # fmt: skip
-    if limits.max_years is not None:
-        clauses.append({"$or": [{"totalExperienceYears": {"$lte": limits.max_years}},
-                                {"totalExperienceYears": None}]})  # fmt: skip
-    return {"$and": clauses}
+STAGES = ("experience", "budget", "notice", "location")  # the funnel order (TS-E2-05)
 
 
-def eligibility(cand: dict[str, Any], limits: Limits, today: date) -> tuple[bool, list[str]]:
-    """(may rank, fields we could not check). Same rules as the audit's constraint fit."""
-    fit = constraint_fit(cand, limits.as_constraints(), today)
+def fit(cand: dict[str, Any], limits: Limits, today: date) -> dict[str, str]:
+    """{stage: within | outside | unknown} with the audit's rules (constraint_fit) plus experience."""
+    out = constraint_fit(cand, limits.as_constraints(), today)
     years = cand.get("totalExperienceYears")
-    if limits.min_years is not None or limits.max_years is not None:
-        if years is None:
-            fit["experience"] = {"result": "unknown"}
-        else:
-            low = limits.min_years is None or years >= limits.min_years
-            high = limits.max_years is None or years <= limits.max_years
-            fit["experience"] = {"result": "within" if low and high else "outside"}
-    if any(v["result"] == "outside" for v in fit.values()):
+    if limits.min_years is None and limits.max_years is None:
+        exp = "unknown"
+    elif years is None:
+        exp = "unknown"
+    else:
+        low = limits.min_years is None or years >= limits.min_years
+        high = limits.max_years is None or years <= limits.max_years
+        exp = "within" if low and high else "outside"
+    return {"experience": exp, "budget": out["ctc"]["result"], "notice": out["notice"]["result"],
+            "location": out["location"]["result"]}  # fmt: skip
+
+
+def eligibility(cand: dict[str, Any], limits: Limits, today: date, stages: dict[str, str] | None = None
+                ) -> tuple[bool, list[str]]:  # fmt: skip
+    """(may rank, stages we could not check because the candidate's value is missing)."""
+    stages = stages or fit(cand, limits, today)
+    if "outside" in stages.values():
         return False, []
     # "unknown" because the requirement set no limit is not worth reporting; a missing entry is.
-    set_limits = {"ctc": limits.budget_max_lpa is not None, "notice": limits.notice_max_days is not None,
-                  "location": bool(limits.locations) and limits.work_mode != "remote",
-                  "experience": limits.min_years is not None or limits.max_years is not None}  # fmt: skip
-    return True, sorted(k for k, v in fit.items() if v["result"] == "unknown" and set_limits.get(k))
+    has_limit = {"budget": limits.budget_max_lpa is not None, "notice": limits.notice_max_days is not None,
+                 "location": bool(limits.locations) and limits.work_mode != "remote",
+                 "experience": limits.min_years is not None or limits.max_years is not None}  # fmt: skip
+    return True, sorted(k for k, v in stages.items() if v == "unknown" and has_limit[k])
 
 
 def _ranks(hits: list[dict[str, Any]], allowed: set[str]) -> dict[str, tuple[int, dict[str, Any]]]:
@@ -133,8 +129,15 @@ def search(store: SearchStore, embed: Any, req: dict[str, Any], query: str, limi
     limits = Limits.from_requirement(req)
     today = today or datetime.now(UTC).date()
     unknown: dict[str, list[str]] = {}
-    for cand in store.pool(prefilter(limits)):
-        ok, missing = eligibility(cand, limits, today)
+    funnel = {"pool": 0, **dict.fromkeys(STAGES, 0)}  # cumulative: each stage keeps the previous ones
+    for cand in store.pool():
+        funnel["pool"] += 1
+        stages = fit(cand, limits, today)
+        for stage in STAGES:
+            if stages[stage] == "outside":
+                break
+            funnel[stage] += 1
+        ok, missing = eligibility(cand, limits, today, stages)
         if ok:
             unknown[cand["externalRef"]] = missing
     allowed = set(unknown)
@@ -142,18 +145,28 @@ def search(store: SearchStore, embed: Any, req: dict[str, Any], query: str, limi
     # chunks to fetch: a few per candidate; more without a pre-filter, as most are then filtered out
     fetch = limit * 5 if refs is not None else limit * 25
     lists: dict[str, dict[str, tuple[int, dict[str, Any]]]] = {}
+    vector_down = False
     if allowed and mode in ("hybrid", "vector"):
-        vector = embed([QUERY_PREFIX + query])[0]
-        lists["vector"] = _ranks(store.vector_hits(vector, refs, fetch), allowed)
+        try:
+            vector = embed([QUERY_PREFIX + query])[0]
+        except Exception:  # the local model is down: keyword search still answers, and says so
+            vector_down = True
+            mode = "keyword" if mode == "hybrid" else mode
+        else:
+            lists["vector"] = _ranks(store.vector_hits(vector, refs, fetch), allowed)
     if allowed and mode in ("hybrid", "keyword"):
         lists["keyword"] = _ranks(store.text_hits(query, refs, fetch), allowed)
-    results = rrf(lists)[:limit]
+    fused = rrf(lists)
+    results = fused[:limit]
     for r in results:
         r["unknown"] = unknown[r["candidateRef"]]
     return {
         "mode": mode,
         "results": results,
         "counts": {"eligible": len(allowed), **{name: len(ranks) for name, ranks in lists.items()}},
+        # TS-E2-05: pool -> experience -> budget -> notice -> location (= eligible) -> skills (found)
+        "funnel": {**funnel, "skills": len(fused)},
+        **({"vectorUnavailable": True} if vector_down else {}),
     }
 
 
@@ -163,9 +176,10 @@ class MongoSearchStore:
     def __init__(self, db: Any, embedding_model: str) -> None:
         self.db, self.model = db, embedding_model
 
-    def pool(self, prefilter: dict[str, Any]) -> list[dict[str, Any]]:
+    def pool(self) -> list[dict[str, Any]]:
+        """Every candidate except duplicates, filter fields only (the funnel needs them all)."""
         fields = dict.fromkeys(FILTER_FIELDS, 1) | {"_id": 0}
-        return list(self.db["candidates"].find(prefilter, fields))
+        return list(self.db["candidates"].find({"isDuplicate": {"$ne": True}}, fields))
 
     def vector_hits(self, vector: list[float], refs: list[str] | None, limit: int) -> list[dict[str, Any]]:
         flt: dict[str, Any] = {"embeddingModel": {"$eq": self.model}}
@@ -192,14 +206,13 @@ class MongoSearchStore:
 
 
 class MemorySearchStore:
-    """For tests: the same contract over lists. `pool` keeps the duplicate rule only; the exact
-    eligibility check runs in `search`, as with MongoDB."""
+    """For tests: the same contract over lists."""
 
     def __init__(self, candidates: list[dict[str, Any]], chunks: list[dict[str, Any]]) -> None:
         self.candidates, self.chunks = candidates, chunks
         self.calls: list[tuple[str, int, int | None]] = []
 
-    def pool(self, prefilter: dict[str, Any]) -> list[dict[str, Any]]:
+    def pool(self) -> list[dict[str, Any]]:
         return [{k: c.get(k) for k in FILTER_FIELDS} for c in self.candidates if not c.get("isDuplicate")]
 
     def _within(self, refs: list[str] | None) -> list[dict[str, Any]]:

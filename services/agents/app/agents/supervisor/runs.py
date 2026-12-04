@@ -147,7 +147,7 @@ class EventLog:
             step = int(update.get("step_index", 1))
             self.emit("tool_call", agent=node, step=step, iteration=update.get("iterations"))
             last = (update.get("observations") or [{}])[-1]
-            keep = ("agent", "qualified", "summary")
+            keep = ("agent", "qualified", "summary", "funnel", "found")  # funnel, found: TS-E2-05
             self.emit("observation", **{k: v for k, v in last.items() if k in keep})
             if "memories" in last:  # TS-E4-05 (FR-MEM-3): what the plan took from feedback memory
                 self.emit("memory", agent=node, roleFamily=last.get("roleFamily"), notes=last["memories"])

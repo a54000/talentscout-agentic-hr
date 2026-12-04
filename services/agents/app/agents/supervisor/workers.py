@@ -71,29 +71,73 @@ def requirement_worker(tools: Tools):
     return worker
 
 
-def sourcing_worker(tools: Tools):
+def search_query(req: dict[str, Any]) -> str:
+    """The query the Sourcing agent writes from the brief (FR-AGT-6): title and mandatory skills, the
+    same shape the retrieval evaluation measures (TS-E2-06). No boolean strings for anyone to write."""
+    skills = ((req.get("constraints") or {}).get("mandatorySkills")) or req.get("mustHave") or []
+    title = str(req.get("title") or "").strip() or "Candidate"
+    return f"{title}. Must have: {', '.join(skills)}" if skills else title
+
+
+def _funnel_text(f: dict[str, int]) -> str:
+    stages = ("experience", "budget", "notice", "location", "skills")
+    return f"{f.get('pool', 0)} in the pool → " + " → ".join(f"{s} {f.get(s, 0)}" for s in stages)
+
+
+def sourcing_worker(tools: Tools, limit: int = 25):
+    """TS-E2-05 (FR-AGT-6): finds candidates through tools only, at most 3 calls a step:
+    1. `requirement.get` (the brief), 2. `memory.search_feedback` (first step only; TS-E4-05),
+    3. `candidates.search_hybrid` (TS-E2-04: hard filters first, then vector + keyword).
+    Returns the funnel per stage and the candidates found with their CV evidence (kept in the run
+    state, not in the trace: the trace holds refs and counts only)."""
+
     def worker(state: dict[str, Any]) -> dict[str, Any]:
+        session = step_session(tools, "sourcing", state)
+        out: dict[str, Any] = {}
         earlier = [
             o for o in state.get("observations") or [] if o.get("agent") == "sourcing" and "memories" in o
         ]
-        if earlier:  # a replan: the feedback was read at the first sourcing step and is in the trace
-            n = len(earlier[0]["memories"])
-            return {"summary": f"sourcing: {n} past feedback notes still apply; candidate search comes "
-                    "with the sourcing stories"}  # fmt: skip
-        session = step_session(tools, "sourcing", state)
         try:
-            found = session.call("memory.search_feedback", {"requirementRef": state["requirement_ref"]})
-        except ToolCallFailed as exc:  # memory is advice: the plan goes on without it
-            return {"summary": f"sourcing: past feedback not available ({exc.code})", "memories": []}
-        notes = [{"text": n["text"], "score": n.get("score")} for n in found.get("feedback") or []]
-        family = found.get("roleFamily")
-        said = (
-            f"{len(notes)} past feedback notes for {family} roles taken into account"
-            if notes
-            else (f"no past feedback for {family} roles yet")
-        )
-        return {"summary": f"sourcing: {said}; candidate search comes with the sourcing stories",
-                "memories": notes, "roleFamily": family}  # fmt: skip
+            req = session.call("requirement.get", {"requirementRef": state["requirement_ref"]})
+        except ToolCallFailed as exc:
+            return {"summary": f"sourcing: could not read the brief ({exc.code})", "qualified": 0}
+        notes_said = ""
+        if not earlier:  # a replan reuses the feedback already in the trace
+            try:
+                found = session.call("memory.search_feedback", {"requirementRef": state["requirement_ref"]})
+            except ToolCallFailed as exc:  # memory is advice: the plan goes on without it
+                out["memories"], notes_said = [], f"past feedback not available ({exc.code})"
+            else:
+                notes = [{"text": n["text"], "score": n.get("score")} for n in found.get("feedback") or []]
+                family = found.get("roleFamily")
+                out.update(memories=notes, roleFamily=family)
+                notes_said = (
+                    f"{len(notes)} past feedback notes for {family} roles taken into account"
+                    if notes
+                    else f"no past feedback for {family} roles yet"
+                )
+        query = search_query(req)
+        try:
+            args = {"requirementRef": state["requirement_ref"], "query": query, "limit": limit}
+            res = session.call("candidates.search_hybrid", args)
+        except ToolCallFailed as exc:
+            said = f"sourcing: search failed ({exc.code})"
+            return {**out, "summary": f"{said}; {notes_said}" if notes_said else said, "qualified": 0}
+        results = res.get("results") or []
+        funnel = res.get("funnel") or {}
+        found_said = f"{len(results)} candidates found ({_funnel_text(funnel)})"
+        if res.get("vectorUnavailable"):
+            found_said += "; meaning-based search was unavailable, keyword only"
+        candidates = [{k: r.get(k) for k in ("candidateRef", "score", "matchedBy", "evidence", "unknown")}
+                      for r in results]  # fmt: skip
+        return {
+            **out,
+            "summary": f"sourcing: {found_said}" + (f"; {notes_said}" if notes_said else ""),
+            "qualified": len(results),
+            "funnel": funnel,
+            "candidates": candidates,
+            "found": [r["candidateRef"] for r in results],
+        }
 
     return worker
 
