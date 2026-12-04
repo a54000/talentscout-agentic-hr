@@ -1,12 +1,28 @@
 {
- "vectors": false,
+ "vectors": true,
  "modes": {
   "keyword": {
    "recallAt10": 0.7,
-   "ndcgAt10": 0.7612,
+   "ndcgAt10": 0.7618,
    "filterLeaks": 0,
    "decoysTop3": 19,
    "otherWordsFound": 22,
+   "otherWordsTotal": 40
+  },
+  "vector": {
+   "recallAt10": 0.76,
+   "ndcgAt10": 0.803,
+   "filterLeaks": 0,
+   "decoysTop3": 20,
+   "otherWordsFound": 29,
+   "otherWordsTotal": 40
+  },
+  "hybrid": {
+   "recallAt10": 0.73,
+   "ndcgAt10": 0.7916,
+   "filterLeaks": 0,
+   "decoysTop3": 20,
+   "otherWordsFound": 26,
    "otherWordsTotal": 40
   }
  }
