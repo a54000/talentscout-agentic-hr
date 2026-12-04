@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 79 | 1 | 0 | 11 | 4 | 95 |
+| 80 | 1 | 0 | 10 | 4 | 95 |
 
 ## Your actions (outside the backlog)
 
@@ -137,7 +137,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 - [ ] **TS-E9-01 Pitch brief and trust-ranked pool search**: To describe a pitch and get the best matches from our pool, so that we pitch candidates we can actually deliver. _(3 pts, owner: Claude, Jira TS-91)_
 - [ ] **TS-E9-02 Anonymised pitch pack export**: An anonymised pitch pack, so that I can share our talent with a client without exposing candidates. _(5 pts, owner: Claude, Jira TS-92)_
 - [ ] **TS-E9-03 Hiring-drive pool summary**: Counts by skill, experience band, location and notice, so that I can promise realistic numbers. _(3 pts, owner: Claude, Jira TS-93)_
-- [ ] **TS-E9-04 Anonymisation leak test**: Every pitch export scanned for identifiers, so that no candidate is exposed by mistake. _(2 pts, owner: Claude, Jira TS-94)_
+- [x] **TS-E9-04 Anonymisation leak test**: Every pitch export scanned for identifiers, so that no candidate is exposed by mistake. _(2 pts, owner: Claude, Jira TS-94)_
 
 ## Sprint 10 - Dashboard, performance and pilot (2027-04-26 → 2027-05-07)
 

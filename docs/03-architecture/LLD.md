@@ -506,6 +506,23 @@ Errors: input over the limit or empty → `invalid_input`; parser exception → 
 
 Timing is recorded in `docs/04-delivery/sprint-9-review.md`.
 
+## 7b. Pitch packs: anonymisation leak test (TS-E9-04, FR-PIT-6, BR-12)
+
+`services/agents/app/pitch/leak.py` scans every pitch pack before export. A pack can be the structured profiles or the text of a rendered file. `check_export` raises `ExportBlocked` on any hit, so the export does not happen, and it records a `guardrail_block` audit event with `reason: identifier_leak`, `action: export_blocked`, and the kinds and counts of what it found.
+
+What the scan looks for:
+
+- **From the source records of the candidates in the pack:** the full name and each name word of 3 or more letters; the email and its part before the @; the phone number (last 10 digits, with any separators); the current employer; the CV file name and URL; the ATS reference.
+- **For anyone, not just the pack's candidates:** any email address (including "(at)"/"(dot)" spellings), any number of 10 or more digits, any link, and any embedded image or image file name.
+
+How matching works:
+
+- Text is normalised first: invisible characters removed, NFKC folding, accents dropped, lower case.
+- Identifiers are matched as whole-word phrases through a token n-gram index. "Ram" does not match "Program".
+- A finding gives its kind, its path in the pack and the source ref. It never includes the matched value.
+
+Tests: `tests/test_pitch_leak.py` covers 18 kinds of leak, a clean 200-profile pack with zero hits, and a check that the scan's own output holds no identifier.
+
 ## 8. Guardrails (Sprint 5, outline)
 Input: PII masking (Presidio-style regex plus a name list), injection heuristics, untrusted-content delimiters. Output: schema validation, evidence verification, protected-attribute filter, toxicity filter. Action: scope check, approval token check, rate and loop limits.
 
