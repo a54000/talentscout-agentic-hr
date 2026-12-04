@@ -52,7 +52,7 @@ flowchart TB
   end
 
   subgraph Models["Model tier"]
-    GW[LLM router v0<br/>PII policy + fallback<br/>LiteLLM later]
+    GW[LLM router<br/>PII policy + fallback<br/>cooldowns, ADR-0010]
     OLL[Ollama on Mac<br/>local LLM + embeddings]
     FREE[Free cloud tiers<br/>Groq / Gemini<br/>no candidate data]
     GW --> OLL
@@ -104,7 +104,7 @@ flowchart TB
 | Web | React 19, Vite, TypeScript, TanStack Query | UI for requirements, the audit review queue, the agent execution dashboard, approvals | — | Skeleton |
 | API / BFF | Node 22, Express 5, Zod, MongoDB driver, `jose` (JWT), `bcryptjs` | Logins (15-min access token, rotating refresh cookie with reuse detection), roles per route, data scope per user, admin user management, later requirements, approvals and SSE | users, refresh tokens, later requirement constraints and approvals | Auth built (TS-E1-02) |
 | Agent Service | Python 3.12, FastAPI, Pydantic; LangGraph from Sprint 4 | Agents, guardrails, model calls; run orchestration and checkpointing later | runs, checkpoints | Router built; agents next |
-| LLM router v0 | Python, `httpx` (`app/llm/router.py`) | Every model call: plans per task, `pii` policy, fallback; LiteLLM may replace the transport later (TS-E6-01), the policy stays | — | Built (TS-E1-03) |
+| LLM router v0 | Python, `httpx` (`app/llm/router.py`) | Every model call: plans per task, `pii` policy, fallback; cooldown on 429/503 and a refused key or bad reply moves on (TS-E6-01); LiteLLM not added (ADR-0010) | — | Built (TS-E1-03, TS-E6-01) |
 | MCP Server | Node 22, `@modelcontextprotocol/sdk` | Typed, permissioned tools over recruitment data; enforces tool scopes per agent | — | Planned (Sprint 6) |
 | Ollama | Native on macOS | Local LLM (8B class, chosen by spike TS-E0-06) and the embedding model; the PII-safe path | — | Installed by the PO; model choice pending |
 | MongoDB | `mongodb-atlas-local` 8 in Docker (dev and pilot); Atlas free optional | Documents, later `$vectorSearch` and `$search`, checkpoints | all TalentScout data | In use |
@@ -196,7 +196,7 @@ sequenceDiagram
   participant A as API
   participant S as Agent Service (Supervisor)
   participant M as MCP Server
-  participant L as LiteLLM
+  participant L as LLM router
   R->>W: Start sourcing for REQ-42
   W->>A: POST /requirements/42/runs
   A->>S: POST /runs {requirementId, userCtx}
@@ -279,7 +279,7 @@ Recruiters reach it at `https://ats.hrgp.in` through Cloudflare Tunnel (no publi
 | Cost | Cache, small context, local model for bulk work, token budgets, notional cost tracking |
 | Explainability | Evidence citations, persisted plans, trace links in the UI |
 | Fairness | Protected-attribute masking, job-relevant criteria only, fairness evaluation (counterfactual name swap) |
-| Evolvability | MCP decouples tools; the router decouples models (LiteLLM can replace its transport); A2A for external agents |
+| Evolvability | MCP decouples tools; the router decouples models (LiteLLM could sit behind it, ADR-0010); A2A for external agents |
 | Data integrity | The ATS stays the only source of truth; TalentScout's copy is rebuilt from it by fingerprint and can be dropped and resynced at any time |
 
 ## 8. Technology versions (baseline 2026-11-27)

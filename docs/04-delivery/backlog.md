@@ -738,7 +738,7 @@ Acceptance criteria:
 
 LiteLLM routing, parallelism, agent execution dashboard, performance testing, deployment, pilot, A2A (stretch).
 
-### TS-E6-01: LiteLLM gateway with multi-provider fallback  (5 pts, Sprint 9, To do, Jira TS-62)
+### TS-E6-01: Multi-provider fallback (LiteLLM evaluated, not added: ADR-0010)  (5 pts, Sprint 9, Done, Jira TS-62)
 
 *As an architect I want routing across free providers with fallback so that rate limits do not stop work.*
 

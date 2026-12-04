@@ -10,7 +10,7 @@
 - Hardware: MacBook M2, 16 GB unified memory.
 
 ## Decision
-- All model calls go through a router (LiteLLM from Sprint 6; a thin in-house router in Sprint 1).
+- All model calls go through a router (a thin in-house router from Sprint 1; ADR-0010 keeps it and does not add LiteLLM).
 - Every request carries `task` and `pii` tags.
 - `pii=true` → **local Ollama only** (8B-class instruct model, Q4 quantised, about 5–6 GB RAM; `llama3.1:8b` since 2026-11-29). The router raises an error if a cloud route is selected. This is a release-blocking unit test.
 - `pii=false` → free cloud tiers in priority order (configurable), then Ollama as the last fallback.

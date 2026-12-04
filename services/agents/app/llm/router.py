@@ -12,6 +12,12 @@ Each request says what it is for (`task`) and whether it carries personal data (
   or the router refuses them (a mislabelled call can never reach the cloud); and every message bound
   for a cloud route is masked first: emails and phone numbers become [email] and [phone] (a JD can
   contain "send CVs to ..."). Only the number of masked items is logged.
+- TS-E6-01 (NFR-4, ADR-0010): a cloud route that answers 429 or 503 cools down for its
+  `Retry-After` (capped at MAX_COOLDOWN_S; COOLDOWN_S when absent) and is skipped until then, so a
+  rate-limited free tier is not hit again on every call. A cloud route whose key is refused
+  (401/403) or that answers with something that is not a completion moves on to the next route
+  too; a refused key cools down for KEY_COOLDOWN_S. A 400 is our bug and still raises. The local
+  model is never cooled down: it is the last resort.
 Logs carry the task, route, token counts and latency only: never prompt or response text.
 """
 
@@ -21,6 +27,7 @@ import dataclasses
 import logging
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Literal
@@ -35,6 +42,9 @@ Kind = Literal["local", "cloud"]
 # turn the local route into a cloud one.
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal", "ollama"}
 RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
+COOLDOWN_STATUS = {429, 503}  # the provider asks us to wait
+KEY_REFUSED = {401, 403}  # a cloud key that is wrong, expired or out of quota: try the next provider
+COOLDOWN_S, MAX_COOLDOWN_S, KEY_COOLDOWN_S = 30.0, 300.0, 600.0
 # Task families that always carry candidate data: local model only, whatever the caller says.
 CANDIDATE_TASKS = ("audit.", "cv.", "reply.", "screening.", "verification.")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -148,6 +158,13 @@ DEFAULT_PLANS: dict[str, list[str]] = {
 }
 
 
+def _retry_after(response: httpx.Response) -> float:
+    try:
+        return float(response.headers.get("retry-after", COOLDOWN_S))
+    except ValueError:  # an HTTP date: not worth parsing for a free tier
+        return COOLDOWN_S
+
+
 class Router:
     def __init__(
         self,
@@ -166,6 +183,21 @@ class Router:
                 raise ValueError(f"plan {task!r} names unknown routes {unknown}")
         if not any(r.kind == "local" for r in routes.values()):
             raise ValueError("at least one local route is required")
+        self._cooling: dict[str, float] = {}  # cloud route -> monotonic time it may be tried again
+        self._lock = threading.Lock()
+        self.clock = time.monotonic
+
+    def cooling(self) -> dict[str, float]:
+        """Cloud routes being skipped, with the seconds left (for health checks and tests)."""
+        now = self.clock()
+        with self._lock:
+            return {n: round(t - now, 1) for n, t in self._cooling.items() if t > now}
+
+    def _cool(self, route: Route, seconds: float, cap: float = MAX_COOLDOWN_S) -> None:
+        if route.kind == "local":
+            return
+        with self._lock:
+            self._cooling[route.name] = self.clock() + min(max(seconds, 1.0), cap)
 
     def plan_for(self, task: str) -> list[Route]:
         override = self.env.get("AGENTS_LLM_PLAN_" + task.upper().replace(".", "_"))
@@ -195,10 +227,14 @@ class Router:
 
     def complete(self, request: LLMRequest) -> LLMResult:
         attempts: list[str] = []
+        cooling = self.cooling()
         for route in self.resolve(request):
             # Second check right before sending: nothing with PII leaves on a cloud route.
             if request.pii and route.kind != "local":
                 raise PolicyViolation(f"refusing to send personal data to {route.name!r}")
+            if route.name in cooling:
+                attempts.append(f"{route.name}: cooling down ({cooling[route.name]:g}s)")
+                continue
             key = None
             if route.api_key_env:
                 key = self.env.get(route.api_key_env)
@@ -220,12 +256,23 @@ class Router:
                 text, tokens_in, tokens_out = self._call(route, outgoing, key)
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code
+                if status in COOLDOWN_STATUS:
+                    self._cool(route, _retry_after(exc.response))
                 if status in RETRYABLE_STATUS:
                     attempts.append(f"{route.name}: HTTP {status}")
+                    continue
+                if status in KEY_REFUSED and route.kind == "cloud":
+                    self._cool(route, KEY_COOLDOWN_S, cap=KEY_COOLDOWN_S)
+                    attempts.append(f"{route.name}: HTTP {status} (key refused)")
                     continue
                 raise
             except httpx.TransportError as exc:  # timeouts, refused connections
                 attempts.append(f"{route.name}: {type(exc).__name__}")
+                continue
+            except (KeyError, IndexError, TypeError, ValueError) as exc:  # 200, but not a completion
+                if route.kind != "cloud":
+                    raise
+                attempts.append(f"{route.name}: bad response ({type(exc).__name__})")
                 continue
             result = LLMResult(
                 text,
@@ -320,8 +367,11 @@ class Router:
         res.raise_for_status()
         data = res.json()
         usage = data.get("usage") or {}
+        content = data["choices"][0]["message"]["content"]
+        if not isinstance(content, str):  # e.g. a safety block: no text came back
+            raise ValueError("no text in the completion")
         return (
-            data["choices"][0]["message"]["content"],
+            content,
             usage.get("prompt_tokens", 0),
             usage.get("completion_tokens", 0),
         )

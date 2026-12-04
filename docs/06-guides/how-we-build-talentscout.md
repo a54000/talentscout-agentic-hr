@@ -95,6 +95,7 @@ Key decisions are recorded as ADRs (architecture decision records):
 | [0007](../03-architecture/adr/0007-ats-as-system-of-record.md) | The ATS is the system of record; TalentScout reads it, never writes |
 | [0008](../03-architecture/adr/0008-candidate-verification-outreach.md) | Verification messages go only through the ATS's own channels, each batch approved by a lead |
 | [0009](../03-architecture/adr/0009-ats-parser-reuse.md) | Reuse the ATS JD and CV parsers as a vendored library behind `jd.parse` / `resume.parse`, with a quality floor in CI |
+| [0010](../03-architecture/adr/0010-keep-in-house-router-not-litellm.md) | Keep the in-house model router (fallback, cooldowns, PII refusal); LiteLLM evaluated and not added |
 
 ADR-0002 has two addenda: run checkpoints live in SQLite on a volume (the MongoDB saver pulls in the whole LangChain stack), and the MCP SDK is pinned to 1.30.0 (2.x rewrote its server API). ADR-0004 has an addendum from the model spike: **`llama3.1:8b`** is the default local model (best valid-JSON rate and recall on the Mac), and `nomic-embed-text` (768 dimensions) the embedding model.
 
