@@ -30,7 +30,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-INVISIBLE = re.compile("[​-‏‪-‮⁠-⁤﻿]")
+INVISIBLE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 _W = r"[^.\n]{0,40}"
 RULES: dict[str, re.Pattern[str]] = {
     "override": re.compile(
