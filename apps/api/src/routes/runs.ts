@@ -3,11 +3,7 @@ import { z } from "zod";
 import { requirementScope } from "../auth/scope.js";
 import type { AuthService } from "../auth/service.js";
 import type { User } from "../auth/types.js";
-import {
-  requireAuth,
-  requireRecentAuth,
-  requireRole,
-} from "../middleware/auth.js";
+import { requireAuth, requireRecentAuth, requireRole } from "../middleware/auth.js";
 import type { RequirementRepo } from "../requirements/repo.js";
 import type { RunClient } from "../runs/client.js";
 
@@ -47,19 +43,7 @@ const notFound = () =>
 
 /** Runs that will not produce more events. `awaiting_approval` is not one: a decision resumes it. */
 const FINISHED = new Set(["completed", "failed", "stopped_limit"]); // stopped_limit: TS-E5-04
-const EVENT_TYPES = new Set([
-  "plan",
-  "tool_call",
-  "observation",
-  "replan",
-  "escalation",
-  "awaiting_approval",
-  "decision",
-  "status",
-  "limit",
-  "memory",
-  "memory_saved",
-]);
+const EVENT_TYPES = new Set(["plan", "tool_call", "observation", "replan", "escalation", "awaiting_approval", "decision", "status", "limit", "memory", "memory_saved"]); // memory*: TS-E4-05
 
 /**
  * One SSE message. Served as `text/event-stream` (with `nosniff`), never HTML. The id and event
@@ -67,8 +51,7 @@ const EVENT_TYPES = new Set([
  * because JSON.stringify escapes every newline.
  */
 function sseMessage(event: string, data: unknown, id?: number): string {
-  if (!EVENT_TYPES.has(event) && event !== "end" && event !== "problem")
-    throw new Error("unknown run event type");
+  if (!EVENT_TYPES.has(event) && event !== "end" && event !== "problem") throw new Error("unknown run event type");
   const idLine = id === undefined ? "" : `id: ${Math.trunc(Number(id))}\n`;
   return `${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
@@ -140,9 +123,7 @@ export function runsRouter(
 
   // TS-E3-07: runs waiting for a decision, in the caller's scope, oldest first, with the requirement.
   router.get("/", async (req, res) => {
-    const { status } = z
-      .object({ status: z.literal("awaiting_approval") })
-      .parse(req.query);
+    const { status } = z.object({ status: z.literal("awaiting_approval") }).parse(req.query);
     const all = await runs.list(status);
     const refs = new Map<string, { title: string; client: string } | null>();
     for (const ref of new Set(all.map((r) => r.requirementRef))) {
@@ -188,16 +169,9 @@ export function runsRouter(
         if (!page) break;
         for (const e of page.items) {
           const seq = Math.trunc(Number(e.seq));
-          if (!Number.isFinite(seq) || seq <= after || !EVENT_TYPES.has(e.type))
-            continue; // malformed or repeated
+          if (!Number.isFinite(seq) || seq <= after || !EVENT_TYPES.has(e.type)) continue; // malformed or repeated
           // nosemgrep: javascript.express.security.audit.xss.direct-response-write.direct-response-write -- text/event-stream, checked by sseMessage
-          res.write(
-            sseMessage(
-              e.type,
-              { seq, type: e.type, at: e.at, data: e.data },
-              seq,
-            ),
-          );
+          res.write(sseMessage(e.type, { seq, type: e.type, at: e.at, data: e.data }, seq));
           after = seq;
         }
         if (FINISHED.has(page.status) && page.items.length === 0) {
@@ -228,34 +202,25 @@ export function runsRouter(
         "run event stream failed",
       );
       if (open)
-        res.write(
-          sseMessage("problem", {
-            message: "The agent service is not reachable. Retrying.",
-          }),
-        );
+        res.write(sseMessage("problem", { message: "The agent service is not reachable. Retrying." }));
     }
     res.end();
   });
 
   // TS-E5-06: approving or rejecting needs the password entered in the last 10 minutes.
-  router.post(
-    "/:runId/decisions",
-    decides,
-    requireRecentAuth(auth),
-    async (req, res) => {
-      const { runId } = RunParam.parse(req.params);
-      const { decisions } = DecisionsBody.parse(req.body);
-      const run = await runs.get(runId);
-      if (!run || !(await inScope(run.requirementRef, req.user!)))
-        throw notFound();
-      const done = await runs.decide(runId, req.user!.id, decisions);
-      req.log?.info(
-        { runId, by: req.user!.id, decisions: decisions.length },
-        "run decided",
-      );
-      res.json(done);
-    },
-  );
+  router.post("/:runId/decisions", decides, requireRecentAuth(auth), async (req, res) => {
+    const { runId } = RunParam.parse(req.params);
+    const { decisions } = DecisionsBody.parse(req.body);
+    const run = await runs.get(runId);
+    if (!run || !(await inScope(run.requirementRef, req.user!)))
+      throw notFound();
+    const done = await runs.decide(runId, req.user!.id, decisions);
+    req.log?.info(
+      { runId, by: req.user!.id, decisions: decisions.length },
+      "run decided",
+    );
+    res.json(done);
+  });
 
   return router;
 }

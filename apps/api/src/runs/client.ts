@@ -128,8 +128,7 @@ export class HttpRunClient implements RunClient {
 
   async list(status: "awaiting_approval") {
     const res = await this.call(`/v1/runs?status=${status}`);
-    if (!res.ok)
-      throw new RunServiceError(502, `Run list refused (${res.status})`);
+    if (!res.ok) throw new RunServiceError(502, `Run list refused (${res.status})`);
     return ((await res.json()) as { items: RunView[] }).items;
   }
 
