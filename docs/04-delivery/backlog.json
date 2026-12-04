@@ -1395,13 +1395,13 @@
         "NFR-3",
         "NFR-4"
       ],
-      "title": "LiteLLM gateway with multi-provider fallback",
+      "title": "Multi-provider fallback (LiteLLM evaluated, not added: ADR-0010)",
       "story": "As an architect I want routing across free providers with fallback so that rate limits do not stop work.",
       "ac": [
         "Given provider A returns 429, when called, then provider B is used, then Ollama",
         "Given routing policy tests, then pii=true never reaches a cloud provider"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-62"
     },

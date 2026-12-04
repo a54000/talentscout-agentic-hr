@@ -543,5 +543,5 @@ periodic heads in the audit log export) is a later hardening step.
 
 ## 9. Error handling and retries
 - Product API: central error middleware maps errors to problem+json. Never leak stack traces.
-- Agent service: `tenacity` retries (exponential, jitter, max 3) on 429/5xx/timeouts per provider. LiteLLM fallbacks across providers. Raise `RetryLater` when all providers fail, and checkpoint.
+- Agent service: `tenacity` retries (exponential, jitter, max 3) on 429/5xx/timeouts per provider. Router fallback across providers, with per-provider cooldowns (ADR-0010). Raise `RetryLater` when all providers fail, and checkpoint.
 - Idempotency: tool calls carry `idempotencyKey = hash(runId, node, step)`.
