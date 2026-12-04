@@ -520,6 +520,25 @@ Input: PII masking (Presidio-style regex plus a name list), injection heuristics
 - **Prompt versions.** Each prompt file has a `PROMPT_VERSION` in its module. `tests/data/prompt_versions.json` locks each file's sha256 to its version, so changing a prompt without a new version fails CI. Every model call records the version (audit event and Langfuse generation).
 - **Smoke test on the Mac:** `scripts/trace_smoke.py` sends one synthetic trace and prints the HTTP status.
 
+## 8b. Tamper-evident run trail (TS-E5-07, FR-OBS-1, KPI-6)
+
+`services/agents/app/audit/chain.py`. Every `run_events` document carries
+`prevHash` and `hash = sha256(prevHash + canonical(event))` (sorted-key JSON without `hash`,
+`prevHash`, `_id`; times at millisecond precision, as MongoDB stores them). The first event chains
+from `GENESIS` (64 zeros); the run keeps the head (`eventHash`) and the count (`eventSeq`).
+
+`GET /v1/runs/{id}/integrity` (service token) returns:
+- `chain`: `{ok, events, head, brokenAt, reason}`. An edited, deleted or inserted event breaks
+  the chain at its `seq`; missing newest events no longer match the run's head. Runs written before
+  TS-E5-07 report `ok: null` (unchained), not broken.
+- `completeness`: expected vs found events per step type (each agent step a `tool_call` and an
+  `observation`, each replan, escalation, decision, limit, plan, approval gate and final status),
+  `stepsWithoutEvent` and `traceability` (KPI-6 target 1.0).
+
+The chain detects tampering; it does not prevent it. Anyone with write access to both `runs` and
+`run_events` could rebuild a consistent chain. Anchoring the head outside the database (for example,
+periodic heads in the audit log export) is a later hardening step.
+
 ## 9. Error handling and retries
 - Product API: central error middleware maps errors to problem+json. Never leak stack traces.
 - Agent service: `tenacity` retries (exponential, jitter, max 3) on 429/5xx/timeouts per provider. LiteLLM fallbacks across providers. Raise `RetryLater` when all providers fail, and checkpoint.
