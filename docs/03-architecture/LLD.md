@@ -9,7 +9,7 @@ The LLD is written **just in time**. Each sprint's section is completed during t
 | 3 API contracts (product tier) | 1 | Draft |
 | 4 Agent service contracts and state | 1–3 | Draft |
 | 5 Requirement agent (detailed) | 1 | Draft |
-| 6 Hybrid search | 2 | Outline |
+| 6 Hybrid search | 2 | As built (TS-E2-04) |
 | 7 MCP tool catalogue | 4 | Outline |
 | 8 Guardrails | 5 | Outline |
 | 9 Error handling and retries | 1–4 | Draft |
@@ -400,12 +400,19 @@ Stored in the run state (`limits`, `deadline`, `tokens`) and checked by `route_n
 
 **Tests:** 10 golden JDs (`tests/data/golden_jds.json`, including UC-001 and one with an injection) through the real router with a scripted model: schema, all labelled must-haves, evidence check, parser merge, repair and `needs_human`, injection, recruiter override, endpoint auth. Real-model quality: `scripts/eval_requirement_agent.py` on the Mac (extended by TS-E1-07).
 
-## 6. Hybrid search (Sprint 2, outline)
-`$vectorSearch` (k=50, numCandidates=200) ∪ `$search` (BM25 on chunk text) → reciprocal rank fusion (k=60) → group by candidate → apply hard filters → top 25. Compare with keyword-only search on the golden queries (recall@10, nDCG@10).
+## 6. Hybrid search (TS-E2-04, `services/agents/app/search/hybrid.py`)
+Tool `candidates.search_hybrid {requirementRef, query, limit ≤ 100, mode: hybrid | vector | keyword}` (scope `candidates:read`).
+
+1. **Hard filters first**, from the requirement (`requirement_constraints`: the recruiter's values win over the JD analysis; plus `min/maxExperienceYears`). A cheap MongoDB pre-query on `candidates` removes certain violations (budget, experience, duplicates); then each remaining candidate is checked with the audit's own `constraint_fit` (notice incl. serving notice and last working day, city aliases, remote). A candidate **outside** any limit never ranks. A **missing** value is not outside: the candidate may rank and the result lists it in `unknown` (e.g. `["notice"]`).
+2. **Two searches over `resume_chunks`** (masked text, TS-E2-02), limited to the eligible refs: `$vectorSearch` on `vector_index` (query embedded locally by `Router.embed("cv.embed")` with `search_query:`; `numCandidates` = 10 × limit, at least 100; filter `embeddingModel` and `candidateRef $in`) and `$search` on `text_index` (`compound.must.text` + `filter.in candidateRef`). Up to 2,000 eligible refs go in as a pre-filter; above that both searches over-fetch (25 chunks per wanted result) and the filter is applied after (a huge `$in` costs more than it saves).
+3. **Reciprocal rank fusion**: each list collapsed to one rank per candidate (their best chunk); score = Σ 1/(60 + rank). No score calibration between engines needed.
+4. **Result** per candidate: `candidateRef`, `score`, `matchedBy` (`vector`, `keyword`), `ranks`, `evidence {section, text ≤ 300 chars}` (masked), `unknown`; plus `counts {eligible, vector, keyword}`. Never contact details or vectors.
+
+Latency (acceptance: 50k profiles, p95 < 1 s locally): `scripts/bench_search.py` seeds a throw-away `ts_bench_*` database on atlas-local with synthetic profiles and measures each mode with typical and loose filters (query embedding excluded; it is a separate model call). Results are in the TS-E2-04 PR and the Sprint 8 review. Retrieval quality (hybrid vs keyword, recall@10, nDCG@10) is TS-E2-06.
 
 ## 7. MCP tool catalogue (Sprint 4, outline)
 
-**As built (TS-E4-01, `services/agents/app/mcp/`):** `catalogue.py` declares every tool below with a Pydantic input model (published as JSON Schema with `additionalProperties: false`), its `scope` and whether it is side-effecting; `server.py` serves it over MCP (`mcp==1.30.0`, ADR-0002 addendum; stdio entry point `python -m app.mcp.server`). Arguments are validated before a handler runs: an invalid call returns `isError: true` with `{error: {code: "invalid_arguments", message, fields: [{field, message}]}}` (never the submitted values) and nothing is read or written. Other codes: `unknown_tool`, `not_found`, `no_cv`, `invalid_input` / `parse_failed` (parsers), `not_available` (tool listed, its feature built in a later story: `candidates.search_hybrid`, `shortlist.finalise`). Candidate tools never return `pii`; CV text is the masked sections only; `requirement.get` leaves out the JD text. Each tool's scope and side-effecting flag are in its `_meta` (`talentscout/scope`, `talentscout/sideEffecting`) and annotations (`readOnlyHint`).
+**As built (TS-E4-01, `services/agents/app/mcp/`):** `catalogue.py` declares every tool below with a Pydantic input model (published as JSON Schema with `additionalProperties: false`), its `scope` and whether it is side-effecting; `server.py` serves it over MCP (`mcp==1.30.0`, ADR-0002 addendum; stdio entry point `python -m app.mcp.server`). Arguments are validated before a handler runs: an invalid call returns `isError: true` with `{error: {code: "invalid_arguments", message, fields: [{field, message}]}}` (never the submitted values) and nothing is read or written. Other codes: `unknown_tool`, `not_found`, `no_cv`, `invalid_input` / `parse_failed` (parsers), `not_available` (tool listed, its feature built in a later story: `shortlist.finalise`). Candidate tools never return `pii`; CV text is the masked sections only; `requirement.get` leaves out the JD text. Each tool's scope and side-effecting flag are in its `_meta` (`talentscout/scope`, `talentscout/sideEffecting`) and annotations (`readOnlyHint`).
 
 | Tool | Scope | Status |
 |---|---|---|
@@ -414,7 +421,7 @@ Stored in the run state (`limits`, `deadline`, `tokens`) and checked by `route_n
 | `candidates.get`, `candidates.get_resume_chunks`, `candidates.funnel` | candidates:read | built |
 | `evidence.verify` | candidates:read | built: each quote in the CV, yes or no |
 | `policy.check` | policy:check | built: constraint fit (CTC, notice, location) |
-| `candidates.search_hybrid` | candidates:read | not_available (UC-001 sourcing) |
+| `candidates.search_hybrid` | candidates:read | built (TS-E2-04): see section 6 |
 | `memory.search_feedback` / `memory.save_feedback` | memory:read / memory:write (side-effecting) | built (TS-E4-05): see feedback_memory |
 | `shortlist.finalise` | shortlist:write (side-effecting) | not_available (UC-001 sourcing) |
 

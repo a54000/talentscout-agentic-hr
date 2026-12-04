@@ -155,20 +155,16 @@ def test_invalid_arguments_get_a_structured_error_naming_the_field(name, args, f
     assert "drop" not in json.dumps(err) and "x" * 50 not in json.dumps(err)  # values are never echoed
 
 
-def test_unknown_tools_missing_records_and_unbuilt_tools_are_clear_errors():
+def test_unknown_tools_and_missing_records_are_clear_errors():
+    # (The one tool still unbuilt, shortlist.finalise, answers not_available: test_approval_gate.py.)
     async def calls(c):
         return [
             await c.call_tool("candidates.delete", {}),
             await c.call_tool("candidates.get", {"candidateRef": "ats:99"}),
-            await c.call_tool("candidates.search_hybrid", {"requirementRef": "ats:7", "query": "aws"}),
         ]
 
-    unknown, missing, unbuilt = run(calls)
-    assert [payload(r)["error"]["code"] for r in (unknown, missing, unbuilt)] == [
-        "unknown_tool",
-        "not_found",
-        "not_available",
-    ]
+    unknown, missing = run(calls)
+    assert [payload(r)["error"]["code"] for r in (unknown, missing)] == ["unknown_tool", "not_found"]
 
 
 def test_nothing_is_written_on_an_error():

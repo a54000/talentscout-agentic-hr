@@ -1,0 +1,225 @@
+"""Hybrid candidate search over the ATS pool (TS-E2-04, FR-CAND-2/3; ADR-0003).
+
+  1. **Hard filters first.** The requirement's mandatory constraints (budget, notice, location,
+     experience) decide who may rank at all, with the same rules the audit uses
+     (`app.audit.checks.constraint_fit`), so search and audit never disagree. A candidate whose
+     entered value is outside a limit never appears. A missing value is not outside: the candidate
+     can rank, and the result says which fields are `unknown`. Duplicates are left out.
+  2. **Two searches over the masked CV chunks** (`resume_chunks`), each limited to the eligible
+     candidates: vector (`$vectorSearch`, query embedded on the local model with the
+     `search_query:` prefix) and keyword (`$search`, Lucene English analyser, for exact words
+     such as "EKS").
+  3. **Reciprocal rank fusion.** Each list is collapsed to one rank per candidate (their best
+     chunk); score = sum over lists of 1 / (60 + rank). RRF needs no score calibration between
+     the two engines, which is why it is used (Cormack et al., 2009).
+  4. **Evidence.** Each result carries its best chunk (masked text, at most 300 characters) and
+     which searches found it. Never contact details: chunks are masked when stored (TS-E2-02).
+
+Large eligible sets: up to `PREFILTER_MAX` refs go into the search as a pre-filter; beyond that
+the searches over-fetch and the filter is applied afterwards (an `$in` of tens of thousands of
+refs would cost more than it saves).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from typing import Any, Literal, Protocol
+
+from app.audit.checks import constraint_fit, requirement_constraints
+
+RRF_K = 60
+PREFILTER_MAX = 2000
+EVIDENCE_CHARS = 300
+QUERY_PREFIX = "search_query: "
+Mode = Literal["hybrid", "vector", "keyword"]
+FILTER_FIELDS = ("externalRef", "expectedCtcLpa", "noticeDays", "servingNotice", "lastWorkingDay",
+                 "location", "preferredLocations", "totalExperienceYears")  # fmt: skip
+
+
+class SearchStore(Protocol):
+    def pool(self, prefilter: dict[str, Any]) -> list[dict[str, Any]]: ...
+    def vector_hits(
+        self, vector: list[float], refs: list[str] | None, limit: int
+    ) -> list[dict[str, Any]]: ...
+    def text_hits(self, query: str, refs: list[str] | None, limit: int) -> list[dict[str, Any]]: ...
+
+
+@dataclass(frozen=True)
+class Limits:
+    budget_max_lpa: float | None
+    notice_max_days: int | None
+    locations: tuple[str, ...]
+    work_mode: str | None
+    min_years: float | None
+    max_years: float | None
+
+    @classmethod
+    def from_requirement(cls, req: dict[str, Any]) -> Limits:
+        cons, rec = requirement_constraints(req), req.get("constraints") or {}
+        return cls(cons["budgetMaxLpa"], cons["noticeMaxDays"], tuple(cons["locations"]), cons["workMode"],
+                   rec.get("minExperienceYears"), rec.get("maxExperienceYears"))  # fmt: skip
+
+    def as_constraints(self) -> dict[str, Any]:
+        return {"budgetMaxLpa": self.budget_max_lpa, "noticeMaxDays": self.notice_max_days,
+                "locations": list(self.locations), "workMode": self.work_mode}  # fmt: skip
+
+
+def prefilter(limits: Limits) -> dict[str, Any]:
+    """A cheap MongoDB query that only removes candidates who are certainly outside; the exact
+    check (serving notice, cities and their aliases) runs in Python afterwards."""
+    clauses: list[dict[str, Any]] = [{"isDuplicate": {"$ne": True}}]
+    if limits.budget_max_lpa is not None:
+        clauses.append(
+            {"$or": [{"expectedCtcLpa": {"$lte": limits.budget_max_lpa}}, {"expectedCtcLpa": None}]}
+        )
+    if limits.min_years is not None:
+        clauses.append({"$or": [{"totalExperienceYears": {"$gte": limits.min_years}},
+                                {"totalExperienceYears": None}]})  # fmt: skip
+    if limits.max_years is not None:
+        clauses.append({"$or": [{"totalExperienceYears": {"$lte": limits.max_years}},
+                                {"totalExperienceYears": None}]})  # fmt: skip
+    return {"$and": clauses}
+
+
+def eligibility(cand: dict[str, Any], limits: Limits, today: date) -> tuple[bool, list[str]]:
+    """(may rank, fields we could not check). Same rules as the audit's constraint fit."""
+    fit = constraint_fit(cand, limits.as_constraints(), today)
+    years = cand.get("totalExperienceYears")
+    if limits.min_years is not None or limits.max_years is not None:
+        if years is None:
+            fit["experience"] = {"result": "unknown"}
+        else:
+            low = limits.min_years is None or years >= limits.min_years
+            high = limits.max_years is None or years <= limits.max_years
+            fit["experience"] = {"result": "within" if low and high else "outside"}
+    if any(v["result"] == "outside" for v in fit.values()):
+        return False, []
+    # "unknown" because the requirement set no limit is not worth reporting; a missing entry is.
+    set_limits = {"ctc": limits.budget_max_lpa is not None, "notice": limits.notice_max_days is not None,
+                  "location": bool(limits.locations) and limits.work_mode != "remote",
+                  "experience": limits.min_years is not None or limits.max_years is not None}  # fmt: skip
+    return True, sorted(k for k, v in fit.items() if v["result"] == "unknown" and set_limits.get(k))
+
+
+def _ranks(hits: list[dict[str, Any]], allowed: set[str]) -> dict[str, tuple[int, dict[str, Any]]]:
+    """Chunk hits (best first) -> {candidateRef: (rank from 1, best chunk)} for allowed refs."""
+    out: dict[str, tuple[int, dict[str, Any]]] = {}
+    for hit in hits:
+        ref = hit.get("candidateRef")
+        if ref in allowed and ref not in out:
+            out[ref] = (len(out) + 1, hit)
+    return out
+
+
+def rrf(lists: dict[str, dict[str, tuple[int, dict[str, Any]]]], k: int = RRF_K) -> list[dict[str, Any]]:
+    """Fuse per-candidate ranks from each search; ties broken by ref for a stable order."""
+    refs = {ref for ranks in lists.values() for ref in ranks}
+    fused = []
+    for ref in refs:
+        found = {name: ranks[ref] for name, ranks in lists.items() if ref in ranks}
+        score = sum(1 / (k + rank) for rank, _ in found.values())
+        best = min(found.values(), key=lambda rh: rh[0])[1]
+        fused.append({"candidateRef": ref, "score": round(score, 6), "matchedBy": sorted(found),
+                      "ranks": {name: rank for name, (rank, _) in found.items()},
+                      "evidence": {"section": best.get("section"),
+                                   "text": str(best.get("text") or "")[:EVIDENCE_CHARS]}})  # fmt: skip
+    return sorted(fused, key=lambda r: (-r["score"], r["candidateRef"]))
+
+
+def search(store: SearchStore, embed: Any, req: dict[str, Any], query: str, limit: int = 20,
+           mode: Mode = "hybrid", today: date | None = None) -> dict[str, Any]:  # fmt: skip
+    """Search the pool for a requirement. `embed(texts) -> vectors` must be the local model."""
+    limits = Limits.from_requirement(req)
+    today = today or datetime.now(UTC).date()
+    unknown: dict[str, list[str]] = {}
+    for cand in store.pool(prefilter(limits)):
+        ok, missing = eligibility(cand, limits, today)
+        if ok:
+            unknown[cand["externalRef"]] = missing
+    allowed = set(unknown)
+    refs = sorted(allowed) if len(allowed) <= PREFILTER_MAX else None
+    # chunks to fetch: a few per candidate; more without a pre-filter, as most are then filtered out
+    fetch = limit * 5 if refs is not None else limit * 25
+    lists: dict[str, dict[str, tuple[int, dict[str, Any]]]] = {}
+    if allowed and mode in ("hybrid", "vector"):
+        vector = embed([QUERY_PREFIX + query])[0]
+        lists["vector"] = _ranks(store.vector_hits(vector, refs, fetch), allowed)
+    if allowed and mode in ("hybrid", "keyword"):
+        lists["keyword"] = _ranks(store.text_hits(query, refs, fetch), allowed)
+    results = rrf(lists)[:limit]
+    for r in results:
+        r["unknown"] = unknown[r["candidateRef"]]
+    return {
+        "mode": mode,
+        "results": results,
+        "counts": {"eligible": len(allowed), **{name: len(ranks) for name, ranks in lists.items()}},
+    }
+
+
+class MongoSearchStore:
+    """`candidates` for the filters; `resume_chunks` with `vector_index` and `text_index` (TS-E2-03)."""
+
+    def __init__(self, db: Any, embedding_model: str) -> None:
+        self.db, self.model = db, embedding_model
+
+    def pool(self, prefilter: dict[str, Any]) -> list[dict[str, Any]]:
+        fields = dict.fromkeys(FILTER_FIELDS, 1) | {"_id": 0}
+        return list(self.db["candidates"].find(prefilter, fields))
+
+    def vector_hits(self, vector: list[float], refs: list[str] | None, limit: int) -> list[dict[str, Any]]:
+        flt: dict[str, Any] = {"embeddingModel": {"$eq": self.model}}
+        if refs is not None:
+            flt = {"$and": [flt, {"candidateRef": {"$in": refs}}]}
+        stage = {
+            "index": "vector_index",
+            "path": "embedding",
+            "queryVector": vector,
+            "numCandidates": min(max(limit * 10, 100), 10000),
+            "limit": limit,
+            "filter": flt,
+        }
+        project = {"$project": {"_id": 0, "candidateRef": 1, "section": 1, "text": 1}}
+        return list(self.db["resume_chunks"].aggregate([{"$vectorSearch": stage}, project]))
+
+    def text_hits(self, query: str, refs: list[str] | None, limit: int) -> list[dict[str, Any]]:
+        compound: dict[str, Any] = {"must": [{"text": {"query": query, "path": "text"}}]}
+        if refs is not None:
+            compound["filter"] = [{"in": {"path": "candidateRef", "value": refs}}]
+        pipeline = [{"$search": {"index": "text_index", "compound": compound}}, {"$limit": limit},
+                    {"$project": {"_id": 0, "candidateRef": 1, "section": 1, "text": 1}}]  # fmt: skip
+        return list(self.db["resume_chunks"].aggregate(pipeline))
+
+
+class MemorySearchStore:
+    """For tests: the same contract over lists. `pool` keeps the duplicate rule only; the exact
+    eligibility check runs in `search`, as with MongoDB."""
+
+    def __init__(self, candidates: list[dict[str, Any]], chunks: list[dict[str, Any]]) -> None:
+        self.candidates, self.chunks = candidates, chunks
+        self.calls: list[tuple[str, int, int | None]] = []
+
+    def pool(self, prefilter: dict[str, Any]) -> list[dict[str, Any]]:
+        return [{k: c.get(k) for k in FILTER_FIELDS} for c in self.candidates if not c.get("isDuplicate")]
+
+    def _within(self, refs: list[str] | None) -> list[dict[str, Any]]:
+        return [c for c in self.chunks if refs is None or c["candidateRef"] in refs]
+
+    def vector_hits(self, vector: list[float], refs: list[str] | None, limit: int) -> list[dict[str, Any]]:
+        from app.memory.feedback import cosine
+
+        self.calls.append(("vector", limit, None if refs is None else len(refs)))
+        ranked = sorted(self._within(refs), key=lambda c: -cosine(vector, c["embedding"]))
+        return [{k: c[k] for k in ("candidateRef", "section", "text")} for c in ranked[:limit]]
+
+    def text_hits(self, query: str, refs: list[str] | None, limit: int) -> list[dict[str, Any]]:
+        import re
+
+        self.calls.append(("keyword", limit, None if refs is None else len(refs)))
+        words = set(re.findall(r"[a-z0-9+#.]+", query.lower()))
+
+        def hits(c: dict[str, Any]) -> int:
+            return len(words & set(re.findall(r"[a-z0-9+#.]+", c["text"].lower())))
+
+        ranked = sorted((c for c in self._within(refs) if hits(c)), key=lambda c: -hits(c))
+        return [{k: c[k] for k in ("candidateRef", "section", "text")} for c in ranked[:limit]]
