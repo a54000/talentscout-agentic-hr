@@ -1439,7 +1439,7 @@
         "Given a period, then completion rate, acceptance rate, evidence accuracy, escalations and guardrail blocks are shown",
         "Given any run, then it links to its full timeline and trace"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-64"
     },

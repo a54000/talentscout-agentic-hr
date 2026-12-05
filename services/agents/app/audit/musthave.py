@@ -157,6 +157,7 @@ def must_have(
     found = {skill: find_in_cv(sections, skill) for skill in skills}
     rest = [skill for skill in skills if not found[skill]]
     model_verdicts: dict[str, dict[str, Any]] = {}
+    model_claims = 0  # TS-E6-03 (KPI-2): skills the model said were met, before grounding
     if rest:  # only skills the CV does not name: other words, a different alias, or truly missing
         text = cv_text(sections)
         safe = injection.neutralise(text, "cv")
@@ -187,6 +188,15 @@ def must_have(
             reply = json.loads(result.text)
         except ValueError:
             reply = {}
+        if isinstance(reply, dict):
+            wanted = {r.lower() for r in rest}
+            model_claims = sum(
+                1
+                for item in reply.get("skills") or []
+                if isinstance(item, dict)
+                and item.get("verdict") == "met"
+                and str(item.get("name") or "").strip().lower() in wanted
+            )
         model_verdicts = {
             v["skill"]: _not_found_if_model_says_missing({**v, "source": "model"})
             for v in ground(reply if isinstance(reply, dict) else {}, rest, text)
@@ -233,4 +243,7 @@ def must_have(
             + ([f"met (inferred from other words): {', '.join(inferred)}"] if inferred else [])
         ),
         "promptVersion": PROMPT_VERSION,
+        # TS-E6-03 (KPI-2 evidence accuracy): claims made (the CV's own lines plus the model's "met")
+        # and claims that hold with a quote found in the CV
+        "evidence": {"claims": len(skills) - len(rest) + model_claims, "supported": counts["met"]},
     }

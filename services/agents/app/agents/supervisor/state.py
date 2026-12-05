@@ -97,6 +97,8 @@ class RunState(TypedDict, total=False):
     limits: dict[str, int]  # default_limits(), or smaller in tests
     deadline: float  # epoch seconds; reset when a paused run is retried
     tokens: int  # model tokens used so far (workers report `tokens`)
+    usage: dict[str, dict[str, int]]  # TS-E6-03: per model route {calls, tokensIn, tokensOut}
+    evidence: dict[str, int]  # TS-E6-03 (KPI-2): {claims, supported} skill claims checked against CVs
     limit: str | None  # why the run was stopped
     partial: dict[str, Any]
     candidates: list[dict[str, Any]]  # TS-E2-05: found by sourcing, with masked CV evidence (state only)

@@ -47,13 +47,20 @@ class TokenCounter:
 
     def __init__(self, router: Any) -> None:
         self.router, self.tokens, self.calls = router, 0, 0
+        self.usage: dict[str, dict[str, int]] = {}  # TS-E6-03: per model route {calls, tokensIn, tokensOut}
         self._lock = threading.Lock()
 
     def complete(self, request: Any) -> Any:
         result = self.router.complete(request)
+        t_in, t_out = int(result.tokens_in or 0), int(result.tokens_out or 0)
         with self._lock:
-            self.tokens += int(result.tokens_in or 0) + int(result.tokens_out or 0)
+            self.tokens += t_in + t_out
             self.calls += 1
+            u = self.usage.setdefault(str(getattr(result, "route", "") or "unknown"),
+                                      {"calls": 0, "tokensIn": 0, "tokensOut": 0})  # fmt: skip
+            u["calls"] += 1
+            u["tokensIn"] += t_in
+            u["tokensOut"] += t_out
         return result
 
 
@@ -78,6 +85,7 @@ def screen_one(
         "verdicts": [{k: v.get(k) for k in ("skill", "verdict", "quote", "source")} for v in verdicts],
         "notMet": [v["skill"] for v in verdicts if v["verdict"] == "not_met"],
         "unknown": [v["skill"] for v in verdicts if v["verdict"] == "unknown"],
+        "evidence": (result or {}).get("evidence") or {"claims": 0, "supported": 0},
     }
 
 
@@ -129,6 +137,10 @@ def screening_worker(tools: Tools, router: Any, concurrency: int | None = None):
             "screeningSeconds": seconds,
             "concurrency": min(width, len(refs)),
             "tokens": counter.tokens,
+            "usage": counter.usage,  # TS-E6-03: model routes and tokens, for the dashboard
+            "evidence": {
+                k: sum((r.get("evidence") or {}).get(k, 0) for r in ok) for k in ("claims", "supported")
+            },
         }
 
     return worker

@@ -250,6 +250,8 @@ def _finish(run: dict[str, Any], graph: Any, config: dict[str, Any]) -> dict[str
         observations=final.get("observations", []),
         decision=final.get("decision"),
         tokens=final.get("tokens", 0),
+        usage=final.get("usage") or {},  # TS-E6-03
+        evidence=final.get("evidence") or {"claims": 0, "supported": 0},
     )
     if final.get("status") == "stopped_limit":  # TS-E5-04: why, and what it had found
         run.update(limit=final.get("limit"), partialResult=final.get("partial"))
