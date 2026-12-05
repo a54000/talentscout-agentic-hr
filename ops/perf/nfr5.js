@@ -3,6 +3,7 @@
 // Synthetic data only: log in as a synthetic user of the LOCAL stack, never a live account.
 //
 //   K6_BASE_URL=http://127.0.0.1:8080 K6_EMAIL=lead@example.com K6_PASSWORD=... k6 run ops/perf/nfr5.js
+/* global __ENV */
 import http from "k6/http";
 import { check, fail } from "k6";
 
