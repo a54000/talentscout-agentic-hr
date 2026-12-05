@@ -1470,7 +1470,7 @@
       "ac": [
         "Given a merge to main with demo secrets, when CD runs, then the demo host serves the latest images and health checks pass"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-66"
     },

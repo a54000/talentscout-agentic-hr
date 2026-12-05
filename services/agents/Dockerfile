@@ -7,9 +7,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Root-owned and read-only for the app user, whatever the file modes were on the build machine
 # (a checkout with umask 077 made app/ unreadable for the non-root user).
 COPY app app
+# The synthetic data generator (TS-E2-01) builds its requirements from the fictional golden JDs;
+# the demo (TS-E6-05) seeds itself with it inside this image.
+COPY tests/data/golden_jds.json tests/data/golden_jds.json
 # chmod as a separate step: some Docker engines (seen on the CI runner) drop the x bit on
 # subfolders with COPY --chmod=a=rX, which made app/db unreadable for the app user.
-RUN chmod -R u=rwX,go=rX app
+RUN chmod -R u=rwX,go=rX app tests
 # Run checkpoints (TS-E3-06): a volume mounted here keeps paused runs across restarts.
 RUN mkdir -p /data/checkpoints && chown agent:agent /data/checkpoints
 USER agent

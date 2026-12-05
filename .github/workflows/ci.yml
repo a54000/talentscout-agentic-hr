@@ -237,3 +237,5 @@ jobs:
           shellcheck --severity=error $(git ls-files 'ops/*.sh')
       - name: Deploy goes live only after staging (TS-EA-18)
         run: ops/deploy/test_deploy_gate.sh
+      - name: Demo deploy script (TS-E6-05)
+        run: ops/demo/test_deploy_demo.sh

@@ -778,7 +778,7 @@ Acceptance criteria:
 - Given the agent card, when the supervisor discovers it, then it can delegate a salary-benchmark task and receive a result
 - Given the A2A agent is unavailable, then the run continues without it and logs a warning
 
-### TS-E6-05: Demo deployment  (3 pts, Sprint 10, To do, Jira TS-66)
+### TS-E6-05: Demo deployment  (3 pts, Sprint 10, Done, Jira TS-66)
 
 *As a candidate in interviews I want a running demo on synthetic data so that I can show the system live.*
 
