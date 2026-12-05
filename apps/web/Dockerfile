@@ -1,6 +1,6 @@
 # Build context: repository root (npm workspaces).
 # The build stage outputs JS/static files, the same for every platform: build natively, reuse everywhere.
-FROM --platform=$BUILDPLATFORM node:22-alpine AS build
+FROM --platform=$BUILDPLATFORM node:25-alpine AS build
 WORKDIR /repo
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
