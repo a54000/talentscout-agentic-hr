@@ -4,6 +4,8 @@
 #   ops/deploy/use_ghcr_image.sh <commit>        # a commit on main (full or short SHA), or "main"
 #   ops/deploy/use_ghcr_image.sh --check         # only verify what is running now
 #   ops/deploy/use_ghcr_image.sh --prepare <commit>  # only pull and verify the image (used by deploy_ats.sh)
+#   ops/deploy/use_ghcr_image.sh --staging <commit>  # the same, on the staging ATS (TS-EA-18): writes
+#                                                    # ATS_STAGING_IMAGE and restarts ats-staging, port 5002
 #
 # Steps: pull ghcr.io/<owner>/talentscout-ats:<commit>, confirm the image was built from that commit
 # (OCI revision label), write ATS_IMAGE=<repo>@sha256:<digest> into .env, restart ats and ats-worker
@@ -18,14 +20,16 @@ OWNER="${GHCR_OWNER:-a54000}"
 REPO="${ATS_IMAGE_REPO:-ghcr.io/${OWNER}/talentscout-ats}"   # overridable for testing with a local registry
 HEALTH_URL="${ATS_HEALTH_URL:-http://127.0.0.1:5001/healthz}"
 ENV_FILE="$ROOT/.env"
+SERVICE=ats
+DC=(docker compose)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 
 running_ref() {
   local cid
-  cid="$(docker compose ps -q ats)"
-  [ -n "$cid" ] || die "the ats container is not running"
+  cid="$("${DC[@]}" ps -q "$SERVICE")"
+  [ -n "$cid" ] || die "the $SERVICE container is not running"
   docker inspect --format '{{.Config.Image}}' "$cid"
 }
 
@@ -39,10 +43,10 @@ check() {
   local got_ref got_commit
   got_ref="$(echo "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"]["image"])')"
   got_commit="$(echo "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"]["commit"])')"
-  [ "$(running_ref)" = "$want_ref" ] || die "the ats container runs $(running_ref), expected $want_ref"
+  [ "$(running_ref)" = "$want_ref" ] || die "the $SERVICE container runs $(running_ref), expected $want_ref"
   [ "$got_ref" = "$want_ref" ] || die "/healthz reports image $got_ref, expected $want_ref"
   case "$want_commit" in "$got_commit"*) ;; *) die "/healthz reports commit $got_commit, expected $want_commit" ;; esac
-  say "OK: ats runs $want_ref (commit $got_commit), /healthz ok"
+  say "OK: $SERVICE runs $want_ref (commit $got_commit), /healthz ok"
 }
 
 set_env() {  # set_env KEY VALUE: replace or append in .env without sed -i (differs on macOS)
@@ -56,8 +60,15 @@ set_env() {  # set_env KEY VALUE: replace or append in .env without sed -i (diff
 }
 
 PREPARE=""
+STAGING=""
 if [ "${1:-}" = "--prepare" ]; then PREPARE=1; shift; fi
-[ $# -eq 1 ] || die "usage: $0 [--prepare] <commit>|main  |  $0 --check"
+if [ "${1:-}" = "--staging" ]; then
+  STAGING=1; shift
+  SERVICE=ats-staging
+  DC=(docker compose --profile staging)
+  HEALTH_URL="${ATS_STAGING_HEALTH_URL:-http://127.0.0.1:5002/healthz}"
+fi
+[ $# -eq 1 ] || die "usage: $0 [--prepare|--staging] <commit>|main  |  $0 --check"
 
 if [ "$1" = "--check" ]; then
   ref="$(running_ref)"
@@ -85,6 +96,14 @@ if [ "$tag" != main ] && [ "$revision" != "$tag" ]; then die "image revision $re
 say "Image $digest_ref was built from commit $revision"
 if [ -n "$PREPARE" ]; then
   say "Prepared (pulled and verified; nothing restarted)"
+  exit 0
+fi
+
+if [ -n "$STAGING" ]; then
+  set_env ATS_STAGING_IMAGE "$digest_ref"
+  say "Saved ATS_STAGING_IMAGE in .env; restarting ats-staging and ats-worker-staging (no build)"
+  "${DC[@]}" up -d --no-build ats-staging ats-worker-staging
+  check "$digest_ref" "${revision:0:12}"
   exit 0
 fi
 

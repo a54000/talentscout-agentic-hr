@@ -143,6 +143,54 @@ services:
     restart: unless-stopped
     profiles: ["live"]
 
+  # --- Staging copy of the ATS (TS-EA-18): test a release before it reaches recruiters ---
+  # Start:   docker compose --profile staging up -d ats-db-staging ats-staging ats-worker-staging
+  # Load:    ops/staging/restore_staging.sh   (last night's backup, names/e-mails/phones masked)
+  # Its own database and uploads, a different port (5002), no tunnel, no apps/ats/.env: staging
+  # never sends e-mail or WhatsApp and never sees the live database.
+  ats-db-staging:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hrguru_ats
+      POSTGRES_USER: hrguru
+      POSTGRES_PASSWORD: ${ATS_STAGING_DB_PASSWORD:-${ATS_DB_PASSWORD}}
+    volumes: [ats-staging-pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hrguru -d hrguru_ats"]
+      interval: 10s
+      retries: 10
+    profiles: ["staging"]
+
+  ats-staging:
+    image: ${ATS_STAGING_IMAGE:-${ATS_IMAGE:-talentscout-ats:local}}
+    build: ./apps/ats
+    environment:
+      DATABASE_URL: postgresql://hrguru:${ATS_STAGING_DB_PASSWORD:-${ATS_DB_PASSWORD}}@ats-db-staging:5432/hrguru_ats
+      SECRET_KEY: ${ATS_STAGING_SECRET_KEY:-}   # required; restore_staging.sh checks it is set
+      ATS_UPLOAD_WORKER: external
+      ATS_IMAGE_REF: ${ATS_STAGING_IMAGE:-${ATS_IMAGE:-local-build}}
+      PUBLIC_BASE_URL: http://127.0.0.1:5002
+      CLOUD_AI_FOR_CANDIDATE_DATA: "off"   # BR-4: no candidate data to cloud AI
+    volumes: [ats-staging-uploads:/app/uploads]
+    ports: ["127.0.0.1:5002:5001"]   # this Mac only; never behind the tunnel
+    depends_on:
+      ats-db-staging: { condition: service_healthy }
+    profiles: ["staging"]
+
+  ats-worker-staging:
+    image: ${ATS_STAGING_IMAGE:-${ATS_IMAGE:-talentscout-ats:local}}
+    build: ./apps/ats
+    command: ["python", "upload_worker.py"]
+    environment:
+      DATABASE_URL: postgresql://hrguru:${ATS_STAGING_DB_PASSWORD:-${ATS_DB_PASSWORD}}@ats-db-staging:5432/hrguru_ats
+      SECRET_KEY: ${ATS_STAGING_SECRET_KEY:-}
+      ATS_UPLOAD_WORKER: external
+      CLOUD_AI_FOR_CANDIDATE_DATA: "off"   # BR-4: no candidate data to cloud AI
+    volumes: [ats-staging-uploads:/app/uploads]
+    depends_on:
+      ats-db-staging: { condition: service_healthy }
+    profiles: ["staging"]
+
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:6379:6379"]   # no password: this Mac only
@@ -245,4 +293,6 @@ volumes:
   mongo-config-auth:
   ats-pgdata:
   ats-uploads:
+  ats-staging-pgdata:
+  ats-staging-uploads:
   whatsapp-session:

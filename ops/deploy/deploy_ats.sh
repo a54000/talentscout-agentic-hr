@@ -2,6 +2,13 @@
 # TS-EA-17: one command to update the live ATS safely.
 #
 #   ops/deploy/deploy_ats.sh <commit>      # a commit on main (full or short SHA), or "main"
+#   ops/deploy/deploy_ats.sh --staging <commit>   # TS-EA-18: the same image on the staging ATS first
+#   ops/deploy/deploy_ats.sh --skip-staging "<reason>" <commit>   # live without staging (logged)
+#
+#   Staging first (TS-EA-18): a live deploy is refused unless the deploy log shows that exact image
+#   (by digest) passed on staging: `--staging` pulls and verifies it, runs it on the staging ATS
+#   (port 5002, masked data), and passes if /healthz, the login page and 30 s of stability pass.
+#   `--skip-staging` is for emergencies; its reason goes into the log.
 #
 #   1. Pull and verify the commit's image first, so a missing or wrong image is refused before
 #      any backup is taken.
@@ -21,18 +28,28 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
-ENV_FILE="$ROOT/.env"
+ENV_FILE="${DEPLOY_ENV_FILE:-$ROOT/.env}"
 HEALTH_URL="${ATS_HEALTH_URL:-http://127.0.0.1:5001/healthz}"
 LOGIN_URL="${ATS_LOGIN_URL:-${HEALTH_URL%/healthz}/login}"
 BACKUP_CMD="${BACKUP_CMD:-$ROOT/ops/backup/backup_ats.sh}"
 DEPLOY_LOG="${DEPLOY_LOG:-$HOME/HRGuruBackups/deploys.log}"
 STABLE_SECONDS="${DEPLOY_STABLE_SECONDS:-30}"   # how long ats and ats-worker must stay up
-USE_IMAGE="$ROOT/ops/deploy/use_ghcr_image.sh"
+USE_IMAGE="${USE_IMAGE:-$ROOT/ops/deploy/use_ghcr_image.sh}"
 
 say() { echo "==> $*"; }
 
-[ $# -eq 1 ] || { echo "usage: $0 <commit>|main" >&2; exit 2; }
+TARGET=live
+SKIP_REASON=""
+case "${1:-}" in
+  --staging) TARGET=staging; shift ;;
+  --skip-staging) SKIP_REASON="${2:-}"; [ -n "$SKIP_REASON" ] || { echo "--skip-staging needs a reason" >&2; exit 2; }; shift 2 ;;
+esac
+[ $# -eq 1 ] || { echo "usage: $0 [--staging | --skip-staging \"<reason>\"] <commit>|main" >&2; exit 2; }
 REQUEST="$1"
+if [ "$TARGET" = staging ]; then
+  HEALTH_URL="${ATS_STAGING_HEALTH_URL:-http://127.0.0.1:5002/healthz}"
+  LOGIN_URL="${HEALTH_URL%/healthz}/login"
+fi
 STARTED="$(date '+%Y-%m-%d %H:%M:%S %z')"
 BACKUP_FILE="-"
 PREV_IMAGE=""
@@ -40,8 +57,8 @@ NEW_IMAGE="-"
 
 log_deploy() {  # log_deploy RESULT REASON
   mkdir -p "$(dirname "$DEPLOY_LOG")"
-  printf '%s\trequest=%s\tresult=%s\tbackup=%s\tprevious=%s\tnew=%s\treason=%s\n' \
-    "$STARTED" "$REQUEST" "$1" "$BACKUP_FILE" "${PREV_IMAGE:-source-build}" "$NEW_IMAGE" "$2" >> "$DEPLOY_LOG"
+  printf '%s\trequest=%s\tresult=%s\tbackup=%s\tprevious=%s\tnew=%s\treason=%s\ttarget=%s\n' \
+    "$STARTED" "$REQUEST" "$1" "$BACKUP_FILE" "${PREV_IMAGE:-source-build}" "$NEW_IMAGE" "$2" "$TARGET" >> "$DEPLOY_LOG"
 }
 
 notify() {  # macOS notification when available; never fails the script
@@ -62,24 +79,31 @@ set_env() {  # set_env KEY VALUE (empty VALUE removes the line); no sed -i (diff
 }
 
 services() {
+  if [ "$TARGET" = staging ]; then echo "ats-staging ats-worker-staging"; return; fi
   local s="ats ats-worker"
   if [ -n "$(docker compose ps -q ats-scheduler 2>/dev/null)" ]; then s="$s ats-scheduler"; fi
   echo "$s"
 }
 
-restarts() { docker inspect --format '{{.RestartCount}}' "$(docker compose ps -q "$1")" 2>/dev/null || echo "missing"; }
-running() { [ "$(docker inspect --format '{{.State.Running}}' "$(docker compose ps -q "$1")" 2>/dev/null)" = "true" ]; }
+DC=(docker compose --profile staging)   # the profile only adds the staging services; live ones are unaffected
+restarts() { docker inspect --format '{{.RestartCount}}' "$("${DC[@]}" ps -q "$1")" 2>/dev/null || echo "missing"; }
+running() { [ "$(docker inspect --format '{{.State.Running}}' "$("${DC[@]}" ps -q "$1")" 2>/dev/null)" = "true" ]; }
+
+passed_staging() {  # passed_staging IMAGE_REF: the deploy log has this exact image passing on staging
+  [ -f "$DEPLOY_LOG" ] && grep -F "result=staging_passed" "$DEPLOY_LOG" | grep -qF "new=$1	"
+}
 
 smoke() {  # returns non-zero with a reason on stdout
-  local code before_ats before_worker
+  local code before_ats before_worker web worker
+  read -r web worker <<< "$(services)"
   code="$(curl -s -o /dev/null -w '%{http_code}' "$LOGIN_URL" || true)"
   [ "$code" = "200" ] || { echo "login page returned HTTP $code"; return 1; }
-  before_ats="$(restarts ats)"; before_worker="$(restarts ats-worker)"
+  before_ats="$(restarts "$web")"; before_worker="$(restarts "$worker")"
   sleep "$STABLE_SECONDS"
-  running ats || { echo "ats is not running ${STABLE_SECONDS}s after the deploy"; return 1; }
-  running ats-worker || { echo "ats-worker is not running ${STABLE_SECONDS}s after the deploy"; return 1; }
-  [ "$(restarts ats)" = "$before_ats" ] || { echo "ats restarted during the stability check"; return 1; }
-  [ "$(restarts ats-worker)" = "$before_worker" ] || { echo "ats-worker restarted during the stability check"; return 1; }
+  running "$web" || { echo "$web is not running ${STABLE_SECONDS}s after the deploy"; return 1; }
+  running "$worker" || { echo "$worker is not running ${STABLE_SECONDS}s after the deploy"; return 1; }
+  [ "$(restarts "$web")" = "$before_ats" ] || { echo "$web restarted during the stability check"; return 1; }
+  [ "$(restarts "$worker")" = "$before_worker" ] || { echo "$worker restarted during the stability check"; return 1; }
   curl -fsS "$HEALTH_URL" 2>/dev/null | grep -q '"ok":true' || { echo "/healthz not ok after the stability check"; return 1; }
 }
 
@@ -107,6 +131,30 @@ rollback() {  # rollback REASON
 
 # --- 0. Preconditions ---------------------------------------------------------------------------
 [ -x "$USE_IMAGE" ] || { echo "missing $USE_IMAGE" >&2; exit 2; }
+if [ "$TARGET" = staging ]; then
+  [ -n "$("${DC[@]}" ps -q ats-db-staging 2>/dev/null)" ] \
+    || { echo "staging is not set up; load it first: ops/staging/restore_staging.sh" >&2; exit 2; }
+  PREV_IMAGE="$(grep -E '^ATS_STAGING_IMAGE=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+  if ! out="$("$USE_IMAGE" --staging "$REQUEST" 2>&1)"; then
+    echo "$out" | tail -8
+    NEW_IMAGE="$(grep -E '^ATS_STAGING_IMAGE=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || echo -)"
+    log_deploy staging_failed "$(echo "$out" | grep '^ERROR' | tail -1 | sed 's/^ERROR: //')"
+    echo "ERROR: failed on staging; do not deploy it live." >&2
+    exit 1
+  fi
+  echo "$out" | grep '^==>' || true
+  NEW_IMAGE="$(grep -E '^ATS_STAGING_IMAGE=' "$ENV_FILE" | tail -1 | cut -d= -f2-)"
+  say "Smoke checks on staging (login page, ats-staging and ats-worker-staging stable for ${STABLE_SECONDS}s)"
+  if ! reason="$(smoke)"; then
+    log_deploy staging_failed "$reason"
+    echo "ERROR: failed on staging ($reason); do not deploy it live." >&2
+    exit 1
+  fi
+  log_deploy staging_passed "ok"
+  say "PASSED ON STAGING: $NEW_IMAGE. Live next: ops/deploy/deploy_ats.sh $REQUEST"
+  exit 0
+fi
+
 [ -n "$(docker compose ps -q ats 2>/dev/null)" ] || { echo "the ats container is not running; start it first (runbook)" >&2; exit 2; }
 PREV_IMAGE="$(env_image)"
 say "Running now: ${PREV_IMAGE:-image built from source}"
@@ -119,6 +167,18 @@ if ! prep_out="$("$USE_IMAGE" --prepare "$REQUEST" 2>&1)"; then
   exit 1
 fi
 echo "$prep_out" | grep '^==>' || true
+
+# --- 1b. Staging first (TS-EA-18) ----------------------------------------------------------------
+CANDIDATE="$(echo "$prep_out" | sed -n 's/^==> Image \([^ ]*\) was built from commit.*/\1/p' | tail -1)"
+if [ -n "$SKIP_REASON" ]; then
+  say "Staging skipped: $SKIP_REASON"
+elif [ -z "$CANDIDATE" ] || ! passed_staging "$CANDIDATE"; then
+  NEW_IMAGE="${CANDIDATE:--}"
+  log_deploy not_deployed "not passed on staging"
+  echo "ERROR: not deployed: ${CANDIDATE:-this image} has not passed on staging." >&2
+  echo "       Run: ops/deploy/deploy_ats.sh --staging $REQUEST   (or --skip-staging \"<reason>\" in an emergency)" >&2
+  exit 1
+fi
 
 # --- 2. Backup (stop if it fails) ---------------------------------------------------------------
 say "Backing up before the deploy"
@@ -155,7 +215,7 @@ if ! reason="$(smoke)"; then
 fi
 
 # --- 6. Log ----------------------------------------------------------------------------------------
-log_deploy deployed "ok"
+log_deploy deployed "${SKIP_REASON:+staging skipped: $SKIP_REASON}${SKIP_REASON:-ok}"
 say "DEPLOYED $NEW_IMAGE"
 say "Logged to $DEPLOY_LOG"
 notify "Deployed $REQUEST"

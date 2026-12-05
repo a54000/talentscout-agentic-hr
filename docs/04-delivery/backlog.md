@@ -300,7 +300,7 @@ Acceptance criteria:
 - Given a database migration in the release, then the deploy stops before restarting if the backup failed
 - Given every deploy, then the commit, time, result and backup file are logged
 
-### TS-EA-18: Staging copy of the ATS for testing releases  (3 pts, Sprint 10, To do, Jira TS-98)
+### TS-EA-18: Staging copy of the ATS for testing releases  (3 pts, Sprint 10, Done, Jira TS-98)
 
 *As a tech lead I want a staging ATS on the Mac with a masked copy of live data so that releases are tried on realistic data before recruiters see them.*
 

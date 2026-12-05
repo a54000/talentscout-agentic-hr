@@ -429,16 +429,21 @@ Every merge to `main` builds the ATS image, scans it (Trivy, critical = stop) an
 ```bash
 git pull
 ```
+Staging first (section R): the live deploy is refused until the same image has passed there.
+```bash
+ops/deploy/deploy_ats.sh --staging <commit>
+```
 ```bash
 ops/deploy/deploy_ats.sh <commit>
 ```
+In an emergency only, `ops/deploy/deploy_ats.sh --skip-staging "<reason>" <commit>` goes live without staging; the reason is logged.
 Use `main` for the newest image (wait until the `cd` run for that merge has finished in GitHub Actions). The script:
 1. pulls the commit's image and checks it was built from that commit (a missing or wrong image is refused before anything else);
 2. takes a backup (section F); **if the backup fails it stops and changes nothing**;
 3. switches `ats` and `ats-worker` (and `ats-scheduler` if running) to the new image, pinned by digest, without building;
 4. checks `/healthz`, the login page, and that `ats` and `ats-worker` stay up for 30 s without restarting;
 5. **if any check fails, switches back to the previous image automatically**, verifies it, and tells you why (also as a macOS notification);
-6. appends one line to `~/HRGuruBackups/deploys.log`: time, commit, result (`deployed`, `rolled_back`, `not_deployed`, `backup_failed`, `rollback_failed`), backup file, previous and new image, reason.
+6. appends one line to `~/HRGuruBackups/deploys.log`: time, commit, result (`deployed`, `rolled_back`, `not_deployed`, `backup_failed`, `rollback_failed`, `staging_passed`, `staging_failed`), backup file, previous and new image, reason.
 
 Exit code 0 = deployed; 1 = not deployed or rolled back (the ATS runs the previous version); 3 = **rollback failed: act now** (`docker compose logs --tail 100 ats`, then restore from the backup named in the log, section F).
 
@@ -645,6 +650,44 @@ Without it, candidates opt out by replying STOP (every email says so, and mail c
    ```
 3. Restart: `docker compose up -d agents mcp-tools`. Batches drafted from then on carry the link.
 4. Opt-outs are in MongoDB `opt_outs` as hashes only. To check whether an address is opted out, hash it locally (`printf %s "person@example.com" | tr A-Z a-z | shasum -a 256`) and look up that `_id`.
+
+## R. Staging copy of the ATS (TS-EA-18)
+A second ATS on this Mac for trying a release before recruiters see it. It has its own database and uploads, runs on **http://127.0.0.1:5002** (this Mac only; never behind the tunnel), and does not read `apps/ats/.env`, so it never sends e-mail or WhatsApp. Its data is last night's backup with **names, e-mails and phones masked**; CV and JD files are not copied.
+
+**R1. One-time: three settings** (hidden prompts; never paste them in chat)
+```bash
+ops/dev/env_add.sh ATS_STAGING_SECRET_KEY --random 32
+```
+```bash
+ops/dev/env_add.sh ATS_STAGING_ADMIN_PASSWORD
+```
+```bash
+ops/dev/env_add.sh ATS_STAGING_DB_PASSWORD --random 24
+```
+
+**R2. Load (or refresh) staging from the newest backup**
+```bash
+ops/staging/restore_staging.sh
+```
+It restores into a scratch database, masks it (`ops/staging/mask.sql`), and only swaps it in if the mask check passes: no e-mail address or phone number left anywhere, every name, e-mail and phone column masked. If anything fails, the scratch copy is dropped and staging keeps what it had. Then log in at http://127.0.0.1:5002 as `staging_admin` with the password from R1. Every other user's password is disabled in staging.
+
+What the mask does:
+- names become `Person 3FA2C1`, e-mails `u…@example.invalid`, phones `+91 9…`; the same input always gives the same output, so duplicates and recruiter links still match;
+- e-mails and phones inside free text become `[email]` / `[phone]`, and a candidate's own name in their remarks and CV summary becomes `[name]`;
+- logs, caches, password-reset tokens and stored API keys are deleted.
+
+Known limit: a person's name typed into free text elsewhere (for example a submission note naming a candidate) is not detected. Staging stays on this Mac for that reason.
+
+**R3. Try a release on staging, then live** (section L2)
+```bash
+ops/deploy/deploy_ats.sh --staging <commit>
+```
+It passes when `/healthz`, the login page and 30 s of stability pass on staging; the result is in `~/HRGuruBackups/deploys.log` (`staging_passed` / `staging_failed`). Then `ops/deploy/deploy_ats.sh <commit>` deploys that same image (by digest) live.
+
+**R4. Stop staging when not needed** (it uses memory)
+```bash
+docker compose --profile staging stop ats-staging ats-worker-staging ats-db-staging
+```
 
 ## G. Known limits of running on a laptop
 Single point of failure (sleep, reboot, travel, power). RAM is shared with TalentScout's local LLM, so avoid heavy model runs during working hours. Logged as risk R-12. Revisit hosting when budget allows.
