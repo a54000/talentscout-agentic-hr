@@ -194,7 +194,7 @@ _Generated from `backlog.json`. Two-week sprints; planned velocity 26 points (re
 | TS-E6-03 | Agent execution dashboard (dashboard part 2) | 5 | Done |
 | TS-E6-04 | A2A Talent Intelligence agent (stretch) | 5 | To do |
 | TS-E6-05 | Demo deployment | 3 | To do |
-| TS-E6-07 | Performance and resilience testing | 3 | To do |
+| TS-E6-07 | Performance and resilience testing | 3 | Done |
 | TS-E6-06 | Recruiter pilot and results report | 3 | To do |
 
 ## Unscheduled (deferred)

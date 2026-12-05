@@ -74,6 +74,11 @@ class AllRoutesFailed(RuntimeError):
     pass
 
 
+class ModelUnavailable(RuntimeError):
+    """TS-E6-07: a run step needed a model and no route answered. The run pauses (like a tool server
+    outage) instead of going on without the step's results; `retry_run` continues it."""
+
+
 @dataclass(frozen=True)
 class Route:
     name: str

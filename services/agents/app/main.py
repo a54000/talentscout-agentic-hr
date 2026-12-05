@@ -48,18 +48,20 @@ async def lifespan(app_: FastAPI):
         log.warning("MCP tool server not reachable at start; runs will pause until it is")
     # TS-E4-04: runs cut off by a crash or restart continue from their checkpoints, in the background.
     import threading
+    from datetime import UTC, datetime
 
-    threading.Thread(target=_recover_runs, name="recover-runs", daemon=True).start()
+    started = datetime.now(UTC)  # TS-E6-07: runs started from now on are not "interrupted"
+    threading.Thread(target=_recover_runs, args=(started,), name="recover-runs", daemon=True).start()
     if get_settings().mongodb_uri:  # TS-E8-04: queued verification email goes out as the limits allow
         threading.Thread(target=_dispatch_loop, name="verification-dispatch", daemon=True).start()
     yield
 
 
-def _recover_runs() -> None:
+def _recover_runs(started: Any = None) -> None:
     from app.agents.supervisor.runs import recover_runs
 
     try:
-        resumed = recover_runs(get_run_repo(), get_checkpointer(), workers=_workers())
+        resumed = recover_runs(get_run_repo(), get_checkpointer(), workers=_workers(), started_before=started)
         if resumed:
             log.info("resumed %d interrupted run(s) from their checkpoints", len(resumed))
     except Exception:  # never stops the service; the runs stay `running` and are tried at next start

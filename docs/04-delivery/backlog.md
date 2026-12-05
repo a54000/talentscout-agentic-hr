@@ -787,7 +787,7 @@ Traces to: n/a
 Acceptance criteria:
 - Given a merge to main with demo secrets, when CD runs, then the demo host serves the latest images and health checks pass
 
-### TS-E6-07: Performance and resilience testing  (3 pts, Sprint 10, To do, Jira TS-67)
+### TS-E6-07: Performance and resilience testing  (3 pts, Sprint 10, Done, Jira TS-67)
 
 *As a tech lead I want load and failure drills so that the pilot runs on a system with known limits.*
 
