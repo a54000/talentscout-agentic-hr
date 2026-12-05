@@ -1489,7 +1489,7 @@
         "Given k6 load on API and search, then p95 targets in NFR-5 are met or the gap is reported",
         "Given the agent process is killed or a provider is down during a UC-001 run, then the run recovers and the drill result is recorded"
       ],
-      "status": "todo",
+      "status": "done",
       "owner": "Claude",
       "jira": "TS-67"
     },

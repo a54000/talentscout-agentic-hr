@@ -328,12 +328,14 @@ def _drive(run: dict[str, Any], graph: Any, payload: Any, config: dict[str, Any]
            repo: RunRepo) -> dict[str, Any]:  # fmt: skip
     """Stream until the end or the gate. Tool server down (TS-E4-02): the run pauses with the reason,
     its checkpoint intact, and `retry_run` continues it; any other error fails the run."""
+    from app.llm.router import ModelUnavailable
     from app.mcp.client import ToolsUnavailable
 
     try:
         _stream(graph, payload, config, log, repo)
-    except ToolsUnavailable as exc:
-        reason = f"Paused: the tool server is not reachable ({exc}). Retry when it is back."
+    except (ToolsUnavailable, ModelUnavailable) as exc:
+        what = "the tool server" if isinstance(exc, ToolsUnavailable) else "the model"  # TS-E6-07
+        reason = f"Paused: {what} is not reachable ({exc}). Retry when it is back."
         run.update(status="paused", pauseReason=reason)
         log.emit("status", status="paused", reason=reason)
         repo.save(run)
@@ -347,13 +349,20 @@ def _drive(run: dict[str, Any], graph: Any, payload: Any, config: dict[str, Any]
     return _close(run, graph, config, log, repo)
 
 
-def recover_runs(repo: RunRepo, checkpointer: Any, workers: dict | None = None) -> list[str]:
+def recover_runs(repo: RunRepo, checkpointer: Any, workers: dict | None = None,
+                 started_before: datetime | None = None) -> list[str]:  # fmt: skip
     """TS-E4-04 (FR-AGT-9): at start-up, runs still marked `running` were cut off by a crash or a
     restart. Each continues from its last checkpoint: completed steps are not redone; the step that
     was interrupted runs again, and its side effects are protected by idempotency keys.
-    One agents instance only (ADR-0002 addendum): at start-up nothing else is running these runs."""
+    One agents instance only (ADR-0002 addendum): at start-up nothing else is running these runs.
+    `started_before` (TS-E6-07): only runs created before this process started; a run started on the
+    new process while recovery was still looking is already running and must not run twice."""
     resumed = []
     for run in repo.list("running"):
+        created = run.get("createdAt")
+        if started_before and isinstance(created, datetime):
+            if (created if created.tzinfo else created.replace(tzinfo=UTC)) >= started_before:
+                continue
         tail = repo.events(run["_id"], after=int(run.get("eventSeq", 0)))
         if tail:  # events were written but the run document was not saved before the crash
             run["eventSeq"] = tail[-1]["seq"]

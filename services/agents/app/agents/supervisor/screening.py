@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from app.agents.supervisor.state import LimitExceeded
+from app.llm.router import ModelUnavailable
 from app.mcp.client import ToolCallFailed, Tools
 
 DEFAULT_CONCURRENCY = 4
@@ -122,6 +123,9 @@ def screening_worker(tools: Tools, router: Any, concurrency: int | None = None):
             results = [f.result() for f in futures]
         seconds = round(time.monotonic() - started, 2)
         within = {c["candidateRef"] for c in candidates if not c.get("unknown")}
+        down = sum(1 for r in results if r.get("error") == "AllRoutesFailed")
+        if down:  # TS-E6-07: the model is down; pause rather than drop these candidates
+            raise ModelUnavailable(f"screening: no model answered for {down} of {len(refs)} candidates")
         ok = [r for r in results if "error" not in r]
         qualified = [r["candidateRef"] for r in ok if not r["notMet"] and r["candidateRef"] in within]
         failed = len(results) - len(ok)

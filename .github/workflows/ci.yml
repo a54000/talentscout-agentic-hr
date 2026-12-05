@@ -79,6 +79,9 @@ jobs:
           AGENTS_TEST_MONGO_ROOT_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin&directConnection=true
           AGENTS_TEST_ATLAS_URI: mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin&directConnection=true
         run: pytest -q -rs
+      - name: Resilience drills (TS-E6-07, synthetic UC-001)
+        # Real processes: kill the agents mid-run, take the tool server and the local model down.
+        run: python scripts/drill_resilience.py --uri "mongodb://ci_root:ci-only-root-password@127.0.0.1:27017/?authSource=admin&directConnection=true"
 
   evals:
     # TS-E5-08 (NFR-7): golden, hallucination and fairness (name-swap) evaluations, replayed from

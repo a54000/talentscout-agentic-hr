@@ -276,6 +276,8 @@ services:
       CORS_ORIGINS: http://localhost:8080,http://localhost:5173
       MONGODB_URI: mongodb://talentscout_app:${MONGO_APP_PASSWORD:-}@mongo:27017/talentscout?directConnection=true&authSource=admin
       # JWT_SECRET comes from .env (required when NODE_ENV=production)
+      # TS-E6-07: raise only for a local k6 run: API_RATE_LIMIT_PER_MINUTE=100000 docker compose up -d api
+      API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
     ports: ["127.0.0.1:4000:4000"]
     depends_on:
       agents: { condition: service_healthy }

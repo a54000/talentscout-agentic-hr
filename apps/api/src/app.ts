@@ -67,7 +67,7 @@ export function createApp(config: Config, deps: Deps) {
     "/api",
     rateLimit({
       windowMs: 60_000,
-      limit: 120,
+      limit: config.API_RATE_LIMIT_PER_MINUTE,
       standardHeaders: "draft-8",
       legacyHeaders: false,
     }),

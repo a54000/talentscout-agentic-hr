@@ -90,3 +90,23 @@ def test_a_step_that_runs_again_sends_the_same_idempotency_keys():
         session.call("requirement.get", {"requirementRef": "ats:7"})  # reads carry no key
     key = "run_20261203080000_0a1b2c3d:13:shortlist.finalise:1"
     assert sent == [key, None, key, None]
+
+
+def test_recovery_leaves_alone_a_run_started_after_this_process_started(tmp_path):
+    """TS-E6-07 drill finding: the recovery thread must not run a new run a second time."""
+    from datetime import UTC, datetime, timedelta
+
+    path = str(tmp_path / "runs.sqlite")
+    repo, steps = MemoryRunRepo(), []
+    old = create_run(UC001, repo, "rec-1")
+    with pytest.raises(Killed):
+        execute_run(old, repo, workers=workers(steps), checkpointer=sqlite_checkpointer(path))
+    started = datetime.now(UTC)
+    new = create_run(UC001, repo, "rec-1")  # started on the new process, already being executed
+    new["createdAt"] = started + timedelta(seconds=1)
+    new["status"] = "running"
+    repo.save(new)
+    resumed = recover_runs(repo, sqlite_checkpointer(path), workers=workers(steps, kill_sourcing_once=False),
+                           started_before=started)  # fmt: skip
+    assert resumed == [old["_id"]]
+    assert repo.events(new["_id"]) == []

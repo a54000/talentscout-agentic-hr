@@ -15,6 +15,8 @@ const EnvSchema = z
     BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
     // Shared secret for calls to the internal agent service. Required (32+ chars) in production.
     AGENTS_SERVICE_TOKEN: z.string().min(1).default("dev-only-change-me"),
+    // Requests per client per minute on /api (TS-E6-07: raised on the local stack only for a k6 run).
+    API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(100_000).default(120),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production") {

@@ -638,3 +638,9 @@ periodic heads in the audit log export) is a later hardening step.
 - Product API: central error middleware maps errors to problem+json. Never leak stack traces.
 - Agent service: `tenacity` retries (exponential, jitter, max 3) on 429/5xx/timeouts per provider. Router fallback across providers, with per-provider cooldowns (ADR-0010). Raise `RetryLater` when all providers fail, and checkpoint.
 - Idempotency: tool calls carry `idempotencyKey = hash(runId, node, step)`.
+- **Outages during a run (TS-E6-07).**
+  - **Tool server down** (`ToolsUnavailable`) or **local model down during screening** (`ModelUnavailable`): the run pauses with its checkpoint and a `pauseReason`, and `POST /v1/runs/{id}/retry` continues it.
+  - **Local model down during search:** search falls back to keyword search and says so.
+  - **Agents process restart:** `recover_runs` resumes runs still marked `running` that were created before the process started, so a new run is never executed twice.
+  - The drills are in `services/agents/scripts/drill_resilience.py` (run in CI). Results: `docs/05-quality/performance-and-resilience.md`.
+- `API_RATE_LIMIT_PER_MINUTE` (product API, default 120 per client): raised only on the local stack for a k6 run.
