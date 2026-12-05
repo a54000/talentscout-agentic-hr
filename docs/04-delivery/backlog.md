@@ -757,7 +757,7 @@ Traces to: NFR-5
 Acceptance criteria:
 - Given 20 candidates, when screened, then concurrency is bounded and total time drops versus sequential, recorded in the review
 
-### TS-E6-03: Agent execution dashboard (dashboard part 2)  (5 pts, Sprint 10, To do, Jira TS-64)
+### TS-E6-03: Agent execution dashboard (dashboard part 2)  (5 pts, Sprint 10, Done, Jira TS-64)
 
 *As a delivery lead I want run history and KPIs in one place so that I can see whether the agents are working and what they cost.*
 

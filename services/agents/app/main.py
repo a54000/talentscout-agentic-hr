@@ -404,6 +404,68 @@ def drive_summary(body: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=status, detail=exc.code) from None
 
 
+def get_dashboard_store() -> Any:
+    from pymongo import MongoClient
+
+    from app.dashboard import MongoDashboardStore
+
+    s = get_settings()
+    if not s.mongodb_uri:
+        raise HTTPException(status_code=503, detail="store not configured")
+    client = MongoClient(s.mongodb_uri, tz_aware=True)
+    return MongoDashboardStore(client[s.app_db], client[s.audit_db])
+
+
+def _period(start: str | None, end: str | None) -> tuple[Any, Any]:
+    """[from, to) in UTC; default the last 14 days. Dates (YYYY-MM-DD) or ISO timestamps."""
+    from datetime import UTC, datetime, timedelta
+
+    def parse(v: str) -> datetime:
+        try:
+            d = datetime.fromisoformat(v)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="dates must be YYYY-MM-DD or ISO 8601") from None
+        return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+    to = parse(end) if end else datetime.now(UTC)
+    since = parse(start) if start else to - timedelta(days=14)
+    if since >= to or to - since > timedelta(days=366):
+        raise HTTPException(status_code=422, detail="the period must be positive and at most a year")
+    return since, to
+
+
+@app.get("/v1/dashboard/runs", dependencies=[Depends(require_service_token)])
+def dashboard_runs(
+    start: Annotated[str | None, Query(alias="from")] = None,
+    end: Annotated[str | None, Query(alias="to")] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> dict[str, Any]:
+    """TS-E6-03 (FR-DASH-1): one row per run, newest first. Counts and ids only."""
+    import os
+
+    from app.dashboard import run_row
+
+    since, to = _period(start, end)
+    trace = os.getenv("LANGFUSE_HOST") if os.getenv("LANGFUSE_PUBLIC_KEY") else None
+    rows = [run_row(r, trace) for r in get_dashboard_store().runs(since, to, limit)]
+    return {"from": since, "to": to, "items": rows}
+
+
+@app.get("/v1/dashboard/summary", dependencies=[Depends(require_service_token)])
+def dashboard_summary(
+    start: Annotated[str | None, Query(alias="from")] = None,
+    end: Annotated[str | None, Query(alias="to")] = None,
+) -> dict[str, Any]:
+    """TS-E6-03 (FR-DASH-2): KPIs over the period."""
+    from app.dashboard import summary
+
+    since, to = _period(start, end)
+    store = get_dashboard_store()
+    out = summary(store.runs(since, to), store.approvals(since, to), store.guardrail_reasons(since, to),
+                  store.pitch(since, to))  # fmt: skip
+    return {"from": since, "to": to, **out}
+
+
 @app.get("/v1/runs", dependencies=[Depends(require_service_token)])
 def list_supervisor_runs(
     status: str = Query(pattern=r"^(running|paused|awaiting_approval|completed|failed|stopped_limit)$"),

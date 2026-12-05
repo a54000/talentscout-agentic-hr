@@ -4,7 +4,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 
 | Done | In progress | Blocked | To do | Deferred | Total |
 |---|---|---|---|---|---|
-| 84 | 1 | 0 | 6 | 4 | 95 |
+| 85 | 1 | 0 | 5 | 4 | 95 |
 
 ## Your actions (outside the backlog)
 
@@ -142,7 +142,7 @@ _Generated from `backlog.json` by `scripts/backlog_to_md.py`. Update a story's `
 ## Sprint 10 - Dashboard, performance and pilot (2027-04-26 → 2027-05-07)
 
 - [x] **TS-EA-18 Staging copy of the ATS for testing releases**: A staging ATS on the Mac with a masked copy of live data, so that releases are tried on realistic data before recruiters see them. _(3 pts, owner: Claude, Jira TS-98)_
-- [ ] **TS-E6-03 Agent execution dashboard (dashboard part 2)**: Run history and KPIs in one place, so that I can see whether the agents are working and what they cost. _(5 pts, owner: Claude, Jira TS-64)_
+- [x] **TS-E6-03 Agent execution dashboard (dashboard part 2)**: Run history and KPIs in one place, so that I can see whether the agents are working and what they cost. _(5 pts, owner: Claude, Jira TS-64)_
 - [ ] **TS-E6-04 A2A Talent Intelligence agent (stretch)**: An independently deployed agent reachable over A2A, so that we prove interoperability. _(5 pts, owner: Claude, Jira TS-65)_
 - [ ] **TS-E6-05 Demo deployment**: A running demo on synthetic data, so that I can show the system live. _(3 pts, owner: Claude, Jira TS-66)_
 - [ ] **TS-E6-07 Performance and resilience testing**: Load and failure drills, so that the pilot runs on a system with known limits. _(3 pts, owner: Claude, Jira TS-67)_

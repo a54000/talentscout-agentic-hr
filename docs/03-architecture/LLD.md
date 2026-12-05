@@ -266,7 +266,8 @@ All requests and responses are JSON. Errors use RFC 9457 problem details: `{type
 | POST | `/runs/:id/decisions` | recruiter | Submit approval decisions |
 | GET | `/runs/:id/audit` | admin, delivery_lead | Audit timeline |
 | GET | `/runs` | delivery_lead, admin | Run history for the agent execution dashboard (Sprint 6) |
-| GET | `/metrics/agents` | delivery_lead, admin | Dashboard KPIs: completion, acceptance, evidence accuracy, cost (Sprint 6) |
+| GET | `/metrics/agents?from&to&limit` | delivery_lead, admin | TS-E6-03: `{summary, runs}` for the period (default the last 14 days, at most a year; `limit` 1-500, default 100). See §7e. Bad dates or limit → 400 |
+| GET | `/metrics/agents/runs/:runId/integrity` | delivery_lead, admin | TS-E6-03: the run's integrity check (TS-E5-07) through this API. Unknown run → 404 |
 
 ## 4. Agent service contracts (internal, service token required)
 
@@ -559,6 +560,32 @@ Tests: `tests/test_pitch_pack.py`.
 - **Counts.** `bySkill` (overlapping), `withAllSkills`, `byExperience` (0-2, 2-5, 5-8, 8-12, 12-18, 18+ years, not stated), `byLocation` (15 largest plus `other`), `byNotice` (the pitch pack's bands), and a funnel: pool → within limits → available. Each grouping except skills adds up to `available`.
 
 Tests: `tests/test_drive_summary.py`.
+
+## 7e. Agent execution dashboard (TS-E6-03, FR-DASH-1..3, KPI-1..6)
+
+`services/agents/app/dashboard.py`, read-only, exposed as `GET /v1/dashboard/runs` and `GET /v1/dashboard/summary`
+(service token; `from`, `to` as dates or ISO timestamps, default the last 14 days, at most a year → else 422). The
+product API proxies both as `GET /api/v1/metrics/agents` (§3), and the web shows them on the **Agent dashboard** tab
+(delivery leads and admins). Counts, ids and timings only: no candidate text.
+
+- **Recorded on the run.** Screening's token counter keeps `usage` per model route (`calls`, `tokensIn`,
+  `tokensOut`), and the must-have check returns `evidence` (`claims`: the CV's own skill lines plus the model's
+  "met"; `supported`: those with a quote found in the CV). The graph adds both into the run state; `_finish` stores
+  them on the run.
+- **Per run** (`run_row`): status, replans, iterations, duration (created → ended), tokens, routes (calls per
+  route), usage, notional cost, evidence, whether it escalated, and links: timeline (`/v1/runs/{id}/events`; the
+  web opens `#/runs/{id}`), integrity (`/v1/runs/{id}/integrity`) and the Langfuse trace (`{LANGFUSE_HOST}/trace/{id}`,
+  only when tracing is configured; the trace id is the run id).
+- **Per period** (`summary`, runs created in the period): completion rate (completed ÷ runs that ended:
+  completed, escalated, failed, stopped_limit), acceptance rate (approved ÷ shortlist decisions), evidence accuracy
+  (supported ÷ claims), escalations (ended escalated or waiting as an escalation), guardrail blocks by reason
+  (`guardrail_block` audit events), replans, tokens, usage, notional cost, median duration, pitch exports and
+  blocked packs. A rate with nothing to count is `null`, not 0.
+- **Notional cost.** USD per million tokens, input and output: local 0, Groq llama-3.3-70b 0.59/0.79, Gemini 2.5
+  Flash 0.30/2.50; `AGENTS_NOTIONAL_PRICES` (JSON) overrides. Cloud routes run on free tiers today, so this is what
+  scale would cost, not a bill.
+
+Tests: `services/agents/tests/test_dashboard.py`, `apps/api/test/metrics.test.ts`, `apps/web/src/Dashboard.test.tsx`.
 
 ## 8. Guardrails (Sprint 5, outline)
 Input: PII masking (Presidio-style regex plus a name list), injection heuristics, untrusted-content delimiters. Output: schema validation, evidence verification, protected-attribute filter, toxicity filter. Action: scope check, approval token check, rate and loop limits.

@@ -10,6 +10,8 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 import type { AuditRepo } from "./audits/repo.js";
 import { adminRouter } from "./routes/admin.js";
 import { auditsRouter } from "./routes/audits.js";
+import { metricsRouter } from "./routes/metrics.js";
+import { type MetricsClient, noMetrics } from "./metrics/client.js";
 import { runsRouter } from "./routes/runs.js";
 import { unsubscribeRouter } from "./routes/unsubscribe.js";
 import { verificationRouter } from "./routes/verification.js";
@@ -27,6 +29,7 @@ import type { RequirementRepo } from "./requirements/repo.js";
 
 export interface Deps {
   verification?: VerificationClient; // TS-E8-03
+  metrics?: MetricsClient; // TS-E6-03
   directory?: AtsDirectory; // TS-E1-11: team members and clients for the admin screen
   repo: AuthRepo;
   requirements: RequirementRepo;
@@ -93,6 +96,7 @@ export function createApp(config: Config, deps: Deps) {
   );
   app.use("/api/v1/audits", auditsRouter(auth, deps.audits));
   app.use("/api/v1/runs", runsRouter(auth, deps.requirements, deps.runs));
+  app.use("/api/v1/metrics", metricsRouter(auth, deps.metrics ?? noMetrics)); // TS-E6-03
   app.use(
     "/api/v1/unsubscribe",
     unsubscribeRouter(deps.verification ?? noVerification),

@@ -118,6 +118,45 @@ export interface AuditDetail extends Omit<AuditRow, "openFlags"> {
   };
   decisions: AuditDecision[];
 }
+export interface DashboardRun {
+  runId: string;
+  requirementRef: string | null;
+  status: string;
+  replans: number;
+  createdAt: string;
+  durationSeconds: number | null;
+  tokens: number;
+  routes: Record<string, number>;
+  notionalCostUsd: number;
+  evidence: { claims: number; supported: number };
+  escalated: boolean;
+  links: { timeline: string; integrity: string; trace: string | null };
+}
+export interface DashboardSummary {
+  from: string;
+  to: string;
+  runs: number;
+  byStatus: Record<string, number>;
+  completionRate: number | null;
+  acceptanceRate: number | null;
+  decisions: { approved: number; rejected: number };
+  evidenceAccuracy: number | null;
+  evidence: { claims: number; supported: number };
+  escalations: number;
+  guardrailBlocks: number;
+  guardrailBlocksByReason: Record<string, number>;
+  replans: number;
+  tokens: number;
+  notionalCostUsd: number;
+  medianDurationSeconds: number | null;
+  pitch: { exports: number; blocked: number };
+}
+export interface RunIntegrity {
+  runId: string;
+  chain: { ok: boolean | null; events: number; reason: string | null };
+  completeness: { ok: boolean; expected: number; found: number };
+}
+
 export interface ScoreRow {
   recruiter: string;
   recruiterKey: string;
@@ -411,6 +450,14 @@ export class Api {
   }
   decide(id: number, body: { flag: string; decision: "accept" | "override"; reason: string }) {
     return this.call<AuditDecision[]>(`/audits/${id}/decisions`, { method: "POST", body: JSON.stringify(body) });
+  }
+  /** TS-E6-03: the agent execution dashboard (delivery leads and admins). */
+  agentMetrics(from: string, to: string) {
+    const q = new URLSearchParams({ from, to });
+    return this.call<{ summary: DashboardSummary; runs: DashboardRun[] }>(`/metrics/agents?${q}`);
+  }
+  runIntegrity(runId: string) {
+    return this.call<RunIntegrity>(`/metrics/agents/runs/${encodeURIComponent(runId)}/integrity`);
   }
   scorecard(by: "week" | "month") {
     return this.call<{ by: string; rows: ScoreRow[] }>(`/audits/scorecard?by=${by}`);

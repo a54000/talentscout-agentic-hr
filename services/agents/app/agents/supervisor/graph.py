@@ -229,15 +229,31 @@ def _guarded(name: str, worker: Worker) -> Callable[[RunState], dict[str, Any]]:
         for k in ("memories", "roleFamily", "funnel", "found", "screened", "screeningSeconds", "concurrency"):
             update.pop(k, None)
         used = update.pop("tokens", 0)
+        usage, evidence = update.pop("usage", None), update.pop("evidence", None)
         return {
             **update,
             "tokens": state.get("tokens", 0) + (used if isinstance(used, int) and used > 0 else 0),
+            # TS-E6-03: model routes and evidence counts for the dashboard (counts only)
+            "usage": add_usage(state.get("usage") or {}, usage or {}),
+            "evidence": {
+                k: (state.get("evidence") or {}).get(k, 0) + (evidence or {}).get(k, 0)
+                for k in ("claims", "supported")
+            },  # fmt: skip
             "step_index": state.get("step_index", 0) + 1,
             "iterations": state.get("iterations", 0) + 1,
             "observations": [*(state.get("observations") or []), observation],
         }
 
     return node
+
+
+def add_usage(a: dict[str, dict[str, int]], b: dict[str, dict[str, int]]) -> dict[str, dict[str, int]]:
+    out = {r: dict(v) for r, v in a.items()}
+    for route, v in b.items():
+        u = out.setdefault(route, {"calls": 0, "tokensIn": 0, "tokensOut": 0})
+        for k in u:
+            u[k] += int(v.get(k) or 0)
+    return out
 
 
 def stub_worker(name: str) -> Worker:
