@@ -1,0 +1,156 @@
+# TS-E6-05: the demo on this Mac. Synthetic data only, a separate stack from the live one.
+#
+# It runs the images CD built and scanned for one commit on main (DEMO_TAG, set by deploy_demo.sh),
+# never a local build. It has its own databases and volumes and does not read .env's live values:
+# every secret below is a DEMO_* value. Add them once with ops/dev/env_add.sh (runbook
+# docs/runbooks/demo.md), never in chat.
+#
+#   Web:  http://127.0.0.1:8090        HR Guru ATS (synthetic): http://127.0.0.1:5003
+#
+# Start, update and check it with ops/demo/deploy_demo.sh; first-time data with ops/demo/seed_demo.sh.
+name: talentscout-demo
+
+x-images:
+  agents: &agents ${DEMO_REGISTRY:-ghcr.io/a54000}/talentscout-agents:${DEMO_TAG:-main}
+  ats: &ats ${DEMO_REGISTRY:-ghcr.io/a54000}/talentscout-ats:${DEMO_TAG:-main}
+
+x-mongo-app: &mongo-app mongodb://talentscout_app:${DEMO_MONGO_APP_PASSWORD:?run ops/dev/env_add.sh DEMO_MONGO_APP_PASSWORD --random 32}@mongo:27017/talentscout?directConnection=true&authSource=admin
+
+services:
+  mongo:
+    image: mongodb/mongodb-atlas-local:8.0
+    hostname: demo-mongo
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: talentscout_root
+      MONGODB_INITDB_ROOT_PASSWORD: ${DEMO_MONGO_ROOT_PASSWORD:?run ops/dev/env_add.sh DEMO_MONGO_ROOT_PASSWORD --random 32}
+    volumes: ["demo-mongo-data:/data/db", "demo-mongo-config:/data/configdb"]   # no host port
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/runner", "healthcheck"]
+      interval: 10s
+      timeout: 60s
+      start_period: 60s
+      retries: 10
+    restart: unless-stopped
+
+  mongo-setup:
+    image: *agents
+    command: ["python", "-m", "app.db.setup"]
+    environment:
+      AGENTS_MONGO_ROOT_URI: mongodb://talentscout_root:${DEMO_MONGO_ROOT_PASSWORD}@mongo:27017/?directConnection=true&authSource=admin
+      MONGO_APP_PASSWORD: ${DEMO_MONGO_APP_PASSWORD}
+    depends_on:
+      mongo: { condition: service_healthy }
+    restart: "no"
+
+  # A synthetic HR Guru ATS: the generator refuses any database whose name does not end in _dev.
+  ats-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hrguru_ats_dev
+      POSTGRES_USER: hrguru
+      POSTGRES_PASSWORD: ${DEMO_ATS_DB_PASSWORD:?run ops/dev/env_add.sh DEMO_ATS_DB_PASSWORD --random 32}
+    volumes: ["demo-ats-pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hrguru -d hrguru_ats_dev"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+
+  ats:
+    image: *ats
+    environment:
+      DATABASE_URL: postgresql://hrguru:${DEMO_ATS_DB_PASSWORD}@ats-db:5432/hrguru_ats_dev
+      SECRET_KEY: ${DEMO_ATS_SECRET_KEY:?run ops/dev/env_add.sh DEMO_ATS_SECRET_KEY --random 48}
+      PUBLIC_BASE_URL: http://127.0.0.1:5003
+      CLOUD_AI_FOR_CANDIDATE_DATA: "off"
+      ATS_IMAGE_REF: *ats
+    volumes: ["demo-ats-uploads:/app/uploads"]
+    ports: ["127.0.0.1:5003:5001"]   # this Mac only; no tunnel
+    depends_on:
+      ats-db: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Syncs the synthetic ATS into the demo MongoDB, parses and embeds CVs (Ollama on this Mac).
+  ats-connector:
+    image: *agents
+    command: ["python", "-m", "app.connector.sync"]
+    environment:
+      AGENTS_ATS_DATABASE_URL: postgresql://hrguru:${DEMO_ATS_DB_PASSWORD}@ats-db:5432/hrguru_ats_dev
+      AGENTS_MONGODB_URI: *mongo-app
+      AGENTS_ATS_UPLOADS_DIR: /ats-uploads
+      AGENTS_CONNECTOR_INTERVAL_SECONDS: "60"
+      AGENTS_CONNECTOR_EMBED_LIMIT: "300"
+      AGENTS_OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["demo-ats-uploads:/ats-uploads:ro"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.connector.sync", "--healthcheck"]
+      interval: 60s
+      timeout: 10s
+      start_period: 180s
+      retries: 2
+    depends_on:
+      ats-db: { condition: service_healthy }
+      mongo-setup: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  mcp-tools:
+    image: *agents
+    command: ["python", "-m", "app.mcp.server", "--http"]
+    environment:
+      AGENTS_MONGODB_URI: *mongo-app
+      AGENTS_SERVICE_TOKEN: ${DEMO_SERVICE_TOKEN:?run ops/dev/env_add.sh DEMO_SERVICE_TOKEN --random 48}
+      AGENTS_OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz')"]
+      interval: 30s
+      timeout: 3s
+      start_period: 20s
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  agents:
+    image: *agents
+    environment:
+      AGENTS_ENV: demo
+      AGENTS_OLLAMA_URL: http://host.docker.internal:11434
+      AGENTS_MONGODB_URI: *mongo-app
+      AGENTS_MCP_URL: http://mcp-tools:8100/mcp
+      AGENTS_SERVICE_TOKEN: ${DEMO_SERVICE_TOKEN}
+      # Optional: a cloud key for job descriptions only (never candidate data). Unset = local model.
+      GROQ_API_KEY: ${DEMO_GROQ_API_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["demo-agents-checkpoints:/data/checkpoints"]
+    depends_on:
+      mongo-setup: { condition: service_completed_successfully }
+      mcp-tools: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    image: ${DEMO_REGISTRY:-ghcr.io/a54000}/talentscout-api:${DEMO_TAG:-main}
+    environment:
+      AGENTS_URL: http://agents:8000
+      AGENTS_SERVICE_TOKEN: ${DEMO_SERVICE_TOKEN}
+      CORS_ORIGINS: http://localhost:8090,http://127.0.0.1:8090
+      MONGODB_URI: *mongo-app
+      JWT_SECRET: ${DEMO_JWT_SECRET:?run ops/dev/env_add.sh DEMO_JWT_SECRET --random 48}
+    depends_on:
+      agents: { condition: service_healthy }
+      mongo-setup: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    image: ${DEMO_REGISTRY:-ghcr.io/a54000}/talentscout-web:${DEMO_TAG:-main}
+    ports: ["127.0.0.1:8090:8080"]   # this Mac only
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  demo-mongo-data:
+  demo-mongo-config:
+  demo-ats-pgdata:
+  demo-ats-uploads:
+  demo-agents-checkpoints:
