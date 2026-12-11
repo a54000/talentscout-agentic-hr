@@ -92,6 +92,13 @@ services:
       DATABASE_URL: postgresql://hrguru:${ATS_DB_PASSWORD}@ats-db:5432/hrguru_ats
       ATS_UPLOAD_WORKER: external
     volumes: [ats-uploads:/app/uploads]
+    # The image's check calls the web page, which the worker does not serve: check its heartbeat instead.
+    healthcheck:
+      test: ["CMD", "python", "upload_worker.py", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
     depends_on:
       ats-db: { condition: service_healthy }
     restart: unless-stopped
@@ -187,6 +194,13 @@ services:
       ATS_UPLOAD_WORKER: external
       CLOUD_AI_FOR_CANDIDATE_DATA: "off"   # BR-4: no candidate data to cloud AI
     volumes: [ats-staging-uploads:/app/uploads]
+    # The image's check calls the web page, which the worker does not serve: check its heartbeat instead.
+    healthcheck:
+      test: ["CMD", "python", "upload_worker.py", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
     depends_on:
       ats-db-staging: { condition: service_healthy }
     profiles: ["staging"]
