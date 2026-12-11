@@ -102,6 +102,25 @@ input,select,textarea{width:100%;background:#252a3a;border:1px solid #343b52;bor
     </div>
   </div>
 </main>
+<div class="modal" id="clientModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h2>Add New Client</h2>
+        <p>Check the client list first: a name that already exists is reused, not added twice.</p>
+      </div>
+      <button class="close" type="button" onclick="closeClientModal()" aria-label="Close modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field req" id="fieldNewClientName"><label>Client Name</label><input id="newClientName" placeholder="e.g. Taggd-Asian Paints" onkeydown="if(event.key==='Enter')saveNewClient()"><span class="error-text">Client name is required.</span></div>
+      <div class="modal-status" id="clientModalStatus"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" type="button" onclick="closeClientModal()">Cancel</button>
+      <button class="btn" type="button" id="saveClientBtn" onclick="saveNewClient()">Add Client</button>
+    </div>
+  </div>
+</div>
 <div class="modal" id="taggdRecruiterModal">
   <div class="modal-card">
     <div class="modal-head">
@@ -140,22 +159,70 @@ function markNavigating(el,text){
   return true;
 }
 function formatExperienceRange(exp){if(!exp||typeof exp!=='object')return'';const min=exp.min_years??exp.min??'';const max=exp.max_years??exp.max??'';if(min!==''&&max!==''&&Number(min)!==Number(max))return `${min}-${max} years`;if(min!=='')return `${min}+ years`;if(max!=='')return `Up to ${max} years`;return'';}
-async function loadClients(){
+async function loadClients(selected=''){
   const sel=document.getElementById('client');
   try{
     const rows=await fetch('/api/clients').then(r=>r.json());
     sel.innerHTML='<option value="">Select Client...</option>';
     (Array.isArray(rows)?rows:[]).forEach(c=>{sel.innerHTML+=`<option value="${escapeHtml(c.client_name||'')}">${escapeHtml(c.client_name||'')}</option>`;});
-    sel.addEventListener('change', loadTaggdRecruiters);
+    sel.innerHTML+='<option value="__add_client__">+ Add New Client...</option>';
+    if(selected)sel.value=selected;
+    sel.onchange=handleClientChange;
     await loadTaggdRecruiters();
   }catch(e){
     sel.innerHTML='<option value="">Unable to load clients</option>';
   }
 }
+function handleClientChange(){
+  if(val('client')==='__add_client__'){openClientModal();return;}
+  loadTaggdRecruiters();
+}
+function openClientModal(){
+  document.getElementById('newClientName').value='';
+  document.getElementById('fieldNewClientName').classList.remove('invalid');
+  const status=document.getElementById('clientModalStatus');
+  status.textContent='';
+  status.className='modal-status';
+  document.getElementById('clientModal').classList.add('active');
+  setTimeout(()=>document.getElementById('newClientName')?.focus(),50);
+}
+function closeClientModal(){
+  document.getElementById('clientModal')?.classList.remove('active');
+  const sel=document.getElementById('client');
+  if(sel?.value==='__add_client__'){sel.value='';loadTaggdRecruiters();}
+}
+async function saveNewClient(){
+  const name=val('newClientName');
+  const status=document.getElementById('clientModalStatus');
+  const btn=document.getElementById('saveClientBtn');
+  document.getElementById('fieldNewClientName').classList.toggle('invalid',!name);
+  if(!name)return;
+  status.textContent='Adding client...';
+  status.className='modal-status';
+  btn.disabled=true;
+  btn.textContent='Saving...';
+  try{
+    const res=await fetch('/api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_name:name})});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||!data.ok)throw new Error(data.error||'Unable to add client.');
+    const clientName=(data.client&&data.client.client_name)||name;
+    document.getElementById('clientModal').classList.remove('active');
+    await loadClients(clientName);
+    showAlert(data.created
+      ?`Client ${clientName} added. Now choose or add its Taggd recruiter.`
+      :`Client ${clientName} already exists and is selected.`,'success');
+  }catch(e){
+    status.textContent=e.message||'Unable to add client.';
+    status.className='modal-status error';
+  }finally{
+    btn.disabled=false;
+    btn.textContent='Add Client';
+  }
+}
 async function loadTaggdRecruiters(){
   const sel=document.getElementById('taggdRecruiter');
   const client=val('client');
-  if(!client){
+  if(!client||client==='__add_client__'){
     sel.innerHTML='<option value="">Select client first...</option>';
     document.getElementById('taggdRecruiterHelp').textContent='Choose a client to load Taggd recruiters.';
     return;
@@ -261,7 +328,7 @@ function validateForm(){
   const jdFile=document.getElementById('jdFile')?.files?.[0];
   const checks=[
     ['fieldTitle',()=>val('title')],
-    ['fieldClient',()=>val('client')],
+    ['fieldClient',()=>val('client')&&val('client')!=='__add_client__'],
     ['fieldTaggdRecruiter',()=>val('taggdRecruiter')&&val('taggdRecruiter')!=='__add_new__'],
     ['fieldLocation',()=>val('location')],
     ['fieldExperience',()=>val('experience')],

@@ -60,6 +60,8 @@ curl -fsS -b "$JAR" -H 'Content-Type: application/json' -d '{"jd_text":"Senior J
 "$PY" tests/file_access_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "file access check"
 # Lists, reports and filters show only what each user may see
 "$PY" tests/read_scoping_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "read scoping check"
+# Any team member may add a client; a recruiter limited to mapped clients is mapped to one they create
+"$PY" tests/client_add_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "client add check"
 # Background bulk upload (TS-EA-12); ATS_SMOKE_RESUME=1 also tests resume after a crash (PostgreSQL)
 "$PY" tests/bulk_upload_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" ${ATS_SMOKE_RESUME:+--resume} || fail "bulk upload check"
 # The upload worker's own health check (heartbeat file; the image's check calls a web page it does not serve)

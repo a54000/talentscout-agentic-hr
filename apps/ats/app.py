@@ -9303,7 +9303,8 @@ def get_skills():
 def get_clients():
     conn = get_db()
     show_all = str(request.args.get("all") or "").strip().lower() in {"1", "true", "yes", "all"}
-    if show_all or session.get("is_admin") or not session.get("team_member_id"):
+    # Same rule as everywhere else: a team member with no client mappings may use every client
+    if show_all or mapped_client_names_for_current_user(conn) is None:
         rows = conn.execute("SELECT id, client_name FROM clients ORDER BY client_name").fetchall()
     else:
         rows = conn.execute("""
@@ -9319,19 +9320,37 @@ def get_clients():
 @app.route("/api/clients", methods=["POST"])
 @login_required
 def add_client():
+    """Any team member may add a client (client viewers may not).
+
+    A recruiter limited to mapped clients is mapped to a client they create, so
+    they can use it at once. An existing client is never mapped this way: an
+    admin maps recruiters to existing clients (Team Client Mapping).
+    """
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     data = request.json or {}
     client_name = normalize_client_name_value(data.get("client_name", ""))
     if not client_name:
         return jsonify({"error": "client_name required"}), 400
     conn = get_db()
-    existing = find_client_by_normalized_name(conn, client_name)
-    if existing:
+    try:
+        allowed = mapped_client_names_for_current_user(conn)
+        existing = find_client_by_normalized_name(conn, client_name)
+        if existing:
+            if allowed is not None and str(existing["client_name"] or "").strip().lower() not in allowed:
+                return jsonify({"ok": False, "error": f"Client {existing['client_name']} already exists but is not mapped to you. Ask an admin to map you to it."}), 409
+            return jsonify({"ok": True, "client": dict(existing), "created": False})
+        client = ensure_client_exists(conn, client_name)
+        if client and allowed is not None and session.get("team_member_id"):
+            conn.execute(
+                "INSERT OR IGNORE INTO team_client_mappings (team_member_id, client_id) VALUES (?,?)",
+                (session.get("team_member_id"), client["id"]),
+            )
+        conn.commit()
+        return jsonify({"ok": True, "client": dict(client) if client else {"client_name": client_name}, "created": True})
+    finally:
         conn.close()
-        return jsonify({"ok": True, "client": dict(existing), "created": False})
-    client = ensure_client_exists(conn, client_name)
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "client": dict(client) if client else {"client_name": client_name}, "created": True})
 
 @app.route("/api/taggd-recruiters", methods=["GET", "POST"])
 @login_required
