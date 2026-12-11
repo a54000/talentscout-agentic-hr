@@ -3104,8 +3104,43 @@ def api_logout():
     session.clear()
     return jsonify({"ok": True})
 
+def can_open_stored_file(conn, url, own_prefix=None):
+    """True if the signed-in user may download the stored file at ``url``.
+
+    A file is open to admins, to the user who uploaded it (``own_prefix``),
+    and to anyone who can see a candidate whose CV it is or a requirement
+    whose JD it is. Everyone else gets a 404, as if the file did not exist.
+    """
+    if session.get("is_admin") and not is_client_viewer_session():
+        return True
+    if own_prefix and url.startswith(own_prefix):
+        return True
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
+    if conn.execute(
+        "SELECT 1 FROM candidates c WHERE c.cv_url=?" + owner_sql + " LIMIT 1",
+        [url] + owner_params,
+    ).fetchone():
+        return True
+    allowed = mapped_client_names_for_current_user(conn)
+    if allowed is None and is_client_viewer_session():
+        return False
+    for row in conn.execute("SELECT client_name FROM requirements WHERE jd_url=?", (url,)).fetchall():
+        if allowed is None or str(row["client_name"] or "").strip().lower() in allowed:
+            return True
+    return False
+
 @app.route('/uploads/<path:filename>')
+@login_required
 def uploaded_file(filename):
+    owner_key = current_upload_owner_key()
+    own_prefix = None if owner_key in ("system", "default") else f"/uploads/recruiters/{owner_key}/"
+    conn = get_db()
+    try:
+        allowed = can_open_stored_file(conn, f"/uploads/{filename}", own_prefix)
+    finally:
+        conn.close()
+    if not allowed:
+        return "Not found", 404
     return send_from_directory('uploads', filename, as_attachment=True)
 
 @app.route("/login/callback")
@@ -11915,6 +11950,13 @@ def upload_file_to_google_drive(file_path, original_name, folder_name, mimetype=
 @app.route("/api/drive_file/<file_id>")
 @login_required
 def download_drive_file(file_id):
+    conn = get_db()
+    try:
+        allowed = can_open_stored_file(conn, f"/api/drive_file/{file_id}")
+    finally:
+        conn.close()
+    if not allowed:
+        return jsonify({"error": "File not found"}), 404
     try:
         service = central_drive_service()
         meta = service.files().get(fileId=file_id, fields="name,mimeType", supportsAllDrives=True).execute()
