@@ -8434,14 +8434,15 @@ def api_team_analytics_submissions():
 @app.route("/api/filters")
 @login_required
 def api_filters():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "")
     conn = get_db()
-    roles   = [r[0] for r in conn.execute("SELECT DISTINCT role_name FROM candidates WHERE role_name!='' ORDER BY role_name").fetchall()]
+    roles   = [r[0] for r in conn.execute("SELECT DISTINCT role_name FROM candidates WHERE role_name!=''" + owner_sql + " ORDER BY role_name", owner_params).fetchall()]
     senders = [{"recruiter_email":r[0],"recruiter_name":r[1]} for r in
-               conn.execute("SELECT DISTINCT recruiter_email,recruiter_name FROM candidates WHERE recruiter_email!='' ORDER BY recruiter_name").fetchall()]
-    locs    = [r[0] for r in conn.execute("SELECT DISTINCT current_location FROM candidates WHERE current_location!='' ORDER BY current_location").fetchall()]
+               conn.execute("SELECT DISTINCT recruiter_email,recruiter_name FROM candidates WHERE recruiter_email!=''" + owner_sql + " ORDER BY recruiter_name", owner_params).fetchall()]
+    locs    = [r[0] for r in conn.execute("SELECT DISTINCT current_location FROM candidates WHERE current_location!=''" + owner_sql + " ORDER BY current_location", owner_params).fetchall()]
     hms     = [dict(r) for r in conn.execute("SELECT * FROM hiring_managers ORDER BY name").fetchall()]
     # All unique tags
-    all_tags_raw = conn.execute("SELECT tags FROM candidates WHERE tags!=''").fetchall()
+    all_tags_raw = conn.execute("SELECT tags FROM candidates WHERE tags!=''" + owner_sql, owner_params).fetchall()
     tag_set = set()
     for row in all_tags_raw:
         for t in (row[0] or "").split(","):
@@ -9679,12 +9680,35 @@ def update_tags(cid):
     conn.commit(); conn.close()
     return jsonify({"ok":True})
 
+def visible_candidate_ids_sql(alias="vc"):
+    """SQL and params for the ids of candidates the signed-in user may see.
+
+    Returns ("", []) for an admin, meaning no limit. Use as
+    ``... AND x.candidate_id IN (<sql>)``.
+    """
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, alias)
+    if not owner_sql:
+        return "", []
+    return f"SELECT {alias}.id FROM candidates {alias} WHERE 1=1{owner_sql}", owner_params
+
+def alert_scope_sql():
+    """WHERE fragment limiting alerts to the user's own: about a candidate they
+    may see, or addressed to their recruiter email. ("", []) for an admin."""
+    ids_sql, ids_params = visible_candidate_ids_sql()
+    if not ids_sql:
+        return "", []
+    email = (session.get("recruiter_email") or "").strip().lower()
+    if is_client_viewer_session() or not email:
+        return f" AND candidate_id IN ({ids_sql})", ids_params
+    return f" AND (candidate_id IN ({ids_sql}) OR lower(recruiter_email)=?)", ids_params + [email]
+
 @app.route("/api/alerts")
 @login_required
 def api_alerts():
     conn  = get_db()
     atype = request.args.get("type","")
-    sql   = "SELECT * FROM alerts WHERE 1=1"; p=[]
+    scope_sql, scope_params = alert_scope_sql()
+    sql   = "SELECT * FROM alerts WHERE 1=1" + scope_sql; p=list(scope_params)
     if atype: sql+=" AND alert_type=?"; p.append(atype)
     sql  += " ORDER BY created_at DESC LIMIT 150"
     rows  = conn.execute(sql,p).fetchall(); conn.close()
@@ -9693,13 +9717,15 @@ def api_alerts():
 @app.route("/api/alerts/read",methods=["POST"])
 @login_required
 def mark_all_read():
-    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1"); conn.commit(); conn.close()
+    scope_sql, scope_params = alert_scope_sql()
+    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1 WHERE 1=1" + scope_sql, scope_params); conn.commit(); conn.close()
     return jsonify({"ok":True})
 
 @app.route("/api/alerts/<int:aid>/read",methods=["POST"])
 @login_required
 def mark_one_read(aid):
-    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1 WHERE id=?",(aid,))
+    scope_sql, scope_params = alert_scope_sql()
+    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1 WHERE id=?" + scope_sql, [aid] + scope_params)
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
 # â”€â”€ Saved searches â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -9792,22 +9818,24 @@ def delete_saved_search(sid):
 @app.route("/api/reporting/recruiter_performance")
 @login_required
 def recruiter_performance():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "")
     conn  = get_db()
     days  = int(request.args.get("days",30))
     since = (date.today()-timedelta(days=days)).isoformat()
     rows  = conn.execute("""
-        SELECT recruiter_name,recruiter_email,COUNT(*) as total,
+        SELECT MAX(recruiter_name) as recruiter_name,recruiter_email,COUNT(*) as total,
             SUM(CASE WHEN is_duplicate=0 THEN 1 ELSE 0 END) as unique_candidates,
             SUM(CASE WHEN is_duplicate=1 THEN 1 ELSE 0 END) as duplicates,
             COUNT(DISTINCT role_name) as roles_worked,
             COUNT(DISTINCT date(created_at)) as active_days
-        FROM candidates WHERE created_at>=?
-        GROUP BY recruiter_email ORDER BY unique_candidates DESC""",(since,)).fetchall()
+        FROM candidates WHERE created_at>=?""" + owner_sql + """
+        GROUP BY recruiter_email ORDER BY unique_candidates DESC""",[since] + owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/reporting/daily_trend")
 @login_required
 def daily_trend():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "")
     conn  = get_db()
     days  = int(request.args.get("days",14))
     since = (date.today()-timedelta(days=days)).isoformat()
@@ -9815,8 +9843,8 @@ def daily_trend():
         SELECT date(created_at) as day,COUNT(*) as total,
             SUM(CASE WHEN is_duplicate=0 THEN 1 ELSE 0 END) as unique_c,
             COUNT(DISTINCT recruiter_email) as active_recruiters
-        FROM candidates WHERE created_at>=?
-        GROUP BY date(created_at) ORDER BY day""",(since,)).fetchall()
+        FROM candidates WHERE created_at>=?""" + owner_sql + """
+        GROUP BY date(created_at) ORDER BY day""",[since] + owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/reporting/no_submission_today")
@@ -9833,11 +9861,26 @@ def no_submission_today():
         "prithra",
     }
     missing=[]
+    # Admins see everyone; a team leader sees their team; anyone else only themselves
+    visible = None
+    if not (session.get("is_admin") and not is_client_viewer_session()):
+        visible = set()
+        if not is_client_viewer_session():
+            own = (session.get("recruiter_email") or "").strip().lower()
+            if own:
+                visible.add(own)
+            if is_team_leader_session() and session.get("team_member_id"):
+                visible.update(str(m["email"] or "").strip().lower() for m in conn.execute("""
+                    SELECT tm.email FROM team_leader_mappings m
+                    JOIN team_members tm ON tm.id = m.member_team_member_id
+                    WHERE m.leader_team_member_id=?""", (session.get("team_member_id"),)).fetchall())
     for r in conn.execute("SELECT name,email FROM team_members").fetchall():
         name = str(r["name"] or "").strip()
         email = str(r["email"] or "").strip()
         normalized_name = re.sub(r"[^a-z0-9]+", "", name.lower())
         if normalized_name in excluded_names:
+            continue
+        if visible is not None and email.lower() not in visible:
             continue
         if email not in submitted:
             missing.append({"name": name, "email": email})
@@ -10162,7 +10205,15 @@ def restore_admin_profile_page():
 def get_team():
     conn=get_db()
     rows=conn.execute("SELECT * FROM team_members ORDER BY name").fetchall()
-    conn.close(); return jsonify([dict(r) for r in rows])
+    conn.close()
+    full = bool(session.get("is_admin")) and not is_client_viewer_session()
+    hidden = {"gemini_api_key_enc"} if full else {"gemini_api_key_enc", "gemini_api_key_updated_at", "phone"}
+    out = []
+    for r in rows:
+        item = {k: v for k, v in dict(r).items() if k not in hidden}
+        item["has_gemini_api_key"] = bool(dict(r).get("gemini_api_key_enc"))
+        out.append(item)
+    return jsonify(out)
 
 def build_update_set(data, allowed, transform=None):
     """Return (set_clause, values) for an UPDATE.
@@ -11469,6 +11520,7 @@ def del_requirement_check(rid,cid):
 @app.route("/api/submissions",methods=["GET"])
 @login_required
 def get_submissions():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
     conn=get_db()
     rows=conn.execute("""
         SELECT rs.*, r.title as requirement_title, r.client_name,
@@ -11476,8 +11528,9 @@ def get_submissions():
         FROM requirement_submissions rs
         LEFT JOIN requirements r ON rs.requirement_id=r.id
         LEFT JOIN candidates c ON rs.candidate_id=c.id
+        WHERE 1=1""" + owner_sql + """
         ORDER BY rs.submitted_at DESC
-    """).fetchall()
+    """, owner_params).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 
@@ -11588,10 +11641,12 @@ def del_automation_rule(rid):
 @login_required
 def get_interviews():
     conn=get_db()
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
     rows=conn.execute("""SELECT i.*, c.candidate_name, c.role_name
                          FROM interviews i
                          JOIN candidates c ON i.candidate_id=c.id
-                         ORDER BY scheduled_at DESC""").fetchall()
+                         WHERE 1=1""" + owner_sql + """
+                         ORDER BY scheduled_at DESC""", owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/interviews",methods=["POST"])
@@ -11634,10 +11689,12 @@ def del_interview(iid):
 @login_required
 def get_approvals():
     conn=get_db()
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
     rows=conn.execute("""SELECT a.*, c.candidate_name, c.role_name
                          FROM approvals a
                          JOIN candidates c ON a.candidate_id=c.id
-                         ORDER BY a.created_at DESC""").fetchall()
+                         WHERE 1=1""" + owner_sql + """
+                         ORDER BY a.created_at DESC""", owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/approvals",methods=["POST"])
@@ -12817,10 +12874,13 @@ def get_email_templates():
 @login_required
 def get_email_log():
     conn=get_db()
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
+    # For non-admins the owner clause also drops emails not tied to a candidate
     rows=conn.execute("""SELECT el.*, c.candidate_name 
                          FROM email_log el 
                          LEFT JOIN candidates c ON el.candidate_id=c.id 
-                         ORDER BY sent_at DESC LIMIT 100""").fetchall()
+                         WHERE 1=1""" + owner_sql + """
+                         ORDER BY sent_at DESC LIMIT 100""", owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 try:
