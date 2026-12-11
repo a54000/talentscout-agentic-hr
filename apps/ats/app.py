@@ -10130,6 +10130,10 @@ def build_update_set(data, allowed, transform=None):
 @app.route("/api/team",methods=["POST"])
 @login_required
 def add_team():
+    # Team members decide who may sign in with Google and with which role: admins only.
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json; conn=get_db()
     conn.execute("INSERT OR IGNORE INTO team_members (name,email,phone,role,can_bulk_upload,is_fixed) VALUES (?,?,?,?,?,1)",
                  (d["name"],(d["email"] or "").lower(),d.get("phone",""),d.get("role",""),
@@ -10161,6 +10165,9 @@ def update_team_member(tid):
 @app.route("/api/team/bulk",methods=["POST"])
 @login_required
 def bulk_add_team():
+    denied = admin_only_json()
+    if denied:
+        return denied
     if 'file' not in request.files:
         return jsonify({"error":"No file attached"}),400
     f = request.files['file']
@@ -11001,12 +11008,26 @@ def _cached_requirement_search_rows_for_current_user(max_age_seconds):
             return cached["rows"]
     return None
 
+def clear_requirement_search_cache():
+    """Call after adding, changing or deleting a requirement (this process; others see the fingerprint)."""
+    with REQUIREMENT_SEARCH_CACHE_LOCK:
+        REQUIREMENT_SEARCH_CACHE.clear()
+
+def _requirement_table_fingerprint(conn):
+    # Cheap, and the same in every worker process: a new or deleted requirement changes it at once,
+    # so the cached list is never older than the table for those. Edits rely on the TTL (and on
+    # clear_requirement_search_cache in the process that saved them).
+    row = conn.execute("SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS max_id FROM requirements").fetchone()
+    return (int(row["n"] or 0), int(row["max_id"] or 0))
+
 def _requirement_search_rows_for_current_user(conn):
     cache_key = _requirement_search_cache_key()
     now_ts = time.time()
+    fingerprint = _requirement_table_fingerprint(conn)
     with REQUIREMENT_SEARCH_CACHE_LOCK:
         cached = REQUIREMENT_SEARCH_CACHE.get(cache_key)
-        if cached and now_ts - cached["ts"] < REQUIREMENT_SEARCH_CACHE_TTL_SECONDS:
+        if (cached and cached.get("fingerprint") == fingerprint
+                and now_ts - cached["ts"] < REQUIREMENT_SEARCH_CACHE_TTL_SECONDS):
             return cached["rows"]
 
     if USE_POSTGRES:
@@ -11045,12 +11066,12 @@ def _requirement_search_rows_for_current_user(conn):
                 ELSE 4
               END,
               r.created_at DESC
-            LIMIT 1000
+            LIMIT 10000
         """, params).fetchall()
         rows = [dict(r) for r in rows]
 
     with REQUIREMENT_SEARCH_CACHE_LOCK:
-        REQUIREMENT_SEARCH_CACHE[cache_key] = {"ts": now_ts, "rows": rows}
+        REQUIREMENT_SEARCH_CACHE[cache_key] = {"ts": now_ts, "rows": rows, "fingerprint": fingerprint}
         if len(REQUIREMENT_SEARCH_CACHE) > 100:
             oldest_key = min(REQUIREMENT_SEARCH_CACHE, key=lambda key: REQUIREMENT_SEARCH_CACHE[key]["ts"])
             REQUIREMENT_SEARCH_CACHE.pop(oldest_key, None)
@@ -11181,6 +11202,7 @@ def add_requirement():
                  check.get("pass_criteria"), check.get("sort_order", i)))
     
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True,"id":rid})
 
 @app.route("/api/requirements/<int:rid>",methods=["GET"])
@@ -11296,6 +11318,7 @@ def update_requirement(rid):
         )
     conn.execute("UPDATE requirements SET updated_at=datetime('now','localtime') WHERE id=?",(rid,))
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True})
 
 @app.route("/api/requirements/<int:rid>/upload_jd", methods=["POST"])
@@ -11349,6 +11372,7 @@ def del_requirement(rid):
     conn.execute("DELETE FROM requirement_checks WHERE requirement_id=?",(rid,))
     conn.execute("DELETE FROM requirements WHERE id=?",(rid,))
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True})
 
 @app.route("/api/requirements/<int:rid>/checks",methods=["GET"])
