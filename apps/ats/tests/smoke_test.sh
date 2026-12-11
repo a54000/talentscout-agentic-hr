@@ -35,5 +35,18 @@ curl -fsS -b "$JAR" -H 'Content-Type: application/json' -d '{"jd_text":"Senior J
   "http://127.0.0.1:$PORT/api/parse_jd" | grep -qi '"java"' || fail "/api/parse_jd did not return Java as a skill"
 # Background bulk upload (TS-EA-12); ATS_SMOKE_RESUME=1 also tests resume after a crash (PostgreSQL)
 "$PY" tests/bulk_upload_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" ${ATS_SMOKE_RESUME:+--resume} || fail "bulk upload check"
+# The upload worker's own health check (heartbeat file; the image's check calls a web page it does not serve)
+if [ "${ATS_UPLOAD_WORKER:-}" = external ]; then
+  export ATS_UPLOAD_WORKER_HEARTBEAT="$WORK/worker.alive"
+  "$PY" upload_worker.py --healthcheck >/dev/null && fail "worker health check passed before the worker started"
+  "$PY" upload_worker.py >"$WORK/worker.log" 2>&1 &
+  WPID=$!
+  for _ in $(seq 1 30); do "$PY" upload_worker.py --healthcheck >/dev/null && break; sleep 1; done
+  "$PY" upload_worker.py --healthcheck >/dev/null || { kill "$WPID" 2>/dev/null; cat "$WORK/worker.log"; fail "worker health check"; }
+  kill "$WPID"; wait "$WPID" 2>/dev/null || true
+  touch -d '-10 minutes' "$ATS_UPLOAD_WORKER_HEARTBEAT"
+  "$PY" upload_worker.py --healthcheck >/dev/null && fail "a stale worker heartbeat passed the health check"
+  echo "worker health check ok"
+fi
 if [ -n "${DATABASE_URL:-}" ]; then MODE=postgres; else MODE=sqlite; fi
 echo "ATS smoke test passed ($MODE, ${ATS_SMOKE_SERVER:-waitress})"
