@@ -3856,7 +3856,8 @@ async function createClientFromText() {
     await loadClients();
     document.getElementById('reqClientSel').value = clientName;
     handleClientSelect();
-    showToast(data.created ? `Client ${clientName} added. Now choose its Taggd recruiter.` : `Client ${clientName} already exists and is selected`, 'success');
+    showToast(data.created ? `Client ${clientName} added. Now choose its Taggd recruiter.`
+      : data.mapped ? `Client ${clientName} already existed and is now in your client list` : `Client ${clientName} already exists and is selected`, 'success');
   } catch (e) {
     showToast(e.message || 'Unable to add client', 'error');
   } finally {

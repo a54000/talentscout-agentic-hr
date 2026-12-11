@@ -3,8 +3,8 @@
 Usage: python tests/client_add_check.py <base_url> <admin_password>
 
 Any team member may add a client; a client viewer may not. A recruiter limited to mapped
-clients is mapped to a client they create, but never to an existing client (an admin does
-that). A recruiter who sees all clients stays unmapped, so they keep seeing all. Synthetic data.
+clients is mapped to the client they add, new or existing, without a second copy being made.
+A recruiter who sees all clients stays unmapped, so they keep seeing all. Synthetic data.
 """
 import secrets
 import sys
@@ -55,7 +55,7 @@ def main():
     assert res.status_code == 200 and res.json()["created"], f"recruiter could not add a client: {res.status_code}"
     assert existing in client_names(free), "adding a client limited the recruiter to that client"
 
-    # A recruiter limited to mapped clients is mapped to a client they create...
+    # A recruiter limited to mapped clients is mapped to a client they create
     limited, member = add_user(admin, "Recruiter", "client-limited")
     res = admin.put(f"{BASE}/api/team/{member}/clients", json={"client_ids": [mapped_id]}, timeout=10)
     assert res.status_code == 200, f"map recruiter: {res.status_code}"
@@ -63,16 +63,19 @@ def main():
     res = add_client(limited, new)
     assert res.status_code == 200 and res.json()["created"], f"limited recruiter could not add a client: {res.status_code}"
     assert new in client_names(limited), "the new client was not mapped to the recruiter who added it"
-    # ...but adding an existing client does not map it
+    # and to an existing client they add (any capitalisation), without a second copy
     res = add_client(limited, existing.upper())
-    assert res.status_code == 409, f"an existing client was handed out: {res.status_code}"
-    assert existing not in client_names(limited), "the recruiter was mapped to an existing client"
+    assert res.status_code == 200 and not res.json()["created"] and res.json()["mapped"], \
+        f"recruiter could not add an existing client: {res.status_code} {res.text[:200]}"
+    assert existing in client_names(limited), "the existing client was not added to the recruiter's list"
+    assert mapped in client_names(limited), "adding a client removed the recruiter's other clients"
     res = add_client(limited, mapped)
-    assert res.status_code == 200 and not res.json()["created"], "re-adding a mapped client failed or duplicated it"
+    assert res.status_code == 200 and not res.json()["created"] and not res.json()["mapped"], \
+        "re-adding a mapped client failed or duplicated it"
     assert sum(1 for c in admin.get(f"{BASE}/api/clients", timeout=10).json()
                if c["client_name"].lower() == existing.lower()) == 1, "the client was added twice"
     assert existing_id
-    print("client add check passed (any team member, mapping, no duplicates)")
+    print("client add check passed (any team member, new and existing clients, no duplicates)")
 
 
 if __name__ == "__main__":

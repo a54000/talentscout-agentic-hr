@@ -107,7 +107,7 @@ input,select,textarea{width:100%;background:#252a3a;border:1px solid #343b52;bor
     <div class="modal-head">
       <div>
         <h2>Add New Client</h2>
-        <p>Check the client list first: a name that already exists is reused, not added twice.</p>
+        <p>Type the client's name. If it already exists, it is added to your client list instead of being created again.</p>
       </div>
       <button class="close" type="button" onclick="closeClientModal()" aria-label="Close modal">&times;</button>
     </div>
@@ -210,7 +210,9 @@ async function saveNewClient(){
     await loadClients(clientName);
     showAlert(data.created
       ?`Client ${clientName} added. Now choose or add its Taggd recruiter.`
-      :`Client ${clientName} already exists and is selected.`,'success');
+      :data.mapped
+        ?`Client ${clientName} already existed and is now in your client list. Choose its Taggd recruiter.`
+        :`Client ${clientName} already exists and is selected.`,'success');
   }catch(e){
     status.textContent=e.message||'Unable to add client.';
     status.className='modal-status error';
