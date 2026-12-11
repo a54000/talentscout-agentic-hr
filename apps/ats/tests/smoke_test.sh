@@ -50,6 +50,8 @@ if curl -fsS -b "$JAR" "http://127.0.0.1:$PORT/app" | grep -q 'data-top-tab="ai-
 # JD parsing for new requirements still works after the AI code was removed (TS-EA-15)
 curl -fsS -b "$JAR" -H 'Content-Type: application/json' -d '{"jd_text":"Senior Java Developer. 5-8 years. Must have Java, Spring Boot, SQL. Location: Pune."}' \
   "http://127.0.0.1:$PORT/api/parse_jd" | grep -qi '"java"' || fail "/api/parse_jd did not return Java as a skill"
+# Deleting a requirement and changing its screening checks follow the edit rules
+"$PY" tests/requirement_permissions_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "requirement permissions check"
 # The add-candidate requirement search finds a requirement as soon as it is added
 "$PY" tests/requirement_search_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "requirement search check"
 # Candidate particulars: fixed ones and those each requirement lists
