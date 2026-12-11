@@ -108,7 +108,7 @@ DO $$
 DECLARE c text;
 BEGIN
   IF NOT ts_mask.has('candidates', 'candidate_name') THEN RETURN; END IF;
-  FOREACH c IN ARRAY ARRAY['cv_summary', 'remarks', 'candidate_feedback'] LOOP
+  FOREACH c IN ARRAY ARRAY['cv_summary', 'remarks', 'candidate_feedback', 'extra_fields'] LOOP
     IF ts_mask.has('candidates', c) THEN
       EXECUTE format($q$
         UPDATE candidates SET %1$I = regexp_replace(%1$I,

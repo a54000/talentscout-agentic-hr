@@ -52,6 +52,8 @@ curl -fsS -b "$JAR" -H 'Content-Type: application/json' -d '{"jd_text":"Senior J
   "http://127.0.0.1:$PORT/api/parse_jd" | grep -qi '"java"' || fail "/api/parse_jd did not return Java as a skill"
 # The add-candidate requirement search finds a requirement as soon as it is added
 "$PY" tests/requirement_search_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "requirement search check"
+# Candidate particulars: fixed ones and those each requirement lists
+"$PY" tests/particulars_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "particulars check"
 # Background bulk upload (TS-EA-12); ATS_SMOKE_RESUME=1 also tests resume after a crash (PostgreSQL)
 "$PY" tests/bulk_upload_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" ${ATS_SMOKE_RESUME:+--resume} || fail "bulk upload check"
 # The upload worker's own health check (heartbeat file; the image's check calls a web page it does not serve)
