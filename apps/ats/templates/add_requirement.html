@@ -81,6 +81,12 @@ input,select,textarea{width:100%;background:#252a3a;border:1px solid #343b52;bor
         <div class="field full"><label>Secondary Skills</label><input id="secondarySkills" placeholder="Kafka, Docker, React"></div>
       </div>
     </section>
+    <section class="panel">
+      <div class="section-title">Candidate Particulars</div>
+      <div class="grid">
+        <div class="field full"><label>Extra particulars to collect for this requirement (one per line)</label><textarea id="extraFields" rows="3" placeholder="Builder Connections&#10;Architect Network&#10;Field Visits per Month"></textarea><span class="help">Asked when a candidate is added to this requirement, and included in candidate exports.</span></div>
+      </div>
+    </section>
   </div>
   <div class="footer">
     <div class="footer-inner">
@@ -274,6 +280,7 @@ async function saveRequirement(){
     client_name:val('client'),
     taggd_recruiter_id:val('taggdRecruiter'),
     location:val('location'),
+    extra_fields_spec:val('extraFields').split('\n').map(line=>line.trim()).filter(Boolean),
     daily_target:Number(val('dailyTarget')||3),
     has_jd_text:Boolean(val('description')),
     has_jd_file:Boolean(jdFile),

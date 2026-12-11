@@ -89,8 +89,18 @@ textarea{min-height:84px;resize:vertical}input:focus,textarea:focus{outline:none
       <div class="field req" id="fieldSkills"><label>Skills</label><input id="skills" placeholder="Java, Spring, SQL"><span class="error-text">Skills are required.</span></div>
       <div class="field req" id="fieldCurrentSalary"><label>Current Salary</label><input id="currentSalary"><span class="error-text">Current salary is required.</span></div>
       <div class="field req" id="fieldExpectedSalary"><label>Expected Salary</label><input id="expectedSalary"><span class="error-text">Expected salary is required.</span></div>
+      <div class="field"><label>Notice Negotiable To</label><input id="noticeNegotiable" placeholder="30 days"></div>
+      <div class="field"><label>Open to Relocate</label><input id="openToRelocate" placeholder="Pune, Mumbai / No"></div>
+      <div class="field"><label>Joined Current Company</label><input id="companySince" placeholder="Sep 2023"></div>
+      <div class="field"><label>Relevant Experience</label><input id="relevantExperience" placeholder="3 years in sales"></div>
+      <div class="field"><label>Education</label><input id="education" placeholder="B.Tech Mechanical, Institute name"></div>
+      <div class="field"><label>CGPA / Marks</label><input id="educationScore" placeholder="8.5 CGPA"></div>
       <div class="field full"><label>Remarks</label><textarea id="remarks"></textarea></div>
       </div>
+    </section>
+    <section class="panel" id="extraFieldsPanel" style="display:none">
+      <div class="section-title">Particulars for this Requirement</div>
+      <div class="grid" id="extraFields"></div>
     </section>
   </div>
   <div class="footer">
@@ -153,15 +163,55 @@ function selectRequirement(row) {
     : `${row.status || 'Active'} requirement selected.`;
   document.getElementById('requirementResults').classList.remove('active');
   markInvalid('fieldRequirement', false);
+  loadExtraFields(row.id);
   if (!taggdName) {
     showAlert('Warning: this Requirement does not have a Taggd Recruiter Name assigned yet. You can still add the candidate, but reports may show Taggd Recruiter as Not assigned until the Requirement is updated.', 'warning');
   } else {
     clearAlert();
   }
 }
+// The particulars a requirement lists (requirements.extra_fields_spec), asked for each candidate.
+function renderExtraFields(labels) {
+  const box = document.getElementById('extraFields');
+  box.innerHTML = '';
+  (labels || []).forEach(label => {
+    const field = document.createElement('div');
+    field.className = 'field';
+    const lab = document.createElement('label');
+    lab.textContent = label;
+    const input = document.createElement('input');
+    input.dataset.extraLabel = label;
+    field.appendChild(lab);
+    field.appendChild(input);
+    box.appendChild(field);
+  });
+  document.getElementById('extraFieldsPanel').style.display = (labels && labels.length) ? '' : 'none';
+}
+async function loadExtraFields(reqId) {
+  renderExtraFields([]);
+  try {
+    const res = await fetch('/api/requirements/' + reqId);
+    if (!res.ok) return;
+    const req = await res.json();
+    if (String(val('requirementId')) !== String(reqId)) return;  // another requirement was picked meanwhile
+    let labels = [];
+    try { labels = req.extra_fields_spec ? JSON.parse(req.extra_fields_spec) : []; } catch (e) { labels = []; }
+    renderExtraFields(Array.isArray(labels) ? labels : []);
+  } catch (e) {
+    console.warn('Unable to load the requirement particulars', e);
+  }
+}
+function collectExtraFields() {
+  const out = {};
+  document.querySelectorAll('#extraFields input[data-extra-label]').forEach(input => {
+    if (input.value.trim()) out[input.dataset.extraLabel] = input.value.trim();
+  });
+  return out;
+}
 function queueRequirementSearch(query) {
   document.getElementById('requirementId').value = '';
   selectedRequirement = null;
+  renderExtraFields([]);
   clearTimeout(requirementTimer);
   const q = String(query || '').trim();
   if (q.length < 3) {
@@ -303,7 +353,14 @@ async function saveCandidate() {
       cv_filename: cvParsedData.filename || file.name,
       cv_url: cvParsedData.url || '',
       cv_public_id: cvParsedData.public_id || '',
-      cv_summary: cvParsedData.parsed?.cv_summary || ''
+      cv_summary: cvParsedData.parsed?.cv_summary || '',
+      notice_negotiable: val('noticeNegotiable'),
+      open_to_relocate: val('openToRelocate'),
+      current_company_since: val('companySince'),
+      relevant_experience: val('relevantExperience'),
+      education: val('education'),
+      education_score: val('educationScore'),
+      extra_fields: collectExtraFields()
     };
     const res = await fetch('/api/candidate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
     const data = await res.json().catch(() => ({}));
