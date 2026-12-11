@@ -843,6 +843,19 @@ def client_viewer_write_forbidden():
         return jsonify({"error": "Client viewer access is read-only"}), 403
     return None
 
+def requirement_write_denied(conn, rid):
+    """The same rule as editing a requirement: no client viewers, and only requirements of a client
+    mapped to the user (admins, and users with no mapping, may use every client). None if allowed."""
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
+    row = conn.execute("SELECT client_name FROM requirements WHERE id=?", (rid,)).fetchone()
+    if not row:
+        return jsonify({"ok": False, "error": "Requirement not found"}), 404
+    if not current_user_can_use_client(conn, row["client_name"]):
+        return jsonify({"ok": False, "error": "Requirement is not mapped to your clients"}), 403
+    return None
+
 def client_viewer_candidate_clause(conn, current_session, candidate_alias="c"):
     team_member_id = current_session.get("team_member_id")
     if not team_member_id:
@@ -11243,6 +11256,10 @@ def upload_requirement_jd(rid):
 @login_required
 def del_requirement(rid):
     conn=get_db()
+    denied = requirement_write_denied(conn, rid)
+    if denied:
+        conn.close()
+        return denied
     conn.execute("UPDATE candidates SET requirement_id=NULL WHERE requirement_id=?",(rid,))
     conn.execute("DELETE FROM requirement_submissions WHERE requirement_id=?",(rid,))
     conn.execute("DELETE FROM requirement_checks WHERE requirement_id=?",(rid,))
@@ -11261,8 +11278,12 @@ def get_requirement_checks(rid):
 @app.route("/api/requirements/<int:rid>/checks",methods=["POST"])
 @login_required
 def add_requirement_check(rid):
-    d=request.json
+    d=request.json or {}
     conn=get_db()
+    denied = requirement_write_denied(conn, rid)
+    if denied:
+        conn.close()
+        return denied
     cursor=conn.execute("""INSERT INTO requirement_checks 
         (requirement_id,check_name,check_description,check_type,pass_criteria,is_mandatory,sort_order)
         VALUES (?,?,?,?,?,?,?)""",
@@ -11276,7 +11297,11 @@ def add_requirement_check(rid):
 @login_required
 def del_requirement_check(rid,cid):
     conn=get_db()
-    conn.execute("DELETE FROM requirement_checks WHERE id=?",(cid,))
+    denied = requirement_write_denied(conn, rid)
+    if denied:
+        conn.close()
+        return denied
+    conn.execute("DELETE FROM requirement_checks WHERE id=? AND requirement_id=?",(cid,rid))
     conn.commit(); conn.close()
     return jsonify({"ok":True})
 
