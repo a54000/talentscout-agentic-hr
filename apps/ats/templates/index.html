@@ -1441,7 +1441,7 @@ HR Guru Placement Services</textarea>
           <select id="reqClientSel" onchange="handleClientSelect()">
             <option value="">Select Client...</option>
           </select>
-          <input id="reqClientTxt" placeholder="Or add new client" style="display:none;flex:1">
+          <input id="reqClientTxt" placeholder="Type the new client name and press Enter" style="display:none;flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();createClientFromText();}" onchange="createClientFromText()">
         </div>
       </div>
       <div class="form-group"><label>Taggd Recruiter Name *</label>
@@ -3838,8 +3838,30 @@ async function loadClients() {
   r.forEach(c => {
     sel.innerHTML += '<option value="'+c.client_name+'">'+c.client_name+'</option>';
   });
-  if (currentUser && currentUser.is_admin) {
-    sel.innerHTML += '<option value="__new__">+ Add New Client</option>';
+  sel.innerHTML += '<option value="__new__">+ Add New Client</option>';
+}
+
+// Adds the client typed in the requirement form (Enter or leaving the box) and selects it,
+// so its Taggd recruiters can be chosen before the requirement is saved
+async function createClientFromText() {
+  const txt = document.getElementById('reqClientTxt');
+  const name = (txt && txt.value || '').trim();
+  if (!name || txt.disabled) return;
+  txt.disabled = true;
+  try {
+    const res = await fetch('/api/clients', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({client_name: name})});
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Unable to add client');
+    const clientName = (data.client && data.client.client_name) || name;
+    await loadClients();
+    document.getElementById('reqClientSel').value = clientName;
+    handleClientSelect();
+    showToast(data.created ? `Client ${clientName} added. Now choose its Taggd recruiter.`
+      : data.mapped ? `Client ${clientName} already existed and is now in your client list` : `Client ${clientName} already exists and is selected`, 'success');
+  } catch (e) {
+    showToast(e.message || 'Unable to add client', 'error');
+  } finally {
+    txt.disabled = false;
   }
 }
 
@@ -4424,7 +4446,7 @@ function handleClientSelect() {
   if (sel.value === '__new__') {
     sel.style.display = 'none';
     txt.style.display = 'block';
-    txt.placeholder = 'Enter new client name';
+    txt.placeholder = 'Type the new client name and press Enter';
     txt.value = '';
     txt.focus();
   } else {
