@@ -26,6 +26,23 @@ for path in /app /api/candidates /api/requirements; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "http://127.0.0.1:$PORT$path")
   [ "$code" = "200" ] || fail "$path returned $code"
 done
+# Only admins may add team members: a team member can sign in with Google in the role given here
+U="http://127.0.0.1:$PORT"; RJAR="$WORK/recruiter-cookies"; RU="smoke-recruiter-$$-$RANDOM"   # unique: CI reuses one database
+code=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H 'Content-Type: application/json' \
+  -d '{"username":"'"$RU"'","password":"smoke-recruiter-pw","role":"Recruiter","name":"Smoke Recruiter"}' "$U/api/users")
+[ "$code" = "200" ] || fail "admin could not create a recruiter login ($code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' -c "$RJAR" -b "$RJAR" -d "username=$RU&password=smoke-recruiter-pw" "$U/login")
+[ "$code" = "302" ] || fail "recruiter login returned $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' -b "$RJAR" -H 'Content-Type: application/json' \
+  -d '{"name":"Not Allowed","email":"not-allowed@example.com","role":"Admin"}' "$U/api/team")
+[ "$code" = "403" ] || fail "a recruiter could add a team member ($code)"
+printf 'Name,Email,Role\nNot Allowed,not-allowed@example.com,Admin\n' > "$WORK/team.csv"
+code=$(curl -s -o /dev/null -w '%{http_code}' -b "$RJAR" -F "file=@$WORK/team.csv" "$U/api/team/bulk")
+[ "$code" = "403" ] || fail "a recruiter could bulk-add team members ($code)"
+curl -fsS -b "$JAR" "$U/api/team" | grep -q 'not-allowed@example.com' && fail "the recruiter's team member was saved"
+code=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H 'Content-Type: application/json' \
+  -d '{"name":"Smoke Member","email":"smoke-member@example.com","role":"Recruiter"}' "$U/api/team")
+[ "$code" = "200" ] || fail "admin could not add a team member ($code)"
 # AI screening was removed from the ATS (2026-11-28): routes return 410 and the menu is gone
 code=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X POST "http://127.0.0.1:$PORT/api/jd_match")
 [ "$code" = "410" ] || fail "/api/jd_match returned $code, expected 410"
@@ -35,6 +52,10 @@ curl -fsS -b "$JAR" -H 'Content-Type: application/json' -d '{"jd_text":"Senior J
   "http://127.0.0.1:$PORT/api/parse_jd" | grep -qi '"java"' || fail "/api/parse_jd did not return Java as a skill"
 # Deleting a requirement and changing its screening checks follow the edit rules
 "$PY" tests/requirement_permissions_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "requirement permissions check"
+# The add-candidate requirement search finds a requirement as soon as it is added
+"$PY" tests/requirement_search_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "requirement search check"
+# Candidate particulars: fixed ones and those each requirement lists
+"$PY" tests/particulars_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "particulars check"
 # Background bulk upload (TS-EA-12); ATS_SMOKE_RESUME=1 also tests resume after a crash (PostgreSQL)
 "$PY" tests/bulk_upload_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" ${ATS_SMOKE_RESUME:+--resume} || fail "bulk upload check"
 # The upload worker's own health check (heartbeat file; the image's check calls a web page it does not serve)

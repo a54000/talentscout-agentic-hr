@@ -126,6 +126,13 @@ select{height:32px;max-width:154px;background:#252a3a;border:1px solid #343b52;b
         <div class="field"><label>Expected Salary</label><input id="edit_expected_salary"></div>
         <div class="field"><label>Current Location</label><input id="edit_current_location"></div>
         <div class="field"><label>Preferred Location</label><input id="edit_preferred_location"></div>
+        <div class="field"><label>Notice Negotiable To</label><input id="edit_notice_negotiable"></div>
+        <div class="field"><label>Open to Relocate</label><input id="edit_open_to_relocate"></div>
+        <div class="field"><label>Joined Current Company</label><input id="edit_current_company_since"></div>
+        <div class="field"><label>Relevant Experience</label><input id="edit_relevant_experience"></div>
+        <div class="field"><label>Education</label><input id="edit_education"></div>
+        <div class="field"><label>CGPA / Marks</label><input id="edit_education_score"></div>
+        <div class="field full" id="editExtraFieldsWrap" style="display:none"><label>Particulars for this requirement</label><div class="modal-grid" id="editExtraFields"></div></div>
         <div class="field full"><label>Key Skills</label><textarea id="edit_key_skills"></textarea></div>
         <div class="field full"><label>Remarks</label><textarea id="edit_remarks"></textarea></div>
       </div>
@@ -150,6 +157,40 @@ let emailTemplatesLoaded = false;
 let emailTemplatesLoadFailed = false;
 let currentEmailCandidate = null;
 let currentEditCandidateId = null;
+// The particulars are sent only once the full record is loaded: a list row lacks them, and sending
+// its blanks would erase what was saved.
+const PARTICULAR_FIELDS = ['notice_negotiable','open_to_relocate','current_company_since','relevant_experience','education','education_score'];
+let editParticularsLoaded = false;
+function parseJsonValue(value, fallback) {
+  if (value && typeof value === 'object') return value;
+  try { return value ? JSON.parse(value) : fallback; } catch (e) { return fallback; }
+}
+function renderEditExtraFields(candidate) {
+  const values = parseJsonValue(candidate.extra_fields, {});
+  const labels = [...new Set([...parseJsonValue(candidate.requirement_extra_fields_spec, []), ...Object.keys(values)])];
+  const box = document.getElementById('editExtraFields');
+  box.innerHTML = '';
+  labels.forEach(label => {
+    const field = document.createElement('div');
+    field.className = 'field';
+    const lab = document.createElement('label');
+    lab.textContent = label;
+    const input = document.createElement('input');
+    input.dataset.extraLabel = label;
+    input.value = values[label] || '';
+    field.appendChild(lab);
+    field.appendChild(input);
+    box.appendChild(field);
+  });
+  document.getElementById('editExtraFieldsWrap').style.display = labels.length ? '' : 'none';
+}
+function collectEditExtraFields() {
+  const out = {};
+  document.querySelectorAll('#editExtraFields input[data-extra-label]').forEach(input => {
+    if (input.value.trim()) out[input.dataset.extraLabel] = input.value.trim();
+  });
+  return out;
+}
 let statuses = ['New','Shortlisted','Screening Pending','Screen Rejected','Interviewed','HM Rejected','Offered','Joined','Dropped','Duplicate','OnHold'];
 const selectionStatuses = new Set(['selected','offered','joined','hired']);
 
@@ -364,9 +405,12 @@ function fillEditForm(candidate) {
   document.getElementById('editCandidateMeta').textContent = `${candidate.requirement_title || candidate.role_name || 'Requirement not set'}${candidate.client_name ? ' - ' + candidate.client_name : ''}`;
   ['candidate_name','email_addr','phone','selection_date','current_company','current_role','experience_years','notice_period','current_salary','expected_salary','current_location','preferred_location','key_skills','remarks'].forEach(field => setEditValue(field, candidate[field]));
   fillEditStatus(candidate.status);
+  PARTICULAR_FIELDS.forEach(field => setEditValue(field, candidate[field] || ''));
+  renderEditExtraFields(candidate);
 }
 async function openCandidateEdit(id) {
   currentEditCandidateId = id;
+  editParticularsLoaded = false;
   document.getElementById('editModal').classList.add('active');
   document.getElementById('editStatus').textContent = 'Loading candidate details...';
   document.getElementById('saveEditBtn').disabled = true;
@@ -377,6 +421,7 @@ async function openCandidateEdit(id) {
     const candidate = await res.json().catch(() => ({}));
     if (!res.ok || candidate.error) throw new Error(candidate.error || 'Unable to load candidate details.');
     fillEditForm(candidate);
+    editParticularsLoaded = true;
     document.getElementById('editStatus').textContent = '';
   } catch(e) {
     if (!fallback) {
@@ -412,6 +457,10 @@ async function saveCandidateEdit() {
     key_skills: getEditValue('key_skills'),
     remarks: getEditValue('remarks')
   };
+  if (editParticularsLoaded) {
+    PARTICULAR_FIELDS.forEach(field => { payload[field] = getEditValue(field); });
+    payload.extra_fields = collectEditExtraFields();
+  }
   if (!payload.candidate_name) {
     document.getElementById('editStatus').textContent = 'Candidate name is required.';
     document.getElementById('editStatus').style.color = '#ffb3b3';

@@ -492,14 +492,82 @@ def translate_sql_for_postgres(query):
     text = re.sub(r'\.current_role\b', '."current_role"', text)
     return text.replace("?", "%s")
 
+# Candidate particulars that apply to every role (columns), and the role-specific ones each
+# requirement lists (requirements.extra_fields_spec) and candidates fill in (candidates.extra_fields,
+# a JSON object keyed by the particular's label).
+CANDIDATE_PARTICULAR_FIELDS = [
+    ("current_company_since", "Joined Current Company"),
+    ("relevant_experience", "Relevant Experience"),
+    ("education_score", "CGPA / Marks"),
+    ("open_to_relocate", "Open to Relocate"),
+    ("notice_negotiable", "Notice Negotiable To"),
+]
+CANDIDATE_PARTICULAR_COLUMNS = [col for col, _ in CANDIDATE_PARTICULAR_FIELDS]
+MAX_EXTRA_FIELDS = 30
+MAX_EXTRA_LABEL = 80
+MAX_EXTRA_VALUE = 500
+
+
 def ensure_candidate_selection_schema(conn):
+    """Columns newer than the base schema, on candidates and requirements (idempotent)."""
+    candidate_cols = ["selection_date", "extra_fields"] + CANDIDATE_PARTICULAR_COLUMNS
     if USE_POSTGRES:
-        conn.execute("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS selection_date TEXT")
+        for col in candidate_cols:
+            conn.execute(f"ALTER TABLE candidates ADD COLUMN IF NOT EXISTS {col} TEXT")
+        conn.execute("ALTER TABLE requirements ADD COLUMN IF NOT EXISTS extra_fields_spec TEXT")
     else:
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(candidates)").fetchall()}
-        if "selection_date" not in columns:
-            conn.execute("ALTER TABLE candidates ADD COLUMN selection_date TEXT")
+        for col in candidate_cols:
+            if col not in columns:
+                conn.execute(f"ALTER TABLE candidates ADD COLUMN {col} TEXT")
+        req_columns = {row["name"] for row in conn.execute("PRAGMA table_info(requirements)").fetchall()}
+        if req_columns and "extra_fields_spec" not in req_columns:
+            conn.execute("ALTER TABLE requirements ADD COLUMN extra_fields_spec TEXT")
     conn.commit()
+
+
+def clean_extra_fields_spec(value):
+    """A requirement's extra particulars: a list of labels (or one label per line). Returns JSON or ''."""
+    if isinstance(value, str):
+        value = value.splitlines()
+    if not isinstance(value, list):
+        return ""
+    labels, seen = [], set()
+    for item in value:
+        label = str(item.get("label", "") if isinstance(item, dict) else item or "").strip()[:MAX_EXTRA_LABEL]
+        if label and label.lower() not in seen:
+            seen.add(label.lower())
+            labels.append(label)
+    return json.dumps(labels[:MAX_EXTRA_FIELDS]) if labels else ""
+
+
+def clean_extra_fields(value):
+    """A candidate's role-specific particulars: {label: value}. Returns JSON or ''."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value) if value.strip() else {}
+        except ValueError:
+            return ""
+    if not isinstance(value, dict):
+        return ""
+    out = {}
+    for label, val in list(value.items())[:MAX_EXTRA_FIELDS]:
+        label = str(label or "").strip()[:MAX_EXTRA_LABEL]
+        val = str(val if val is not None else "").strip()[:MAX_EXTRA_VALUE]
+        if label and val:
+            out[label] = val
+    return json.dumps(out, ensure_ascii=False) if out else ""
+
+
+def format_extra_fields(value):
+    """'Label: value; Label: value' for exports."""
+    try:
+        data = json.loads(value) if isinstance(value, str) and value.strip() else (value or {})
+    except ValueError:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    return "; ".join(f"{k}: {v}" for k, v in data.items() if str(v).strip())
 
 class PgCursorAdapter:
     def __init__(self, cursor):
@@ -6557,11 +6625,19 @@ def make_template():
 EXPORT_COLS = ["candidate_name","email_addr","phone","current_company","current_role",
                "experience_years","key_skills","notice_period","current_salary",
                "expected_salary","current_location","preferred_location",
-               "role_name","status","tags","recruiter_name","remarks","created_at"]
+               "role_name","status","tags","recruiter_name","remarks","created_at",
+               *CANDIDATE_PARTICULAR_COLUMNS, "other_particulars"]
 EXPORT_HDR  = ["Candidate Name","Email","Phone","Current Company","Current Role",
                "Experience","Key Skills","Notice Period","Current Salary","Expected Salary",
                "Current Location","Preferred Location","Role","Status","Tags",
-               "Recruiter","Remarks","Date Added"]
+               "Recruiter","Remarks","Date Added",
+               *[label for _, label in CANDIDATE_PARTICULAR_FIELDS], "Other Particulars"]
+
+
+def export_value(row, col):
+    if col == "other_particulars":
+        return format_extra_fields(row.get("extra_fields"))
+    return row.get(col, "")
 
 def build_query(args, current_session=None, select_clause=None):
     role=args.get("role",""); sender=(args.get("sender","") or "").strip().lower(); loc=args.get("location","")
@@ -7519,13 +7595,13 @@ def export_candidates():
             ws.column_dimensions[c.column_letter].width=max(len(h)+4,16)
         for ri,row in enumerate(rows,2):
             for ci,col in enumerate(EXPORT_COLS,1):
-                v=row.get(col,""); ws.cell(row=ri,column=ci,value=str(v) if v else "")
+                v=export_value(row,col); ws.cell(row=ri,column=ci,value=str(v) if v else "")
         buf=io.BytesIO(); wb.save(buf); buf.seek(0)
         return send_file(buf,download_name=f"candidates_{date.today()}.xlsx",as_attachment=True,
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
     buf=io.StringIO(); writer=csv.writer(buf); writer.writerow(EXPORT_HDR)
-    for row in rows: writer.writerow([str(row.get(c,"") or "") for c in EXPORT_COLS])
+    for row in rows: writer.writerow([str(export_value(row,c) or "") for c in EXPORT_COLS])
     buf.seek(0)
     return send_file(io.BytesIO(buf.getvalue().encode()),
                      download_name=f"candidates_{date.today()}.csv",
@@ -7811,7 +7887,7 @@ def build_candidate_export_xlsx(rows):
         ws.column_dimensions[c.column_letter].width = max(len(h) + 4, 16)
     for ri, row in enumerate(rows, 2):
         for ci, col in enumerate(EXPORT_COLS, 1):
-            ws.cell(row=ri, column=ci, value=str(row.get(col, "") or ""))
+            ws.cell(row=ri, column=ci, value=str(export_value(row, col) or ""))
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -10067,6 +10143,10 @@ def build_update_set(data, allowed, transform=None):
 @app.route("/api/team",methods=["POST"])
 @login_required
 def add_team():
+    # Team members decide who may sign in with Google and with which role: admins only.
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json; conn=get_db()
     conn.execute("INSERT OR IGNORE INTO team_members (name,email,phone,role,can_bulk_upload,is_fixed) VALUES (?,?,?,?,?,1)",
                  (d["name"],(d["email"] or "").lower(),d.get("phone",""),d.get("role",""),
@@ -10098,6 +10178,9 @@ def update_team_member(tid):
 @app.route("/api/team/bulk",methods=["POST"])
 @login_required
 def bulk_add_team():
+    denied = admin_only_json()
+    if denied:
+        return denied
     if 'file' not in request.files:
         return jsonify({"error":"No file attached"}),400
     f = request.files['file']
@@ -10361,7 +10444,13 @@ def update_candidate(cid):
     data=request.json or {}
     allowed=["candidate_name","email_addr","phone","current_company","current_role",
              "experience_years","key_skills","notice_period","current_salary",
-             "expected_salary","current_location","preferred_location","remarks","role_name","status","requirement_id","candidate_feedback","education","selection_date"]
+             "expected_salary","current_location","preferred_location","remarks","role_name","status","requirement_id","candidate_feedback","education","selection_date",
+             *CANDIDATE_PARTICULAR_COLUMNS, "extra_fields"]
+    if "extra_fields" in data:
+        data["extra_fields"] = clean_extra_fields(data.get("extra_fields"))
+    for col in CANDIDATE_PARTICULAR_COLUMNS:
+        if col in data:
+            data[col] = str(data.get(col) or "").strip()[:MAX_EXTRA_VALUE]
     if "status" in data:
         clean_selection_date, selection_error = validate_selection_date_for_status(data.get("status"), data.get("selection_date"))
         if selection_error:
@@ -10488,6 +10577,13 @@ def add_single_candidate():
                  sourcer_id,
                  d.get("requirement_id"),
                  d.get("education",""))).lastrowid
+            particulars = [str(d.get(col) or "").strip()[:MAX_EXTRA_VALUE] for col in CANDIDATE_PARTICULAR_COLUMNS]
+            extra_fields = clean_extra_fields(d.get("extra_fields"))
+            if any(particulars) or extra_fields:
+                conn.execute(
+                    "UPDATE candidates SET " + ", ".join(f"{col}=?" for col in CANDIDATE_PARTICULAR_COLUMNS)
+                    + ", extra_fields=? WHERE id=?",
+                    (*particulars, extra_fields, cid))
             conn.commit()
             perf_log("candidate_add.insert_commit", insert_started, candidate_id=cid)
             if is_dup:
@@ -10611,7 +10707,8 @@ def get_candidate(cid):
     if not session.get("is_admin"):
         owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
         row = conn.execute(
-            f"""SELECT c.*, r.title as requirement_title, r.client_name as client_name
+            f"""SELECT c.*, r.title as requirement_title, r.client_name as client_name,
+                      r.extra_fields_spec as requirement_extra_fields_spec
                FROM candidates c
                LEFT JOIN requirements r ON c.requirement_id = r.id
                WHERE c.id=?{owner_sql}""",
@@ -10619,7 +10716,8 @@ def get_candidate(cid):
         ).fetchone()
     else:
         row = conn.execute(
-            """SELECT c.*, r.title as requirement_title, r.client_name as client_name
+            """SELECT c.*, r.title as requirement_title, r.client_name as client_name,
+                      r.extra_fields_spec as requirement_extra_fields_spec
                FROM candidates c
                LEFT JOIN requirements r ON c.requirement_id = r.id
                WHERE c.id=?""",
@@ -10923,12 +11021,26 @@ def _cached_requirement_search_rows_for_current_user(max_age_seconds):
             return cached["rows"]
     return None
 
+def clear_requirement_search_cache():
+    """Call after adding, changing or deleting a requirement (this process; others see the fingerprint)."""
+    with REQUIREMENT_SEARCH_CACHE_LOCK:
+        REQUIREMENT_SEARCH_CACHE.clear()
+
+def _requirement_table_fingerprint(conn):
+    # Cheap, and the same in every worker process: a new or deleted requirement changes it at once,
+    # so the cached list is never older than the table for those. Edits rely on the TTL (and on
+    # clear_requirement_search_cache in the process that saved them).
+    row = conn.execute("SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS max_id FROM requirements").fetchone()
+    return (int(row["n"] or 0), int(row["max_id"] or 0))
+
 def _requirement_search_rows_for_current_user(conn):
     cache_key = _requirement_search_cache_key()
     now_ts = time.time()
+    fingerprint = _requirement_table_fingerprint(conn)
     with REQUIREMENT_SEARCH_CACHE_LOCK:
         cached = REQUIREMENT_SEARCH_CACHE.get(cache_key)
-        if cached and now_ts - cached["ts"] < REQUIREMENT_SEARCH_CACHE_TTL_SECONDS:
+        if (cached and cached.get("fingerprint") == fingerprint
+                and now_ts - cached["ts"] < REQUIREMENT_SEARCH_CACHE_TTL_SECONDS):
             return cached["rows"]
 
     if USE_POSTGRES:
@@ -10967,12 +11079,12 @@ def _requirement_search_rows_for_current_user(conn):
                 ELSE 4
               END,
               r.created_at DESC
-            LIMIT 1000
+            LIMIT 10000
         """, params).fetchall()
         rows = [dict(r) for r in rows]
 
     with REQUIREMENT_SEARCH_CACHE_LOCK:
-        REQUIREMENT_SEARCH_CACHE[cache_key] = {"ts": now_ts, "rows": rows}
+        REQUIREMENT_SEARCH_CACHE[cache_key] = {"ts": now_ts, "rows": rows, "fingerprint": fingerprint}
         if len(REQUIREMENT_SEARCH_CACHE) > 100:
             oldest_key = min(REQUIREMENT_SEARCH_CACHE, key=lambda key: REQUIREMENT_SEARCH_CACHE[key]["ts"])
             REQUIREMENT_SEARCH_CACHE.pop(oldest_key, None)
@@ -11075,6 +11187,9 @@ def add_requirement():
          d.get("assigned_recruiter_id") or session.get("team_member_id"),d.get("daily_target",3),d.get("status","New"),
          session.get("username")))
     rid=cursor.lastrowid
+    extra_spec = clean_extra_fields_spec(d.get("extra_fields_spec"))
+    if extra_spec:
+        conn.execute("UPDATE requirements SET extra_fields_spec=? WHERE id=?", (extra_spec, rid))
     
     # Auto-add default screening checks if none provided
     checks = d.get("checks",[])
@@ -11100,6 +11215,7 @@ def add_requirement():
                  check.get("pass_criteria"), check.get("sort_order", i)))
     
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True,"id":rid})
 
 @app.route("/api/requirements/<int:rid>",methods=["GET"])
@@ -11151,7 +11267,11 @@ def update_requirement(rid):
     duplicate = None
     title_key = normalize_requirement_title_key(new_title)
     client_key = normalize_requirement_client_key(new_client)
-    if new_requisition_id:
+    # The duplicate and similarity checks are about what identifies a requirement. An edit that
+    # leaves those alone (status, location, particulars...) must not be refused because a similar
+    # requirement already exists: neither of the two could ever be edited, or closed, again.
+    identity_changed = any(k in d for k in ("title", "client_name", "requisition_id", "description"))
+    if identity_changed and new_requisition_id:
         existing_req = conn.execute(
             """
             SELECT id, title, client_name, requisition_id
@@ -11166,7 +11286,8 @@ def update_requirement(rid):
         if existing_req:
             conn.close()
             return jsonify({"ok":False,"error":f"Requisition ID {new_requisition_id} already exists for {new_client}."}),409
-    for row in conn.execute("SELECT id, title, client_name, requisition_id FROM requirements WHERE id<>?", (rid,)).fetchall():
+    for row in (conn.execute("SELECT id, title, client_name, requisition_id FROM requirements WHERE id<>?", (rid,)).fetchall()
+                if identity_changed else []):
         same_title_client = normalize_requirement_title_key(row["title"]) == title_key and normalize_requirement_client_key(row["client_name"]) == client_key
         existing_requisition = normalize_requisition_id(row["requisition_id"])
         if same_title_client and not new_requisition_id and not existing_requisition:
@@ -11179,7 +11300,7 @@ def update_requirement(rid):
     if "description" in d and not (d.get("has_jd_text") or d.get("has_jd_file") or current["jd_url"]):
         conn.close()
         return jsonify({"ok":False,"error":"Add a detailed job description or attach a JD file."}),400
-    similar, score = (None, 0) if new_requisition_id else find_similar_requirement(conn, new_title, new_client, new_description, exclude_id=rid)
+    similar, score = (None, 0) if (new_requisition_id or not identity_changed) else find_similar_requirement(conn, new_title, new_client, new_description, exclude_id=rid)
     if similar:
         conn.close()
         return jsonify({
@@ -11196,6 +11317,8 @@ def update_requirement(rid):
     if "assigned_sourcer_id" in d: conn.execute("UPDATE requirements SET assigned_sourcer_id=? WHERE id=?",(d["assigned_sourcer_id"],rid))
     if "assigned_recruiter_id" in d: conn.execute("UPDATE requirements SET assigned_recruiter_id=? WHERE id=?",(d["assigned_recruiter_id"],rid))
     if "daily_target" in d: conn.execute("UPDATE requirements SET daily_target=? WHERE id=?",(d["daily_target"],rid))
+    if "extra_fields_spec" in d:
+        conn.execute("UPDATE requirements SET extra_fields_spec=? WHERE id=?",(clean_extra_fields_spec(d["extra_fields_spec"]),rid))
     if "status" in d: conn.execute("UPDATE requirements SET status=? WHERE id=?",(d["status"],rid))
     if "taggd_recruiter_id" in d:
         taggd_recruiter = resolve_taggd_recruiter_for_client(conn, d.get("taggd_recruiter_id"), new_client)
@@ -11208,6 +11331,7 @@ def update_requirement(rid):
         )
     conn.execute("UPDATE requirements SET updated_at=datetime('now','localtime') WHERE id=?",(rid,))
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True})
 
 @app.route("/api/requirements/<int:rid>/upload_jd", methods=["POST"])
@@ -11265,6 +11389,7 @@ def del_requirement(rid):
     conn.execute("DELETE FROM requirement_checks WHERE requirement_id=?",(rid,))
     conn.execute("DELETE FROM requirements WHERE id=?",(rid,))
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True})
 
 @app.route("/api/requirements/<int:rid>/checks",methods=["GET"])
