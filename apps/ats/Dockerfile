@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.13-slim
 # The commit this image was built from (CD passes it; a local build says "source"). Shown in /healthz.
 ARG APP_COMMIT=source
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 APP_COMMIT=$APP_COMMIT
