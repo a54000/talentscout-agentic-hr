@@ -10054,6 +10054,10 @@ def build_update_set(data, allowed, transform=None):
 @app.route("/api/team",methods=["POST"])
 @login_required
 def add_team():
+    # Team members decide who may sign in with Google and with which role: admins only.
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json; conn=get_db()
     conn.execute("INSERT OR IGNORE INTO team_members (name,email,phone,role,can_bulk_upload,is_fixed) VALUES (?,?,?,?,?,1)",
                  (d["name"],(d["email"] or "").lower(),d.get("phone",""),d.get("role",""),
@@ -10085,6 +10089,9 @@ def update_team_member(tid):
 @app.route("/api/team/bulk",methods=["POST"])
 @login_required
 def bulk_add_team():
+    denied = admin_only_json()
+    if denied:
+        return denied
     if 'file' not in request.files:
         return jsonify({"error":"No file attached"}),400
     f = request.files['file']
