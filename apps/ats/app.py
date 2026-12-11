@@ -911,6 +911,17 @@ def client_viewer_write_forbidden():
         return jsonify({"error": "Client viewer access is read-only"}), 403
     return None
 
+def candidate_write_denied(conn, cid):
+    """No client viewers, and only candidates the user may see (same rule as the
+    candidate list); 404 otherwise, as if the candidate did not exist. None if allowed."""
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
+    if not conn.execute("SELECT 1 FROM candidates c WHERE c.id=?" + owner_sql, [cid] + owner_params).fetchone():
+        return jsonify({"error": "Candidate not found"}), 404
+    return None
+
 def requirement_write_denied(conn, rid):
     """The same rule as editing a requirement: no client viewers, and only requirements of a client
     mapped to the user (admins, and users with no mapping, may use every client). None if allowed."""
@@ -2778,7 +2789,7 @@ def register_invoice_app():
 
 register_invoice_app()
 def has_bulk_upload_access():
-    if not session.get("logged_in"):
+    if not session.get("logged_in") or is_client_viewer_session():
         return False
     session["can_bulk_upload"] = 1
     return True
@@ -8980,6 +8991,9 @@ def get_roles():
 @app.route("/api/roles", methods=["POST"])
 @login_required
 def add_role():
+    denied = admin_only_json()
+    if denied:
+        return denied
     data = request.json or {}
     domain = data.get("domain", "").strip()
     role = data.get("role_name", "").strip()
@@ -9695,6 +9709,10 @@ def update_tags(cid):
     # Normalise: strip whitespace from each tag
     clean = ",".join(t.strip() for t in tags.split(",") if t.strip())
     conn  = get_db()
+    denied = candidate_write_denied(conn, cid)
+    if denied:
+        conn.close()
+        return denied
     conn.execute("UPDATE candidates SET tags=?, updated_at=datetime('now','localtime') WHERE id=?",
                  (clean, cid))
     conn.commit(); conn.close()
@@ -9760,6 +9778,9 @@ def get_saved_searches():
 @app.route("/api/saved_searches", methods=["POST"])
 @login_required
 def save_search():
+    denied = admin_only_json()
+    if denied:
+        return denied
     data = request.json
     name    = (data.get("name") or "").strip()
     filters = data.get("filters", {})
@@ -9814,6 +9835,9 @@ def get_job_details():
 @app.route("/api/job_details", methods=["POST"])
 @login_required
 def add_job_details():
+    denied = admin_only_json()
+    if denied:
+        return denied
     data = request.json or {}
     cid = data.get("candidate_id")
     if not cid:
@@ -9830,6 +9854,9 @@ def add_job_details():
 @app.route("/api/saved_searches/<int:sid>", methods=["DELETE"])
 @login_required
 def delete_saved_search(sid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn = get_db(); conn.execute("DELETE FROM saved_searches WHERE id=?",(sid,))
     conn.commit(); conn.close()
     return jsonify({"ok":True})
@@ -9909,6 +9936,9 @@ def no_submission_today():
 @app.route("/api/reporting/send_weekly", methods=["POST"])
 @login_required
 def api_send_weekly():
+    denied = admin_only_json()
+    if denied:
+        return denied
     return jsonify(send_weekly_email())
 
 @app.route("/api/upload_cv", methods=["POST"])
@@ -10062,6 +10092,9 @@ def upload_candidate_cv(cid):
 @app.route("/api/parse_jd", methods=["POST"])
 @login_required
 def api_parse_jd_structured():
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     if not JD_PARSE_SEMAPHORE.acquire(blocking=False):
         return jsonify({
             "error": "JD parsing is busy right now. Please save the requirement manually or try Parse JD again in a minute."
@@ -10116,6 +10149,9 @@ def _api_parse_jd_structured_locked(started, jd_hash_for_log=""):
 @app.route("/api/parse_cv", methods=["POST"])
 @login_required
 def api_parse_cv_structured():
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     data = request.get_json(silent=True) or {}
     cv_text = (data.get("cv_text") or request.form.get("cv_text") or "").strip()
     if not cv_text:
@@ -10867,6 +10903,9 @@ def get_hiring_managers():
 @app.route("/api/hiring_managers",methods=["POST"])
 @login_required
 def add_hiring_manager():
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if not d.get("name"): return jsonify({"error":"Name required"}),400
     conn=get_db()
@@ -10878,6 +10917,9 @@ def add_hiring_manager():
 @app.route("/api/hiring_managers/<int:hid>",methods=["DELETE"])
 @login_required
 def del_hiring_manager(hid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn=get_db(); conn.execute("DELETE FROM hiring_managers WHERE id=?",(hid,))
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
@@ -10894,6 +10936,9 @@ def get_pipelines():
 @app.route("/api/pipelines",methods=["POST"])
 @login_required
 def add_pipeline():
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if not d.get("role_name") or not d.get("status_list"):
         return jsonify({"error":"role_name and status_list required"}),400
@@ -10906,6 +10951,9 @@ def add_pipeline():
 @app.route("/api/pipelines/<int:pid>",methods=["PATCH"])
 @login_required
 def update_pipeline(pid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if "status_list" in d:
         conn=get_db()
@@ -10916,6 +10964,9 @@ def update_pipeline(pid):
 @app.route("/api/pipelines/<int:pid>",methods=["DELETE"])
 @login_required
 def del_pipeline(pid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn=get_db(); conn.execute("DELETE FROM pipelines WHERE id=?",(pid,))
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
@@ -10943,6 +10994,9 @@ def get_jobs():
 @app.route("/api/jobs",methods=["POST"])
 @login_required
 def create_job():
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if not d.get("title"):
         return jsonify({"error":"title required"}),400
@@ -10957,6 +11011,9 @@ def create_job():
 @app.route("/api/jobs/<int:jid>",methods=["PATCH"])
 @login_required
 def update_job(jid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     conn=get_db()
     if "title" in d: conn.execute("UPDATE jobs SET title=? WHERE id=?",(d["title"],jid))
@@ -10969,6 +11026,9 @@ def update_job(jid):
 @app.route("/api/jobs/<int:jid>",methods=["DELETE"])
 @login_required
 def del_job(jid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn=get_db(); conn.execute("DELETE FROM jobs WHERE id=?",(jid,))
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
@@ -11558,8 +11618,21 @@ def get_submissions():
 @login_required
 def add_submission():
     endpoint_started = time.perf_counter()
-    d=request.json
+    d=request.json or {}
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     conn=get_db()
+    if d.get("requirement_id"):
+        denied = requirement_write_denied(conn, d.get("requirement_id"))
+        if denied:
+            conn.close()
+            return denied
+    if d.get("candidate_id"):
+        denied = candidate_write_denied(conn, d.get("candidate_id"))
+        if denied:
+            conn.close()
+            return denied
     
     # Create or get candidate
     candidate_id = d.get("candidate_id")
@@ -11608,8 +11681,13 @@ def add_submission():
 @app.route("/api/submissions/<int:sid>",methods=["PATCH"])
 @login_required
 def update_submission(sid):
-    d=request.json
+    d=request.json or {}
     conn=get_db()
+    sub = conn.execute("SELECT candidate_id FROM requirement_submissions WHERE id=?", (sid,)).fetchone()
+    denied = candidate_write_denied(conn, sub["candidate_id"]) if sub else (jsonify({"error": "Submission not found"}), 404)
+    if denied:
+        conn.close()
+        return denied
     if "status" in d:
         conn.execute("UPDATE requirement_submissions SET status=?, updated_at=datetime('now','localtime') WHERE id=?",(d["status"],sid))
     if "recruiter_feedback" in d:
@@ -11621,8 +11699,12 @@ def update_submission(sid):
 @app.route("/api/submissions/<int:sid>/checks",methods=["GET"])
 @login_required
 def get_submission_checks(sid):
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
     conn=get_db()
-    rows=conn.execute("SELECT * FROM submission_checks WHERE submission_id=?",(sid,)).fetchall()
+    rows=conn.execute("""SELECT sc.* FROM submission_checks sc
+                         JOIN requirement_submissions rs ON rs.id=sc.submission_id
+                         JOIN candidates c ON c.id=rs.candidate_id
+                         WHERE sc.submission_id=?""" + owner_sql, [sid] + owner_params).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
     return jsonify({"ok":True})
@@ -11640,6 +11722,9 @@ def get_automation_rules():
 @app.route("/api/automation_rules",methods=["POST"])
 @login_required
 def add_automation_rule():
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if not d.get("rule_name") or not d.get("trigger_type") or not d.get("action_type"):
         return jsonify({"error":"rule_name, trigger_type, action_type required"}),400
@@ -11653,6 +11738,9 @@ def add_automation_rule():
 @app.route("/api/automation_rules/<int:rid>",methods=["DELETE"])
 @login_required
 def del_automation_rule(rid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn=get_db(); conn.execute("DELETE FROM automation_rules WHERE id=?",(rid,))
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
@@ -11672,6 +11760,9 @@ def get_interviews():
 @app.route("/api/interviews",methods=["POST"])
 @login_required
 def add_interview():
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if not d.get("candidate_id") or not d.get("scheduled_at"):
         return jsonify({"error":"candidate_id and scheduled_at required"}),400
@@ -11688,6 +11779,9 @@ def add_interview():
 @app.route("/api/interviews/<int:iid>",methods=["PATCH"])
 @login_required
 def update_interview(iid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     allowed=["interviewer_name","interviewer_email","scheduled_at","duration_mins","location","meeting_link","status","notes"]
     sets, vals = build_update_set(d, allowed)
@@ -11701,6 +11795,9 @@ def update_interview(iid):
 @app.route("/api/interviews/<int:iid>",methods=["DELETE"])
 @login_required
 def del_interview(iid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn=get_db(); conn.execute("DELETE FROM interviews WHERE id=?",(iid,))
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
@@ -11720,6 +11817,9 @@ def get_approvals():
 @app.route("/api/approvals",methods=["POST"])
 @login_required
 def add_approval():
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if not d.get("candidate_id") or not d.get("approval_type"):
         return jsonify({"error":"candidate_id and approval_type required"}),400
@@ -11735,6 +11835,9 @@ def add_approval():
 @app.route("/api/approvals/<int:aid>",methods=["PATCH"])
 @login_required
 def update_approval(aid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     conn=get_db()
     if "status" in d:
@@ -11748,6 +11851,9 @@ def update_approval(aid):
 @app.route("/api/approvals/<int:aid>",methods=["DELETE"])
 @login_required
 def del_approval(aid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn=get_db(); conn.execute("DELETE FROM approvals WHERE id=?",(aid,))
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
@@ -11755,6 +11861,9 @@ def del_approval(aid):
 @app.route("/api/email_templates",methods=["POST"])
 @login_required
 def add_email_template():
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     if not d.get("name") or not d.get("subject") or not d.get("body"):
         return jsonify({"error":"name, subject, body required"}),400
@@ -11767,6 +11876,9 @@ def add_email_template():
 @app.route("/api/email_templates/<int:tid>",methods=["PATCH"])
 @login_required
 def update_email_template(tid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json
     allowed=["name","subject","body","trigger_event"]
     sets, vals = build_update_set(d, allowed)
@@ -11780,6 +11892,9 @@ def update_email_template(tid):
 @app.route("/api/email_templates/<int:tid>",methods=["DELETE"])
 @login_required
 def del_email_template(tid):
+    denied = admin_only_json()
+    if denied:
+        return denied
     conn=get_db(); conn.execute("DELETE FROM email_templates WHERE id=?",(tid,))
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
@@ -12235,6 +12350,9 @@ def daily_report_query_args_from_payload(data):
 @app.route("/api/candidates/daily_report_email", methods=["POST"])
 @login_required
 def api_daily_work_report_email():
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     data = request.get_json(silent=True) or {}
     to_addr = (data.get("to") or "").strip().lower()
     if not is_valid_email(to_addr):
@@ -12320,6 +12438,9 @@ def api_daily_work_report_preview():
 @app.route("/api/candidates/feedback_request_email", methods=["POST"])
 @login_required
 def api_feedback_request_email():
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     data = request.get_json(silent=True) or {}
     to_addr = (data.get("to") or "").strip().lower()
     if not is_valid_email(to_addr):
@@ -12412,6 +12533,9 @@ def api_feedback_request_preview():
 @app.route("/api/send_email", methods=["POST"])
 @login_required
 def api_send_email():
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     if request.is_json:
         d = request.get_json(silent=True) or {}
         uploaded_files = []
@@ -12675,6 +12799,9 @@ def linkedin_campaign_candidates(conn, segment, rules, filters=None):
 @app.route("/api/communication/linkedin_campaign/preview", methods=["POST"])
 @login_required
 def preview_linkedin_campaign():
+    denied = admin_only_json()
+    if denied:
+        return denied
     data = request.get_json(silent=True) or {}
     rules = build_linkedin_exclusion_rules(data.get("exclusion_rules") or data)
     filters = data.get("audience_filters") or {}
@@ -12699,6 +12826,9 @@ def preview_linkedin_campaign():
 @app.route("/api/communication/linkedin_campaigns", methods=["POST"])
 @login_required
 def create_linkedin_campaign():
+    denied = admin_only_json()
+    if denied:
+        return denied
     data = request.get_json(silent=True) or {}
     linkedin_url = (data.get("linkedin_page_url") or "").strip()
     if not linkedin_url:
@@ -12752,6 +12882,9 @@ def create_linkedin_campaign():
 @app.route("/api/communication/linkedin_campaigns/<int:campaign_id>/send_due", methods=["POST"])
 @login_required
 def send_due_linkedin_campaign(campaign_id):
+    denied = admin_only_json()
+    if denied:
+        return denied
     data = request.get_json(silent=True) or {}
     limit = max(1, min(int(data.get("limit") or 25), 200))
     conn = get_db()
