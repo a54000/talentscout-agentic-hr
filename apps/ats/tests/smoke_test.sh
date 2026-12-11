@@ -50,6 +50,8 @@ if curl -fsS -b "$JAR" "http://127.0.0.1:$PORT/app" | grep -q 'data-top-tab="ai-
 # JD parsing for new requirements still works after the AI code was removed (TS-EA-15)
 curl -fsS -b "$JAR" -H 'Content-Type: application/json' -d '{"jd_text":"Senior Java Developer. 5-8 years. Must have Java, Spring Boot, SQL. Location: Pune."}' \
   "http://127.0.0.1:$PORT/api/parse_jd" | grep -qi '"java"' || fail "/api/parse_jd did not return Java as a skill"
+# The add-candidate requirement search finds a requirement as soon as it is added
+"$PY" tests/requirement_search_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" || fail "requirement search check"
 # Background bulk upload (TS-EA-12); ATS_SMOKE_RESUME=1 also tests resume after a crash (PostgreSQL)
 "$PY" tests/bulk_upload_check.py "http://127.0.0.1:$PORT" "$ADMIN_PASSWORD" ${ATS_SMOKE_RESUME:+--resume} || fail "bulk upload check"
 # The upload worker's own health check (heartbeat file; the image's check calls a web page it does not serve)
