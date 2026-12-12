@@ -492,14 +492,82 @@ def translate_sql_for_postgres(query):
     text = re.sub(r'\.current_role\b', '."current_role"', text)
     return text.replace("?", "%s")
 
+# Candidate particulars that apply to every role (columns), and the role-specific ones each
+# requirement lists (requirements.extra_fields_spec) and candidates fill in (candidates.extra_fields,
+# a JSON object keyed by the particular's label).
+CANDIDATE_PARTICULAR_FIELDS = [
+    ("current_company_since", "Joined Current Company"),
+    ("relevant_experience", "Relevant Experience"),
+    ("education_score", "CGPA / Marks"),
+    ("open_to_relocate", "Open to Relocate"),
+    ("notice_negotiable", "Notice Negotiable To"),
+]
+CANDIDATE_PARTICULAR_COLUMNS = [col for col, _ in CANDIDATE_PARTICULAR_FIELDS]
+MAX_EXTRA_FIELDS = 30
+MAX_EXTRA_LABEL = 80
+MAX_EXTRA_VALUE = 500
+
+
 def ensure_candidate_selection_schema(conn):
+    """Columns newer than the base schema, on candidates and requirements (idempotent)."""
+    candidate_cols = ["selection_date", "extra_fields"] + CANDIDATE_PARTICULAR_COLUMNS
     if USE_POSTGRES:
-        conn.execute("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS selection_date TEXT")
+        for col in candidate_cols:
+            conn.execute(f"ALTER TABLE candidates ADD COLUMN IF NOT EXISTS {col} TEXT")
+        conn.execute("ALTER TABLE requirements ADD COLUMN IF NOT EXISTS extra_fields_spec TEXT")
     else:
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(candidates)").fetchall()}
-        if "selection_date" not in columns:
-            conn.execute("ALTER TABLE candidates ADD COLUMN selection_date TEXT")
+        for col in candidate_cols:
+            if col not in columns:
+                conn.execute(f"ALTER TABLE candidates ADD COLUMN {col} TEXT")
+        req_columns = {row["name"] for row in conn.execute("PRAGMA table_info(requirements)").fetchall()}
+        if req_columns and "extra_fields_spec" not in req_columns:
+            conn.execute("ALTER TABLE requirements ADD COLUMN extra_fields_spec TEXT")
     conn.commit()
+
+
+def clean_extra_fields_spec(value):
+    """A requirement's extra particulars: a list of labels (or one label per line). Returns JSON or ''."""
+    if isinstance(value, str):
+        value = value.splitlines()
+    if not isinstance(value, list):
+        return ""
+    labels, seen = [], set()
+    for item in value:
+        label = str(item.get("label", "") if isinstance(item, dict) else item or "").strip()[:MAX_EXTRA_LABEL]
+        if label and label.lower() not in seen:
+            seen.add(label.lower())
+            labels.append(label)
+    return json.dumps(labels[:MAX_EXTRA_FIELDS]) if labels else ""
+
+
+def clean_extra_fields(value):
+    """A candidate's role-specific particulars: {label: value}. Returns JSON or ''."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value) if value.strip() else {}
+        except ValueError:
+            return ""
+    if not isinstance(value, dict):
+        return ""
+    out = {}
+    for label, val in list(value.items())[:MAX_EXTRA_FIELDS]:
+        label = str(label or "").strip()[:MAX_EXTRA_LABEL]
+        val = str(val if val is not None else "").strip()[:MAX_EXTRA_VALUE]
+        if label and val:
+            out[label] = val
+    return json.dumps(out, ensure_ascii=False) if out else ""
+
+
+def format_extra_fields(value):
+    """'Label: value; Label: value' for exports."""
+    try:
+        data = json.loads(value) if isinstance(value, str) and value.strip() else (value or {})
+    except ValueError:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    return "; ".join(f"{k}: {v}" for k, v in data.items() if str(v).strip())
 
 class PgCursorAdapter:
     def __init__(self, cursor):
@@ -841,6 +909,19 @@ def post_login_redirect_endpoint():
 def client_viewer_write_forbidden():
     if is_client_viewer_session():
         return jsonify({"error": "Client viewer access is read-only"}), 403
+    return None
+
+def requirement_write_denied(conn, rid):
+    """The same rule as editing a requirement: no client viewers, and only requirements of a client
+    mapped to the user (admins, and users with no mapping, may use every client). None if allowed."""
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
+    row = conn.execute("SELECT client_name FROM requirements WHERE id=?", (rid,)).fetchone()
+    if not row:
+        return jsonify({"ok": False, "error": "Requirement not found"}), 404
+    if not current_user_can_use_client(conn, row["client_name"]):
+        return jsonify({"ok": False, "error": "Requirement is not mapped to your clients"}), 403
     return None
 
 def client_viewer_candidate_clause(conn, current_session, candidate_alias="c"):
@@ -3023,8 +3104,43 @@ def api_logout():
     session.clear()
     return jsonify({"ok": True})
 
+def can_open_stored_file(conn, url, own_prefix=None):
+    """True if the signed-in user may download the stored file at ``url``.
+
+    A file is open to admins, to the user who uploaded it (``own_prefix``),
+    and to anyone who can see a candidate whose CV it is or a requirement
+    whose JD it is. Everyone else gets a 404, as if the file did not exist.
+    """
+    if session.get("is_admin") and not is_client_viewer_session():
+        return True
+    if own_prefix and url.startswith(own_prefix):
+        return True
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
+    if conn.execute(
+        "SELECT 1 FROM candidates c WHERE c.cv_url=?" + owner_sql + " LIMIT 1",
+        [url] + owner_params,
+    ).fetchone():
+        return True
+    allowed = mapped_client_names_for_current_user(conn)
+    if allowed is None and is_client_viewer_session():
+        return False
+    for row in conn.execute("SELECT client_name FROM requirements WHERE jd_url=?", (url,)).fetchall():
+        if allowed is None or str(row["client_name"] or "").strip().lower() in allowed:
+            return True
+    return False
+
 @app.route('/uploads/<path:filename>')
+@login_required
 def uploaded_file(filename):
+    owner_key = current_upload_owner_key()
+    own_prefix = None if owner_key in ("system", "default") else f"/uploads/recruiters/{owner_key}/"
+    conn = get_db()
+    try:
+        allowed = can_open_stored_file(conn, f"/uploads/{filename}", own_prefix)
+    finally:
+        conn.close()
+    if not allowed:
+        return "Not found", 404
     return send_from_directory('uploads', filename, as_attachment=True)
 
 @app.route("/login/callback")
@@ -6544,11 +6660,19 @@ def make_template():
 EXPORT_COLS = ["candidate_name","email_addr","phone","current_company","current_role",
                "experience_years","key_skills","notice_period","current_salary",
                "expected_salary","current_location","preferred_location",
-               "role_name","status","tags","recruiter_name","remarks","created_at"]
+               "role_name","status","tags","recruiter_name","remarks","created_at",
+               *CANDIDATE_PARTICULAR_COLUMNS, "other_particulars"]
 EXPORT_HDR  = ["Candidate Name","Email","Phone","Current Company","Current Role",
                "Experience","Key Skills","Notice Period","Current Salary","Expected Salary",
                "Current Location","Preferred Location","Role","Status","Tags",
-               "Recruiter","Remarks","Date Added"]
+               "Recruiter","Remarks","Date Added",
+               *[label for _, label in CANDIDATE_PARTICULAR_FIELDS], "Other Particulars"]
+
+
+def export_value(row, col):
+    if col == "other_particulars":
+        return format_extra_fields(row.get("extra_fields"))
+    return row.get(col, "")
 
 def build_query(args, current_session=None, select_clause=None):
     role=args.get("role",""); sender=(args.get("sender","") or "").strip().lower(); loc=args.get("location","")
@@ -7506,13 +7630,13 @@ def export_candidates():
             ws.column_dimensions[c.column_letter].width=max(len(h)+4,16)
         for ri,row in enumerate(rows,2):
             for ci,col in enumerate(EXPORT_COLS,1):
-                v=row.get(col,""); ws.cell(row=ri,column=ci,value=str(v) if v else "")
+                v=export_value(row,col); ws.cell(row=ri,column=ci,value=str(v) if v else "")
         buf=io.BytesIO(); wb.save(buf); buf.seek(0)
         return send_file(buf,download_name=f"candidates_{date.today()}.xlsx",as_attachment=True,
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
     buf=io.StringIO(); writer=csv.writer(buf); writer.writerow(EXPORT_HDR)
-    for row in rows: writer.writerow([str(row.get(c,"") or "") for c in EXPORT_COLS])
+    for row in rows: writer.writerow([str(export_value(row,c) or "") for c in EXPORT_COLS])
     buf.seek(0)
     return send_file(io.BytesIO(buf.getvalue().encode()),
                      download_name=f"candidates_{date.today()}.csv",
@@ -7798,7 +7922,7 @@ def build_candidate_export_xlsx(rows):
         ws.column_dimensions[c.column_letter].width = max(len(h) + 4, 16)
     for ri, row in enumerate(rows, 2):
         for ci, col in enumerate(EXPORT_COLS, 1):
-            ws.cell(row=ri, column=ci, value=str(row.get(col, "") or ""))
+            ws.cell(row=ri, column=ci, value=str(export_value(row, col) or ""))
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -8310,14 +8434,15 @@ def api_team_analytics_submissions():
 @app.route("/api/filters")
 @login_required
 def api_filters():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "")
     conn = get_db()
-    roles   = [r[0] for r in conn.execute("SELECT DISTINCT role_name FROM candidates WHERE role_name!='' ORDER BY role_name").fetchall()]
+    roles   = [r[0] for r in conn.execute("SELECT DISTINCT role_name FROM candidates WHERE role_name!=''" + owner_sql + " ORDER BY role_name", owner_params).fetchall()]
     senders = [{"recruiter_email":r[0],"recruiter_name":r[1]} for r in
-               conn.execute("SELECT DISTINCT recruiter_email,recruiter_name FROM candidates WHERE recruiter_email!='' ORDER BY recruiter_name").fetchall()]
-    locs    = [r[0] for r in conn.execute("SELECT DISTINCT current_location FROM candidates WHERE current_location!='' ORDER BY current_location").fetchall()]
+               conn.execute("SELECT DISTINCT recruiter_email,recruiter_name FROM candidates WHERE recruiter_email!=''" + owner_sql + " ORDER BY recruiter_name", owner_params).fetchall()]
+    locs    = [r[0] for r in conn.execute("SELECT DISTINCT current_location FROM candidates WHERE current_location!=''" + owner_sql + " ORDER BY current_location", owner_params).fetchall()]
     hms     = [dict(r) for r in conn.execute("SELECT * FROM hiring_managers ORDER BY name").fetchall()]
     # All unique tags
-    all_tags_raw = conn.execute("SELECT tags FROM candidates WHERE tags!=''").fetchall()
+    all_tags_raw = conn.execute("SELECT tags FROM candidates WHERE tags!=''" + owner_sql, owner_params).fetchall()
     tag_set = set()
     for row in all_tags_raw:
         for t in (row[0] or "").split(","):
@@ -9178,7 +9303,8 @@ def get_skills():
 def get_clients():
     conn = get_db()
     show_all = str(request.args.get("all") or "").strip().lower() in {"1", "true", "yes", "all"}
-    if show_all or session.get("is_admin") or not session.get("team_member_id"):
+    # Same rule as everywhere else: a team member with no client mappings may use every client
+    if show_all or mapped_client_names_for_current_user(conn) is None:
         rows = conn.execute("SELECT id, client_name FROM clients ORDER BY client_name").fetchall()
     else:
         rows = conn.execute("""
@@ -9194,19 +9320,38 @@ def get_clients():
 @app.route("/api/clients", methods=["POST"])
 @login_required
 def add_client():
+    """Any team member may add a client (client viewers may not).
+
+    A recruiter limited to mapped clients is mapped to the client they add, new
+    or existing, so they can use it at once (recruiters choose their own
+    clients). A recruiter with no mappings stays unmapped: mapping them would
+    limit them to this one client.
+    """
+    forbidden = client_viewer_write_forbidden()
+    if forbidden:
+        return forbidden
     data = request.json or {}
     client_name = normalize_client_name_value(data.get("client_name", ""))
     if not client_name:
         return jsonify({"error": "client_name required"}), 400
     conn = get_db()
-    existing = find_client_by_normalized_name(conn, client_name)
-    if existing:
+    try:
+        allowed = mapped_client_names_for_current_user(conn)
+        existing = find_client_by_normalized_name(conn, client_name)
+        client = existing or ensure_client_exists(conn, client_name)
+        mapped = False
+        if client and allowed is not None and session.get("team_member_id") \
+                and str(client["client_name"] or "").strip().lower() not in allowed:
+            conn.execute(
+                "INSERT OR IGNORE INTO team_client_mappings (team_member_id, client_id) VALUES (?,?)",
+                (session.get("team_member_id"), client["id"]),
+            )
+            mapped = True
+        conn.commit()
+        return jsonify({"ok": True, "client": dict(client) if client else {"client_name": client_name},
+                        "created": not existing, "mapped": mapped})
+    finally:
         conn.close()
-        return jsonify({"ok": True, "client": dict(existing), "created": False})
-    client = ensure_client_exists(conn, client_name)
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "client": dict(client) if client else {"client_name": client_name}, "created": True})
 
 @app.route("/api/taggd-recruiters", methods=["GET", "POST"])
 @login_required
@@ -9555,12 +9700,35 @@ def update_tags(cid):
     conn.commit(); conn.close()
     return jsonify({"ok":True})
 
+def visible_candidate_ids_sql(alias="vc"):
+    """SQL and params for the ids of candidates the signed-in user may see.
+
+    Returns ("", []) for an admin, meaning no limit. Use as
+    ``... AND x.candidate_id IN (<sql>)``.
+    """
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, alias)
+    if not owner_sql:
+        return "", []
+    return f"SELECT {alias}.id FROM candidates {alias} WHERE 1=1{owner_sql}", owner_params
+
+def alert_scope_sql():
+    """WHERE fragment limiting alerts to the user's own: about a candidate they
+    may see, or addressed to their recruiter email. ("", []) for an admin."""
+    ids_sql, ids_params = visible_candidate_ids_sql()
+    if not ids_sql:
+        return "", []
+    email = (session.get("recruiter_email") or "").strip().lower()
+    if is_client_viewer_session() or not email:
+        return f" AND candidate_id IN ({ids_sql})", ids_params
+    return f" AND (candidate_id IN ({ids_sql}) OR lower(recruiter_email)=?)", ids_params + [email]
+
 @app.route("/api/alerts")
 @login_required
 def api_alerts():
     conn  = get_db()
     atype = request.args.get("type","")
-    sql   = "SELECT * FROM alerts WHERE 1=1"; p=[]
+    scope_sql, scope_params = alert_scope_sql()
+    sql   = "SELECT * FROM alerts WHERE 1=1" + scope_sql; p=list(scope_params)
     if atype: sql+=" AND alert_type=?"; p.append(atype)
     sql  += " ORDER BY created_at DESC LIMIT 150"
     rows  = conn.execute(sql,p).fetchall(); conn.close()
@@ -9569,13 +9737,15 @@ def api_alerts():
 @app.route("/api/alerts/read",methods=["POST"])
 @login_required
 def mark_all_read():
-    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1"); conn.commit(); conn.close()
+    scope_sql, scope_params = alert_scope_sql()
+    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1 WHERE 1=1" + scope_sql, scope_params); conn.commit(); conn.close()
     return jsonify({"ok":True})
 
 @app.route("/api/alerts/<int:aid>/read",methods=["POST"])
 @login_required
 def mark_one_read(aid):
-    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1 WHERE id=?",(aid,))
+    scope_sql, scope_params = alert_scope_sql()
+    conn=get_db(); conn.execute("UPDATE alerts SET is_read=1 WHERE id=?" + scope_sql, [aid] + scope_params)
     conn.commit(); conn.close(); return jsonify({"ok":True})
 
 # â”€â”€ Saved searches â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -9668,22 +9838,24 @@ def delete_saved_search(sid):
 @app.route("/api/reporting/recruiter_performance")
 @login_required
 def recruiter_performance():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "")
     conn  = get_db()
     days  = int(request.args.get("days",30))
     since = (date.today()-timedelta(days=days)).isoformat()
     rows  = conn.execute("""
-        SELECT recruiter_name,recruiter_email,COUNT(*) as total,
+        SELECT MAX(recruiter_name) as recruiter_name,recruiter_email,COUNT(*) as total,
             SUM(CASE WHEN is_duplicate=0 THEN 1 ELSE 0 END) as unique_candidates,
             SUM(CASE WHEN is_duplicate=1 THEN 1 ELSE 0 END) as duplicates,
             COUNT(DISTINCT role_name) as roles_worked,
             COUNT(DISTINCT date(created_at)) as active_days
-        FROM candidates WHERE created_at>=?
-        GROUP BY recruiter_email ORDER BY unique_candidates DESC""",(since,)).fetchall()
+        FROM candidates WHERE created_at>=?""" + owner_sql + """
+        GROUP BY recruiter_email ORDER BY unique_candidates DESC""",[since] + owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/reporting/daily_trend")
 @login_required
 def daily_trend():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "")
     conn  = get_db()
     days  = int(request.args.get("days",14))
     since = (date.today()-timedelta(days=days)).isoformat()
@@ -9691,8 +9863,8 @@ def daily_trend():
         SELECT date(created_at) as day,COUNT(*) as total,
             SUM(CASE WHEN is_duplicate=0 THEN 1 ELSE 0 END) as unique_c,
             COUNT(DISTINCT recruiter_email) as active_recruiters
-        FROM candidates WHERE created_at>=?
-        GROUP BY date(created_at) ORDER BY day""",(since,)).fetchall()
+        FROM candidates WHERE created_at>=?""" + owner_sql + """
+        GROUP BY date(created_at) ORDER BY day""",[since] + owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/reporting/no_submission_today")
@@ -9709,11 +9881,26 @@ def no_submission_today():
         "prithra",
     }
     missing=[]
+    # Admins see everyone; a team leader sees their team; anyone else only themselves
+    visible = None
+    if not (session.get("is_admin") and not is_client_viewer_session()):
+        visible = set()
+        if not is_client_viewer_session():
+            own = (session.get("recruiter_email") or "").strip().lower()
+            if own:
+                visible.add(own)
+            if is_team_leader_session() and session.get("team_member_id"):
+                visible.update(str(m["email"] or "").strip().lower() for m in conn.execute("""
+                    SELECT tm.email FROM team_leader_mappings m
+                    JOIN team_members tm ON tm.id = m.member_team_member_id
+                    WHERE m.leader_team_member_id=?""", (session.get("team_member_id"),)).fetchall())
     for r in conn.execute("SELECT name,email FROM team_members").fetchall():
         name = str(r["name"] or "").strip()
         email = str(r["email"] or "").strip()
         normalized_name = re.sub(r"[^a-z0-9]+", "", name.lower())
         if normalized_name in excluded_names:
+            continue
+        if visible is not None and email.lower() not in visible:
             continue
         if email not in submitted:
             missing.append({"name": name, "email": email})
@@ -10038,7 +10225,15 @@ def restore_admin_profile_page():
 def get_team():
     conn=get_db()
     rows=conn.execute("SELECT * FROM team_members ORDER BY name").fetchall()
-    conn.close(); return jsonify([dict(r) for r in rows])
+    conn.close()
+    full = bool(session.get("is_admin")) and not is_client_viewer_session()
+    hidden = {"gemini_api_key_enc"} if full else {"gemini_api_key_enc", "gemini_api_key_updated_at", "phone"}
+    out = []
+    for r in rows:
+        item = {k: v for k, v in dict(r).items() if k not in hidden}
+        item["has_gemini_api_key"] = bool(dict(r).get("gemini_api_key_enc"))
+        out.append(item)
+    return jsonify(out)
 
 def build_update_set(data, allowed, transform=None):
     """Return (set_clause, values) for an UPDATE.
@@ -10054,6 +10249,10 @@ def build_update_set(data, allowed, transform=None):
 @app.route("/api/team",methods=["POST"])
 @login_required
 def add_team():
+    # Team members decide who may sign in with Google and with which role: admins only.
+    denied = admin_only_json()
+    if denied:
+        return denied
     d=request.json; conn=get_db()
     conn.execute("INSERT OR IGNORE INTO team_members (name,email,phone,role,can_bulk_upload,is_fixed) VALUES (?,?,?,?,?,1)",
                  (d["name"],(d["email"] or "").lower(),d.get("phone",""),d.get("role",""),
@@ -10085,6 +10284,9 @@ def update_team_member(tid):
 @app.route("/api/team/bulk",methods=["POST"])
 @login_required
 def bulk_add_team():
+    denied = admin_only_json()
+    if denied:
+        return denied
     if 'file' not in request.files:
         return jsonify({"error":"No file attached"}),400
     f = request.files['file']
@@ -10348,7 +10550,13 @@ def update_candidate(cid):
     data=request.json or {}
     allowed=["candidate_name","email_addr","phone","current_company","current_role",
              "experience_years","key_skills","notice_period","current_salary",
-             "expected_salary","current_location","preferred_location","remarks","role_name","status","requirement_id","candidate_feedback","education","selection_date"]
+             "expected_salary","current_location","preferred_location","remarks","role_name","status","requirement_id","candidate_feedback","education","selection_date",
+             *CANDIDATE_PARTICULAR_COLUMNS, "extra_fields"]
+    if "extra_fields" in data:
+        data["extra_fields"] = clean_extra_fields(data.get("extra_fields"))
+    for col in CANDIDATE_PARTICULAR_COLUMNS:
+        if col in data:
+            data[col] = str(data.get(col) or "").strip()[:MAX_EXTRA_VALUE]
     if "status" in data:
         clean_selection_date, selection_error = validate_selection_date_for_status(data.get("status"), data.get("selection_date"))
         if selection_error:
@@ -10475,6 +10683,13 @@ def add_single_candidate():
                  sourcer_id,
                  d.get("requirement_id"),
                  d.get("education",""))).lastrowid
+            particulars = [str(d.get(col) or "").strip()[:MAX_EXTRA_VALUE] for col in CANDIDATE_PARTICULAR_COLUMNS]
+            extra_fields = clean_extra_fields(d.get("extra_fields"))
+            if any(particulars) or extra_fields:
+                conn.execute(
+                    "UPDATE candidates SET " + ", ".join(f"{col}=?" for col in CANDIDATE_PARTICULAR_COLUMNS)
+                    + ", extra_fields=? WHERE id=?",
+                    (*particulars, extra_fields, cid))
             conn.commit()
             perf_log("candidate_add.insert_commit", insert_started, candidate_id=cid)
             if is_dup:
@@ -10598,7 +10813,8 @@ def get_candidate(cid):
     if not session.get("is_admin"):
         owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
         row = conn.execute(
-            f"""SELECT c.*, r.title as requirement_title, r.client_name as client_name
+            f"""SELECT c.*, r.title as requirement_title, r.client_name as client_name,
+                      r.extra_fields_spec as requirement_extra_fields_spec
                FROM candidates c
                LEFT JOIN requirements r ON c.requirement_id = r.id
                WHERE c.id=?{owner_sql}""",
@@ -10606,7 +10822,8 @@ def get_candidate(cid):
         ).fetchone()
     else:
         row = conn.execute(
-            """SELECT c.*, r.title as requirement_title, r.client_name as client_name
+            """SELECT c.*, r.title as requirement_title, r.client_name as client_name,
+                      r.extra_fields_spec as requirement_extra_fields_spec
                FROM candidates c
                LEFT JOIN requirements r ON c.requirement_id = r.id
                WHERE c.id=?""",
@@ -10910,12 +11127,26 @@ def _cached_requirement_search_rows_for_current_user(max_age_seconds):
             return cached["rows"]
     return None
 
+def clear_requirement_search_cache():
+    """Call after adding, changing or deleting a requirement (this process; others see the fingerprint)."""
+    with REQUIREMENT_SEARCH_CACHE_LOCK:
+        REQUIREMENT_SEARCH_CACHE.clear()
+
+def _requirement_table_fingerprint(conn):
+    # Cheap, and the same in every worker process: a new or deleted requirement changes it at once,
+    # so the cached list is never older than the table for those. Edits rely on the TTL (and on
+    # clear_requirement_search_cache in the process that saved them).
+    row = conn.execute("SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS max_id FROM requirements").fetchone()
+    return (int(row["n"] or 0), int(row["max_id"] or 0))
+
 def _requirement_search_rows_for_current_user(conn):
     cache_key = _requirement_search_cache_key()
     now_ts = time.time()
+    fingerprint = _requirement_table_fingerprint(conn)
     with REQUIREMENT_SEARCH_CACHE_LOCK:
         cached = REQUIREMENT_SEARCH_CACHE.get(cache_key)
-        if cached and now_ts - cached["ts"] < REQUIREMENT_SEARCH_CACHE_TTL_SECONDS:
+        if (cached and cached.get("fingerprint") == fingerprint
+                and now_ts - cached["ts"] < REQUIREMENT_SEARCH_CACHE_TTL_SECONDS):
             return cached["rows"]
 
     if USE_POSTGRES:
@@ -10954,12 +11185,12 @@ def _requirement_search_rows_for_current_user(conn):
                 ELSE 4
               END,
               r.created_at DESC
-            LIMIT 1000
+            LIMIT 10000
         """, params).fetchall()
         rows = [dict(r) for r in rows]
 
     with REQUIREMENT_SEARCH_CACHE_LOCK:
-        REQUIREMENT_SEARCH_CACHE[cache_key] = {"ts": now_ts, "rows": rows}
+        REQUIREMENT_SEARCH_CACHE[cache_key] = {"ts": now_ts, "rows": rows, "fingerprint": fingerprint}
         if len(REQUIREMENT_SEARCH_CACHE) > 100:
             oldest_key = min(REQUIREMENT_SEARCH_CACHE, key=lambda key: REQUIREMENT_SEARCH_CACHE[key]["ts"])
             REQUIREMENT_SEARCH_CACHE.pop(oldest_key, None)
@@ -11062,6 +11293,9 @@ def add_requirement():
          d.get("assigned_recruiter_id") or session.get("team_member_id"),d.get("daily_target",3),d.get("status","New"),
          session.get("username")))
     rid=cursor.lastrowid
+    extra_spec = clean_extra_fields_spec(d.get("extra_fields_spec"))
+    if extra_spec:
+        conn.execute("UPDATE requirements SET extra_fields_spec=? WHERE id=?", (extra_spec, rid))
     
     # Auto-add default screening checks if none provided
     checks = d.get("checks",[])
@@ -11087,6 +11321,7 @@ def add_requirement():
                  check.get("pass_criteria"), check.get("sort_order", i)))
     
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True,"id":rid})
 
 @app.route("/api/requirements/<int:rid>",methods=["GET"])
@@ -11138,7 +11373,11 @@ def update_requirement(rid):
     duplicate = None
     title_key = normalize_requirement_title_key(new_title)
     client_key = normalize_requirement_client_key(new_client)
-    if new_requisition_id:
+    # The duplicate and similarity checks are about what identifies a requirement. An edit that
+    # leaves those alone (status, location, particulars...) must not be refused because a similar
+    # requirement already exists: neither of the two could ever be edited, or closed, again.
+    identity_changed = any(k in d for k in ("title", "client_name", "requisition_id", "description"))
+    if identity_changed and new_requisition_id:
         existing_req = conn.execute(
             """
             SELECT id, title, client_name, requisition_id
@@ -11153,7 +11392,8 @@ def update_requirement(rid):
         if existing_req:
             conn.close()
             return jsonify({"ok":False,"error":f"Requisition ID {new_requisition_id} already exists for {new_client}."}),409
-    for row in conn.execute("SELECT id, title, client_name, requisition_id FROM requirements WHERE id<>?", (rid,)).fetchall():
+    for row in (conn.execute("SELECT id, title, client_name, requisition_id FROM requirements WHERE id<>?", (rid,)).fetchall()
+                if identity_changed else []):
         same_title_client = normalize_requirement_title_key(row["title"]) == title_key and normalize_requirement_client_key(row["client_name"]) == client_key
         existing_requisition = normalize_requisition_id(row["requisition_id"])
         if same_title_client and not new_requisition_id and not existing_requisition:
@@ -11166,7 +11406,7 @@ def update_requirement(rid):
     if "description" in d and not (d.get("has_jd_text") or d.get("has_jd_file") or current["jd_url"]):
         conn.close()
         return jsonify({"ok":False,"error":"Add a detailed job description or attach a JD file."}),400
-    similar, score = (None, 0) if new_requisition_id else find_similar_requirement(conn, new_title, new_client, new_description, exclude_id=rid)
+    similar, score = (None, 0) if (new_requisition_id or not identity_changed) else find_similar_requirement(conn, new_title, new_client, new_description, exclude_id=rid)
     if similar:
         conn.close()
         return jsonify({
@@ -11183,6 +11423,8 @@ def update_requirement(rid):
     if "assigned_sourcer_id" in d: conn.execute("UPDATE requirements SET assigned_sourcer_id=? WHERE id=?",(d["assigned_sourcer_id"],rid))
     if "assigned_recruiter_id" in d: conn.execute("UPDATE requirements SET assigned_recruiter_id=? WHERE id=?",(d["assigned_recruiter_id"],rid))
     if "daily_target" in d: conn.execute("UPDATE requirements SET daily_target=? WHERE id=?",(d["daily_target"],rid))
+    if "extra_fields_spec" in d:
+        conn.execute("UPDATE requirements SET extra_fields_spec=? WHERE id=?",(clean_extra_fields_spec(d["extra_fields_spec"]),rid))
     if "status" in d: conn.execute("UPDATE requirements SET status=? WHERE id=?",(d["status"],rid))
     if "taggd_recruiter_id" in d:
         taggd_recruiter = resolve_taggd_recruiter_for_client(conn, d.get("taggd_recruiter_id"), new_client)
@@ -11195,6 +11437,7 @@ def update_requirement(rid):
         )
     conn.execute("UPDATE requirements SET updated_at=datetime('now','localtime') WHERE id=?",(rid,))
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True})
 
 @app.route("/api/requirements/<int:rid>/upload_jd", methods=["POST"])
@@ -11243,11 +11486,16 @@ def upload_requirement_jd(rid):
 @login_required
 def del_requirement(rid):
     conn=get_db()
+    denied = requirement_write_denied(conn, rid)
+    if denied:
+        conn.close()
+        return denied
     conn.execute("UPDATE candidates SET requirement_id=NULL WHERE requirement_id=?",(rid,))
     conn.execute("DELETE FROM requirement_submissions WHERE requirement_id=?",(rid,))
     conn.execute("DELETE FROM requirement_checks WHERE requirement_id=?",(rid,))
     conn.execute("DELETE FROM requirements WHERE id=?",(rid,))
     conn.commit(); conn.close()
+    clear_requirement_search_cache()
     return jsonify({"ok":True})
 
 @app.route("/api/requirements/<int:rid>/checks",methods=["GET"])
@@ -11261,8 +11509,12 @@ def get_requirement_checks(rid):
 @app.route("/api/requirements/<int:rid>/checks",methods=["POST"])
 @login_required
 def add_requirement_check(rid):
-    d=request.json
+    d=request.json or {}
     conn=get_db()
+    denied = requirement_write_denied(conn, rid)
+    if denied:
+        conn.close()
+        return denied
     cursor=conn.execute("""INSERT INTO requirement_checks 
         (requirement_id,check_name,check_description,check_type,pass_criteria,is_mandatory,sort_order)
         VALUES (?,?,?,?,?,?,?)""",
@@ -11276,7 +11528,11 @@ def add_requirement_check(rid):
 @login_required
 def del_requirement_check(rid,cid):
     conn=get_db()
-    conn.execute("DELETE FROM requirement_checks WHERE id=?",(cid,))
+    denied = requirement_write_denied(conn, rid)
+    if denied:
+        conn.close()
+        return denied
+    conn.execute("DELETE FROM requirement_checks WHERE id=? AND requirement_id=?",(cid,rid))
     conn.commit(); conn.close()
     return jsonify({"ok":True})
 
@@ -11284,6 +11540,7 @@ def del_requirement_check(rid,cid):
 @app.route("/api/submissions",methods=["GET"])
 @login_required
 def get_submissions():
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
     conn=get_db()
     rows=conn.execute("""
         SELECT rs.*, r.title as requirement_title, r.client_name,
@@ -11291,8 +11548,9 @@ def get_submissions():
         FROM requirement_submissions rs
         LEFT JOIN requirements r ON rs.requirement_id=r.id
         LEFT JOIN candidates c ON rs.candidate_id=c.id
+        WHERE 1=1""" + owner_sql + """
         ORDER BY rs.submitted_at DESC
-    """).fetchall()
+    """, owner_params).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 
@@ -11403,10 +11661,12 @@ def del_automation_rule(rid):
 @login_required
 def get_interviews():
     conn=get_db()
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
     rows=conn.execute("""SELECT i.*, c.candidate_name, c.role_name
                          FROM interviews i
                          JOIN candidates c ON i.candidate_id=c.id
-                         ORDER BY scheduled_at DESC""").fetchall()
+                         WHERE 1=1""" + owner_sql + """
+                         ORDER BY scheduled_at DESC""", owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/interviews",methods=["POST"])
@@ -11449,10 +11709,12 @@ def del_interview(iid):
 @login_required
 def get_approvals():
     conn=get_db()
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
     rows=conn.execute("""SELECT a.*, c.candidate_name, c.role_name
                          FROM approvals a
                          JOIN candidates c ON a.candidate_id=c.id
-                         ORDER BY a.created_at DESC""").fetchall()
+                         WHERE 1=1""" + owner_sql + """
+                         ORDER BY a.created_at DESC""", owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 @app.route("/api/approvals",methods=["POST"])
@@ -11765,6 +12027,13 @@ def upload_file_to_google_drive(file_path, original_name, folder_name, mimetype=
 @app.route("/api/drive_file/<file_id>")
 @login_required
 def download_drive_file(file_id):
+    conn = get_db()
+    try:
+        allowed = can_open_stored_file(conn, f"/api/drive_file/{file_id}")
+    finally:
+        conn.close()
+    if not allowed:
+        return jsonify({"error": "File not found"}), 404
     try:
         service = central_drive_service()
         meta = service.files().get(fileId=file_id, fields="name,mimeType", supportsAllDrives=True).execute()
@@ -12625,10 +12894,13 @@ def get_email_templates():
 @login_required
 def get_email_log():
     conn=get_db()
+    owner_sql, owner_params = non_admin_candidate_owner_clause(session, "c")
+    # For non-admins the owner clause also drops emails not tied to a candidate
     rows=conn.execute("""SELECT el.*, c.candidate_name 
                          FROM email_log el 
                          LEFT JOIN candidates c ON el.candidate_id=c.id 
-                         ORDER BY sent_at DESC LIMIT 100""").fetchall()
+                         WHERE 1=1""" + owner_sql + """
+                         ORDER BY sent_at DESC LIMIT 100""", owner_params).fetchall()
     conn.close(); return jsonify([dict(r) for r in rows])
 
 try:

@@ -19,7 +19,9 @@ input,select,textarea{width:100%;background:#252a3a;border:1px solid #343b52;bor
 .modal{display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.72);padding:22px;align-items:center;justify-content:center}.modal.active{display:flex}.modal-card{width:min(520px,100%);max-height:88vh;overflow:auto;background:#1c2030;border:1px solid #343b52;border-radius:10px;box-shadow:0 20px 48px rgba(0,0,0,.48)}.modal-head,.modal-foot{padding:16px 18px;border-bottom:1px solid #2a2f3a;display:flex;justify-content:space-between;gap:12px;align-items:center}.modal-foot{border-top:1px solid #2a2f3a;border-bottom:0;justify-content:flex-end}.modal-body{padding:18px;display:grid;gap:14px}.modal h2{font-size:19px;color:#fff}.modal p{color:#9aa5c4;font-size:13px;line-height:1.4}.close{width:32px;height:32px;border-radius:8px;border:1px solid #343b52;background:#252a3a;color:#fff;cursor:pointer;font-size:18px;line-height:1}.modal-status{min-height:18px;color:#9aa5c4;font-size:13px}.modal-status.error{color:#ffb4bd}
 .footer{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:12px 22px;border-top:1px solid #2a2f3a;display:flex;justify-content:center;background:rgba(13,16,23,.96);box-shadow:0 -12px 28px rgba(0,0,0,.28)}.footer-inner{width:min(1040px,100%);display:flex;justify-content:flex-end;gap:10px}.success-actions{display:none;gap:10px;justify-content:flex-end;flex-wrap:wrap}.success-actions.active{display:flex}
 @media(max-width:760px){body{padding:14px 14px 96px}.grid{grid-template-columns:1fr}.top,.head{align-items:flex-start}.head{display:block}.head-note{text-align:left;margin-top:8px}.file-row{display:grid}.footer-inner{display:grid;grid-template-columns:1fr 1fr}.success-actions.active{display:grid;grid-template-columns:1fr}}
+.save-status{margin-right:auto;align-self:center;font-size:13px;font-weight:700;color:#aeb6c8;line-height:1.35}.save-status:empty{display:none}.save-status.success{color:#9af0b4}.save-status.warning{color:#ffd98a}.save-status.error{color:#ffb4bd}.save-status.busy::before,.btn.busy::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:save-spin .8s linear infinite;vertical-align:-1px}.save-status.busy::before{border-color:#4a5270;border-top-color:#e8643a}@keyframes save-spin{to{transform:rotate(360deg)}}@media(max-width:760px){.save-status{grid-column:1/-1;margin:0}}
 </style>
+<script src="/static/save_status.js"></script>
 </head>
 <body>
 <div class="top">
@@ -81,9 +83,16 @@ input,select,textarea{width:100%;background:#252a3a;border:1px solid #343b52;bor
         <div class="field full"><label>Secondary Skills</label><input id="secondarySkills" placeholder="Kafka, Docker, React"></div>
       </div>
     </section>
+    <section class="panel">
+      <div class="section-title">Candidate Particulars</div>
+      <div class="grid">
+        <div class="field full"><label>Extra particulars to collect for this requirement (one per line)</label><textarea id="extraFields" rows="3" placeholder="Builder Connections&#10;Architect Network&#10;Field Visits per Month"></textarea><span class="help">Asked when a candidate is added to this requirement, and included in candidate exports.</span></div>
+      </div>
+    </section>
   </div>
   <div class="footer">
     <div class="footer-inner">
+      <div class="save-status" id="saveStatus" role="status" aria-live="polite"></div>
       <div class="success-actions" id="successActions">
         <a class="btn secondary" href="/add-requirement" onclick="markNavigating(this, 'Opening form...')">Add Another</a>
         <a class="btn" href="/" onclick="markNavigating(this, 'Opening dashboard...')">Dashboard</a>
@@ -93,6 +102,25 @@ input,select,textarea{width:100%;background:#252a3a;border:1px solid #343b52;bor
     </div>
   </div>
 </main>
+<div class="modal" id="clientModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h2>Add New Client</h2>
+        <p>Type the client's name. If it already exists, it is added to your client list instead of being created again.</p>
+      </div>
+      <button class="close" type="button" onclick="closeClientModal()" aria-label="Close modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field req" id="fieldNewClientName"><label>Client Name</label><input id="newClientName" placeholder="e.g. Taggd-Asian Paints" onkeydown="if(event.key==='Enter')saveNewClient()"><span class="error-text">Client name is required.</span></div>
+      <div class="modal-status" id="clientModalStatus"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn secondary" type="button" onclick="closeClientModal()">Cancel</button>
+      <button class="btn" type="button" id="saveClientBtn" onclick="saveNewClient()">Add Client</button>
+    </div>
+  </div>
+</div>
 <div class="modal" id="taggdRecruiterModal">
   <div class="modal-card">
     <div class="modal-head">
@@ -131,22 +159,72 @@ function markNavigating(el,text){
   return true;
 }
 function formatExperienceRange(exp){if(!exp||typeof exp!=='object')return'';const min=exp.min_years??exp.min??'';const max=exp.max_years??exp.max??'';if(min!==''&&max!==''&&Number(min)!==Number(max))return `${min}-${max} years`;if(min!=='')return `${min}+ years`;if(max!=='')return `Up to ${max} years`;return'';}
-async function loadClients(){
+async function loadClients(selected=''){
   const sel=document.getElementById('client');
   try{
     const rows=await fetch('/api/clients').then(r=>r.json());
     sel.innerHTML='<option value="">Select Client...</option>';
     (Array.isArray(rows)?rows:[]).forEach(c=>{sel.innerHTML+=`<option value="${escapeHtml(c.client_name||'')}">${escapeHtml(c.client_name||'')}</option>`;});
-    sel.addEventListener('change', loadTaggdRecruiters);
+    sel.innerHTML+='<option value="__add_client__">+ Add New Client...</option>';
+    if(selected)sel.value=selected;
+    sel.onchange=handleClientChange;
     await loadTaggdRecruiters();
   }catch(e){
     sel.innerHTML='<option value="">Unable to load clients</option>';
   }
 }
+function handleClientChange(){
+  if(val('client')==='__add_client__'){openClientModal();return;}
+  loadTaggdRecruiters();
+}
+function openClientModal(){
+  document.getElementById('newClientName').value='';
+  document.getElementById('fieldNewClientName').classList.remove('invalid');
+  const status=document.getElementById('clientModalStatus');
+  status.textContent='';
+  status.className='modal-status';
+  document.getElementById('clientModal').classList.add('active');
+  setTimeout(()=>document.getElementById('newClientName')?.focus(),50);
+}
+function closeClientModal(){
+  document.getElementById('clientModal')?.classList.remove('active');
+  const sel=document.getElementById('client');
+  if(sel?.value==='__add_client__'){sel.value='';loadTaggdRecruiters();}
+}
+async function saveNewClient(){
+  const name=val('newClientName');
+  const status=document.getElementById('clientModalStatus');
+  const btn=document.getElementById('saveClientBtn');
+  document.getElementById('fieldNewClientName').classList.toggle('invalid',!name);
+  if(!name)return;
+  status.textContent='Adding client...';
+  status.className='modal-status';
+  btn.disabled=true;
+  btn.textContent='Saving...';
+  try{
+    const res=await fetch('/api/clients',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_name:name})});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||!data.ok)throw new Error(data.error||'Unable to add client.');
+    const clientName=(data.client&&data.client.client_name)||name;
+    document.getElementById('clientModal').classList.remove('active');
+    await loadClients(clientName);
+    showAlert(data.created
+      ?`Client ${clientName} added. Now choose or add its Taggd recruiter.`
+      :data.mapped
+        ?`Client ${clientName} already existed and is now in your client list. Choose its Taggd recruiter.`
+        :`Client ${clientName} already exists and is selected.`,'success');
+  }catch(e){
+    status.textContent=e.message||'Unable to add client.';
+    status.className='modal-status error';
+  }finally{
+    btn.disabled=false;
+    btn.textContent='Add Client';
+  }
+}
 async function loadTaggdRecruiters(){
   const sel=document.getElementById('taggdRecruiter');
   const client=val('client');
-  if(!client){
+  if(!client||client==='__add_client__'){
     sel.innerHTML='<option value="">Select client first...</option>';
     document.getElementById('taggdRecruiterHelp').textContent='Choose a client to load Taggd recruiters.';
     return;
@@ -252,7 +330,7 @@ function validateForm(){
   const jdFile=document.getElementById('jdFile')?.files?.[0];
   const checks=[
     ['fieldTitle',()=>val('title')],
-    ['fieldClient',()=>val('client')],
+    ['fieldClient',()=>val('client')&&val('client')!=='__add_client__'],
     ['fieldTaggdRecruiter',()=>val('taggdRecruiter')&&val('taggdRecruiter')!=='__add_new__'],
     ['fieldLocation',()=>val('location')],
     ['fieldExperience',()=>val('experience')],
@@ -264,16 +342,18 @@ function validateForm(){
   return missing.length===0;
 }
 async function saveRequirement(){
-  if(!validateForm())return;
   const btn=document.getElementById('saveBtn');
-  btn.disabled=true; btn.textContent='Saving...';
+  const status=createSaveStatus(btn,document.getElementById('saveStatus'));
+  if(!validateForm()){status.fail('Not saved: fill in the highlighted fields.');showFirstInvalid();return;}
   const jdFile=document.getElementById('jdFile')?.files?.[0];
+  status.start('Saving requirement...');
   const body={
     title:val('title'),
     requisition_id:val('requisitionId'),
     client_name:val('client'),
     taggd_recruiter_id:val('taggdRecruiter'),
     location:val('location'),
+    extra_fields_spec:val('extraFields').split('\n').map(line=>line.trim()).filter(Boolean),
     daily_target:Number(val('dailyTarget')||3),
     has_jd_text:Boolean(val('description')),
     has_jd_file:Boolean(jdFile),
@@ -292,19 +372,29 @@ async function saveRequirement(){
     if(!res.ok||(!data.ok&&!data.id))throw new Error(data.error||'Unable to save requirement.');
     const reqId=data.id;
     if(jdFile&&reqId){
+      status.step('Requirement saved. Uploading the JD...');
       const fd=new FormData();
       fd.append('file',jdFile);
       const uploadRes=await fetch('/api/requirements/'+reqId+'/upload_jd',{method:'POST',body:fd});
       const uploadData=await uploadRes.json().catch(()=>({}));
-      if(!uploadRes.ok||uploadData.error)throw new Error('Requirement saved, but JD upload failed: '+(uploadData.error||'Unknown error'));
+      if(!uploadRes.ok||uploadData.error){
+        const msg='Requirement saved, but JD upload failed: '+(uploadData.error||'Unknown error');
+        showAlert(msg,'warning');
+        status.warn(msg+'. Upload the JD again from the requirements list.');
+        btn.style.display='none';
+        document.getElementById('cancelBtn').style.display='none';
+        document.getElementById('successActions').classList.add('active');
+        return;
+      }
     }
     showAlert('Requirement added successfully.','success');
+    status.done('Requirement saved.');
     btn.style.display='none';
     document.getElementById('cancelBtn').style.display='none';
     document.getElementById('successActions').classList.add('active');
   }catch(e){
     showAlert(e.message||'Unable to save requirement.');
-    btn.disabled=false; btn.textContent='Save Requirement';
+    status.fail('Not saved: '+(e.message||'unable to save requirement.'));
   }
 }
 async function signOut(btn){

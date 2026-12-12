@@ -932,6 +932,8 @@ th,.candidates-table th,.dashboard-candidate-table th,.req-table th,.search-resu
                   <div class="form-group required"><label>Current Location</label><input id="acCurrentLocation"></div>
                   <div class="form-group required"><label>Preferred Location</label><input id="acPreferredLocation"></div>
                   <div class="form-group required"><label>Notice Period</label><input id="acNotice"></div>
+                  <div class="form-group"><label>Notice Negotiable To</label><input id="acNoticeNegotiable" placeholder="30 days"></div>
+                  <div class="form-group"><label>Open to Relocate</label><input id="acOpenToRelocate" placeholder="Pune, Mumbai / No"></div>
                 </div>
               </section>
               <section class="ats-form-section" data-candidate-form-section="work">
@@ -939,13 +941,17 @@ th,.candidates-table th,.dashboard-candidate-table th,.req-table th,.search-resu
                 <div class="ats-clean-grid">
                   <div class="form-group"><label>Current Company</label><input id="acCurrentCompany"></div>
                   <div class="form-group"><label>Current Designation</label><input id="acCurrentRoleTxt"></div>
+                  <div class="form-group"><label>Joined Current Company</label><input id="acCompanySince" placeholder="Sep 2023"></div>
                   <div class="form-group required"><label>Experience</label><input id="acExperience"></div>
+                  <div class="form-group"><label>Relevant Experience</label><input id="acRelevantExp" placeholder="3 years in sales"></div>
                   <div class="form-group required ats-field-full"><label>Skills</label><input id="acSkillsSel" placeholder="Java, Spring, SQL"></div>
                   <div class="form-group required"><label>Current Salary</label><input id="acCurrentSalary"></div>
                   <div class="form-group required"><label>Expected Salary</label><input id="acExpectedSalary"></div>
-                  <div class="form-group"><label>Highest Degree</label><input placeholder="B.Tech, MBA, MCA"></div>
-                  <div class="form-group"><label>University</label><input placeholder="University name"></div>
+                  <div class="form-group"><label>Highest Degree</label><input id="acHighestDegree" placeholder="B.Tech, MBA, MCA"></div>
+                  <div class="form-group"><label>University</label><input id="acUniversity" placeholder="University name"></div>
                   <div class="form-group"><label>Graduation Year</label><input id="acGraduationYear" placeholder="2024"></div>
+                  <div class="form-group"><label>CGPA / Marks</label><input id="acEducationScore" placeholder="8.5 CGPA"></div>
+                  <div class="form-group ats-field-full" id="acExtraFieldsWrap" style="display:none"><label>Particulars for this requirement</label><div class="ats-clean-grid" id="acExtraFields"></div></div>
                   <div class="form-group ats-field-full"><label>Remarks</label><textarea id="acRemarks"></textarea></div>
                 </div>
               </section>
@@ -1435,7 +1441,7 @@ HR Guru Placement Services</textarea>
           <select id="reqClientSel" onchange="handleClientSelect()">
             <option value="">Select Client...</option>
           </select>
-          <input id="reqClientTxt" placeholder="Or add new client" style="display:none;flex:1">
+          <input id="reqClientTxt" placeholder="Type the new client name and press Enter" style="display:none;flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();createClientFromText();}" onchange="createClientFromText()">
         </div>
       </div>
       <div class="form-group"><label>Taggd Recruiter Name *</label>
@@ -1465,6 +1471,8 @@ HR Guru Placement Services</textarea>
       <div class="req-section-title">Skills</div>
       <div class="form-group req-field-full"><label>Primary Skills</label><input id="reqPrimarySkills" placeholder="Java, Spring, Hibernate"></div>
       <div class="form-group req-field-full"><label>Secondary Skills</label><input id="reqSecondarySkills" placeholder="Kafka, Docker, React"></div>
+      <div class="req-section-title">Candidate particulars</div>
+      <div class="form-group req-field-full"><label>Extra particulars to collect for this requirement (one per line)</label><textarea id="reqExtraFields" rows="3" placeholder="Builder Connections&#10;Architect Network&#10;Field Visits per Month"></textarea><small class="muted">Asked when a candidate is added to this requirement, and included in candidate exports.</small></div>
     </div>
     <div class="form-actions">
       <button class="btn btn-outline" onclick="closeModal('requirementModal'); exitCleanActionRoute()">Cancel</button>
@@ -1730,6 +1738,7 @@ HR Guru Placement Services</textarea>
         <div class="detail-field"><label>Added</label><span id="detailAdded">-</span></div>
         <div class="detail-field"><label>Latest Feedback</label><span id="detailFeedback">-</span></div>
       </div>
+      <div id="detailParticulars" style="display:grid;grid-template-columns:1fr;gap:20px;padding-left:5px;margin-top:20px"></div>
     </div>
     <div id="candidateEditForm" class="candidate-modal-body" style="display:none;">
       <div class="candidate-form-grid">
@@ -1757,6 +1766,13 @@ HR Guru Placement Services</textarea>
         <div class="form-group"><label>Current Salary</label><input id="editCandCurrSal"></div>
         <div class="form-group"><label>Expected Salary</label><input id="editCandExpSal"></div>
         <div class="form-group"><label>Notice Period</label><input id="editCandNotice"></div>
+        <div class="form-group"><label>Notice Negotiable To</label><input id="editCandNoticeNegotiable"></div>
+        <div class="form-group"><label>Open to Relocate</label><input id="editCandOpenToRelocate"></div>
+        <div class="form-group"><label>Joined Current Company</label><input id="editCandCompanySince"></div>
+        <div class="form-group"><label>Relevant Experience</label><input id="editCandRelevantExp"></div>
+        <div class="form-group field-span-2"><label>Education</label><input id="editCandEducation"></div>
+        <div class="form-group"><label>CGPA / Marks</label><input id="editCandEducationScore"></div>
+        <div class="form-group field-full" id="editCandExtraFieldsWrap" style="display:none"><label>Particulars for this requirement</label><div class="candidate-form-grid" id="editCandExtraFields"></div></div>
         <div class="form-group field-full">
           <label>Candidate CV</label>
           <input type="file" id="editCandCvFile" accept=".pdf,.doc,.docx">
@@ -2666,7 +2682,9 @@ function openAtsApplicantForm(mode='manual') {
   clearAddCandidateValidation();
   cvParsedData = null;
   currentRequirementChecks = [];
-  ['acCandidateName','acEmail','acPhone','acCurrentCompany','acCurrentRoleTxt','acExperience','acSkillsSel','acNotice','acCurrentSalary','acExpectedSalary','acCurrentLocation','acPreferredLocation','acGraduationYear','acRemarks'].forEach(id => setValue(id, ''));
+  ['acCandidateName','acEmail','acPhone','acCurrentCompany','acCurrentRoleTxt','acExperience','acSkillsSel','acNotice','acCurrentSalary','acExpectedSalary','acCurrentLocation','acPreferredLocation','acGraduationYear','acRemarks',
+   'acNoticeNegotiable','acOpenToRelocate','acCompanySince','acRelevantExp','acHighestDegree','acUniversity','acEducationScore'].forEach(id => setValue(id, ''));
+  renderExtraFieldInputs('acExtraFields', 'acExtraFieldsWrap', [], {});
   const cvInput = document.getElementById('acCvFile');
   if (cvInput) cvInput.value = '';
   const parseStatus = document.getElementById('parseStatus');
@@ -3641,6 +3659,75 @@ function selectRequirementPicker(row) {
   const hint = document.getElementById('acRequirementHint');
   if (hint) hint.textContent = `${row.status || 'Active'} requirement selected.`;
   hideRequirementPicker();
+  loadRequirementExtraFields(row.id);
+}
+
+// Candidate particulars (fixed columns) and the role-specific ones a requirement lists.
+const CANDIDATE_PARTICULARS = [
+  ['current_company_since', 'Joined Current Company'],
+  ['relevant_experience', 'Relevant Experience'],
+  ['education', 'Education'],
+  ['education_score', 'CGPA / Marks'],
+  ['open_to_relocate', 'Open to Relocate'],
+  ['notice_negotiable', 'Notice Negotiable To'],
+];
+
+function parseJsonValue(value, fallback) {
+  if (value && typeof value === 'object') return value;
+  try { return value ? JSON.parse(value) : fallback; } catch (e) { return fallback; }
+}
+
+function renderExtraFieldInputs(containerId, wrapId, labels, values) {
+  const box = document.getElementById(containerId);
+  const wrap = document.getElementById(wrapId);
+  if (!box || !wrap) return;
+  box.innerHTML = '';
+  (labels || []).forEach(label => {
+    const group = document.createElement('div');
+    group.className = 'form-group';
+    const lab = document.createElement('label');
+    lab.textContent = label;
+    const input = document.createElement('input');
+    input.dataset.extraLabel = label;
+    input.value = (values && values[label]) || '';
+    group.appendChild(lab);
+    group.appendChild(input);
+    box.appendChild(group);
+  });
+  wrap.style.display = (labels && labels.length) ? '' : 'none';
+}
+
+function collectExtraFields(containerId) {
+  const out = {};
+  document.querySelectorAll('#' + containerId + ' input[data-extra-label]').forEach(input => {
+    const v = input.value.trim();
+    if (v) out[input.dataset.extraLabel] = v;
+  });
+  return out;
+}
+
+async function loadRequirementExtraFields(reqId) {
+  renderExtraFieldInputs('acExtraFields', 'acExtraFieldsWrap', [], {});
+  if (!reqId) return;
+  try {
+    const res = await fetch('/api/requirements/' + reqId);
+    if (!res.ok) return;
+    const req = await res.json();
+    if (String(valueOf('acRequirement')) !== String(reqId)) return;  // another requirement was picked meanwhile
+    renderExtraFieldInputs('acExtraFields', 'acExtraFieldsWrap', parseJsonValue(req.extra_fields_spec, []), {});
+  } catch (e) {
+    console.warn('Unable to load the requirement particulars', e);
+  }
+}
+
+function renderCandidateParticulars(c) {
+  const box = document.getElementById('detailParticulars');
+  if (!box) return;
+  const rows = CANDIDATE_PARTICULARS.map(([key, label]) => [label, c[key]]);
+  Object.entries(parseJsonValue(c.extra_fields, {})).forEach(([label, value]) => rows.push([label, value]));
+  box.innerHTML = rows.filter(([, value]) => String(value || '').trim())
+    .map(([label, value]) => `<div class="detail-field"><label>${escapeHtml(label)}</label><span>${escapeHtml(String(value))}</span></div>`)
+    .join('');
 }
 
 function renderRequirementPickerResults(rows, query) {
@@ -3664,6 +3751,7 @@ function renderRequirementPickerResults(rows, query) {
 
 function queueRequirementSearch(query) {
   setValue('acRequirement', '');
+  renderExtraFieldInputs('acExtraFields', 'acExtraFieldsWrap', [], {});
   const hint = document.getElementById('acRequirementHint');
   if (hint) hint.textContent = 'Select one requirement from the search results.';
   clearTimeout(requirementSearchTimer);
@@ -3750,8 +3838,30 @@ async function loadClients() {
   r.forEach(c => {
     sel.innerHTML += '<option value="'+c.client_name+'">'+c.client_name+'</option>';
   });
-  if (currentUser && currentUser.is_admin) {
-    sel.innerHTML += '<option value="__new__">+ Add New Client</option>';
+  sel.innerHTML += '<option value="__new__">+ Add New Client</option>';
+}
+
+// Adds the client typed in the requirement form (Enter or leaving the box) and selects it,
+// so its Taggd recruiters can be chosen before the requirement is saved
+async function createClientFromText() {
+  const txt = document.getElementById('reqClientTxt');
+  const name = (txt && txt.value || '').trim();
+  if (!name || txt.disabled) return;
+  txt.disabled = true;
+  try {
+    const res = await fetch('/api/clients', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({client_name: name})});
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Unable to add client');
+    const clientName = (data.client && data.client.client_name) || name;
+    await loadClients();
+    document.getElementById('reqClientSel').value = clientName;
+    handleClientSelect();
+    showToast(data.created ? `Client ${clientName} added. Now choose its Taggd recruiter.`
+      : data.mapped ? `Client ${clientName} already existed and is now in your client list` : `Client ${clientName} already exists and is selected`, 'success');
+  } catch (e) {
+    showToast(e.message || 'Unable to add client', 'error');
+  } finally {
+    txt.disabled = false;
   }
 }
 
@@ -4336,7 +4446,7 @@ function handleClientSelect() {
   if (sel.value === '__new__') {
     sel.style.display = 'none';
     txt.style.display = 'block';
-    txt.placeholder = 'Enter new client name';
+    txt.placeholder = 'Type the new client name and press Enter';
     txt.value = '';
     txt.focus();
   } else {
@@ -4790,6 +4900,18 @@ function showCandidateDetail(id) {
     setValue('editCandCurrSal', c.current_salary);
     setValue('editCandExpSal', c.expected_salary);
     setValue('editCandNotice', c.notice_period);
+    setValue('editCandNoticeNegotiable', c.notice_negotiable || '');
+    setValue('editCandOpenToRelocate', c.open_to_relocate || '');
+    setValue('editCandCompanySince', c.current_company_since || '');
+    setValue('editCandRelevantExp', c.relevant_experience || '');
+    setValue('editCandEducation', c.education || '');
+    setValue('editCandEducationScore', c.education_score || '');
+    {
+      const extraValues = parseJsonValue(c.extra_fields, {});
+      const labels = [...new Set([...parseJsonValue(c.requirement_extra_fields_spec, []), ...Object.keys(extraValues)])];
+      renderExtraFieldInputs('editCandExtraFields', 'editCandExtraFieldsWrap', labels, extraValues);
+    }
+    renderCandidateParticulars(c);
     setValue('editCandRemarks', c.remarks);
     const editCvFile = document.getElementById('editCandCvFile');
     if (editCvFile) editCvFile.value = '';
@@ -4879,6 +5001,13 @@ async function saveCandidateEdit() {
     current_salary: valueOf('editCandCurrSal').trim(),
     expected_salary: valueOf('editCandExpSal').trim(),
     notice_period: valueOf('editCandNotice').trim(),
+    notice_negotiable: valueOf('editCandNoticeNegotiable').trim(),
+    open_to_relocate: valueOf('editCandOpenToRelocate').trim(),
+    current_company_since: valueOf('editCandCompanySince').trim(),
+    relevant_experience: valueOf('editCandRelevantExp').trim(),
+    education: valueOf('editCandEducation').trim(),
+    education_score: valueOf('editCandEducationScore').trim(),
+    extra_fields: collectExtraFields('editCandExtraFields'),
     remarks: valueOf('editCandRemarks').trim(),
     status: valueOf('editCandStatus', 'New')
   };
@@ -6262,6 +6391,7 @@ async function editRequirement(id) {
   setVal('reqLocation', r.location || extractRequirementField(r.description, 'Location'));
   setVal('reqPrimarySkills', extractRequirementField(r.description, 'Primary Skills'));
   setVal('reqSecondarySkills', extractRequirementField(r.description, 'Secondary Skills'));
+  setVal('reqExtraFields', parseJsonValue(r.extra_fields_spec, []).join('\n'));
   const descriptionLines = String(r.description || '').split(/\r?\n/).filter(line => !/^(Industry|Degree|Experience|Languages|Location|Primary Skills|Secondary Skills):/i.test(line.trim()));
   setVal('reqDescription', descriptionLines.join('\n').trim());
   
@@ -6306,6 +6436,7 @@ async function showAddRequirementModal() {
   setValue('reqLocation', '');
   setValue('reqPrimarySkills', '');
   setValue('reqSecondarySkills', '');
+  setValue('reqExtraFields', '');
   setValue('reqDescription', '');
   const jdInput = document.getElementById('reqJdFile');
   if (jdInput) jdInput.value = '';
@@ -6448,6 +6579,7 @@ async function saveRequirement() {
     client_name: clientName,
     taggd_recruiter_id: taggdRecruiterId,
     location: reqLocationValue,
+    extra_fields_spec: valueOf('reqExtraFields').split('\n').map(line => line.trim()).filter(Boolean),
     has_jd_text: Boolean(valueOf('reqDescription').trim()),
     description: [
       valueOf('reqDescription'),
@@ -7311,7 +7443,14 @@ async function saveSingleCandidate() {
     cv_filename: cvFilename, 
     cv_url: cvUrl, 
     cv_public_id: cvPublicId, 
-    cv_summary: cvParsedData?.parsed?.cv_summary || ''
+    cv_summary: cvParsedData?.parsed?.cv_summary || '',
+    current_company_since: valueOf('acCompanySince').trim(),
+    relevant_experience: valueOf('acRelevantExp').trim(),
+    education: [valueOf('acHighestDegree').trim(), valueOf('acUniversity').trim(), valueOf('acGraduationYear').trim()].filter(Boolean).join(', '),
+    education_score: valueOf('acEducationScore').trim(),
+    open_to_relocate: valueOf('acOpenToRelocate').trim(),
+    notice_negotiable: valueOf('acNoticeNegotiable').trim(),
+    extra_fields: collectExtraFields('acExtraFields')
     };
     
     console.log(body.sourcer_id);
