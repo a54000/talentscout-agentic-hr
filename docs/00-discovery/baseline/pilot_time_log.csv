@@ -1,0 +1,2 @@
+requirement_code,role_family,recruiter_code,date,start_time,end_time,used_talentscout (yes/no),profiles_opened,profiles_submitted,agent_profiles_used,notes
+REQ-101,Cloud,R1,2026-12-15,10:05,11:10,yes,18,4,3,example row - delete
