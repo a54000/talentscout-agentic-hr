@@ -11,7 +11,7 @@ RUN npm run build -w @talentscout/web
 
 # Alpine's own nginx package gets security fixes sooner than the nginx.org builds in the
 # nginx-unprivileged image (CVE-2026-113425 and others were fixed in Alpine 1.30.7-r0 first).
-FROM alpine:3.24 AS runtime
+FROM alpine:3.25 AS runtime
 RUN apk upgrade --no-cache \
  && apk add --no-cache nginx \
  && rm -f /etc/nginx/http.d/default.conf \
